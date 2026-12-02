@@ -14,6 +14,8 @@ public enum TravelRule: Codable, Equatable, Sendable {
     case none
     case perWorkDay(Decimal)
     case perMonth(Decimal)
+    /// Платят за поездки (свои места и км) вместо проезда за день: строка «Поездки» в месяце.
+    case trips
 }
 
 /// Цель на день: оплачиваемые минуты или сумма в валюте.

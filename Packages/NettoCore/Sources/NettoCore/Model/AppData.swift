@@ -202,14 +202,41 @@ public struct AppData: Codable, Equatable, Sendable {
     public var shifts: [Shift]
     public var extras: [MonthExtra]
     public var settings: AppSettings
+    /// Дом, свои места и правило по км.
+    public var tripSettings: TripSettings
+    public var trips: [Trip]
+    /// Поездка, которая идёт сейчас.
+    public var activeTrip: ActiveTrip?
 
     public init(schemaVersion: Int = 1, job: JobRules, tax: TaxProfile = TaxProfile(), shifts: [Shift] = [],
-                extras: [MonthExtra] = [], settings: AppSettings = AppSettings()) {
+                extras: [MonthExtra] = [], settings: AppSettings = AppSettings(),
+                tripSettings: TripSettings = TripSettings(), trips: [Trip] = [], activeTrip: ActiveTrip? = nil) {
         self.schemaVersion = schemaVersion
         self.job = job
         self.tax = tax
         self.shifts = shifts
         self.extras = extras
         self.settings = settings
+        self.tripSettings = tripSettings
+        self.trips = trips
+        self.activeTrip = activeTrip
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, job, tax, shifts, extras, settings, tripSettings, trips, activeTrip
+    }
+
+    /// Файлы до поездок читаются без них: поездок нет, настройки поездок пустые.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try c.decode(Int.self, forKey: .schemaVersion)
+        job = try c.decode(JobRules.self, forKey: .job)
+        tax = try c.decode(TaxProfile.self, forKey: .tax)
+        shifts = try c.decode([Shift].self, forKey: .shifts)
+        extras = try c.decode([MonthExtra].self, forKey: .extras)
+        settings = try c.decode(AppSettings.self, forKey: .settings)
+        tripSettings = (try? c.decodeIfPresent(TripSettings.self, forKey: .tripSettings)) ?? TripSettings()
+        trips = (try? c.decodeIfPresent([Trip].self, forKey: .trips)) ?? []
+        activeTrip = try? c.decodeIfPresent(ActiveTrip.self, forKey: .activeTrip)
     }
 }

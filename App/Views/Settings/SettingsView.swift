@@ -233,8 +233,9 @@ struct SettingsView: View {
                 Text(L("за день")).tag(0)
                 Text(L("за месяц")).tag(1)
                 Text(L("нет")).tag(2)
+                Text(L("по поездкам")).tag(3)
             }
-            if travelKind.wrappedValue != 2 {
+            if travelKind.wrappedValue == 0 || travelKind.wrappedValue == 1 {
                 LabeledContent(L("Сумма проезда, %@", country.symbol)) {
                     TextField("22,60", value: travelAmount, format: .number)
                         .keyboardType(.decimalPad)
@@ -501,13 +502,19 @@ struct SettingsView: View {
                 case .perWorkDay: return 0
                 case .perMonth: return 1
                 case .none: return 2
+                case .trips: return 3
                 }
             },
             set: { kind in
                 // 22,60 ₪ — предел Израиля за день; в других странах проезда по закону нет, сумму вводят сами.
                 let lawAmount = country == .israel ? Decimal(string: "22.60")! : 0
                 let amount = travelAmount.wrappedValue == 0 ? lawAmount : travelAmount.wrappedValue
-                job.travel = kind == 0 ? .perWorkDay(amount) : (kind == 1 ? .perMonth(amount) : .none)
+                switch kind {
+                case 0: job.travel = .perWorkDay(amount)
+                case 1: job.travel = .perMonth(amount)
+                case 3: job.travel = .trips
+                default: job.travel = .none
+                }
             })
     }
 
@@ -516,14 +523,14 @@ struct SettingsView: View {
             get: {
                 switch job.travel {
                 case let .perWorkDay(value), let .perMonth(value): return value
-                case .none: return 0
+                case .none, .trips: return 0
                 }
             },
             set: { value in
                 switch job.travel {
                 case .perWorkDay: job.travel = .perWorkDay(value)
                 case .perMonth: job.travel = .perMonth(value)
-                case .none: break
+                case .none, .trips: break
                 }
             })
     }

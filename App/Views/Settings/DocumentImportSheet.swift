@@ -231,6 +231,7 @@ struct DocumentImportSheet: View {
         case .none: return L("нет")
         case let .perWorkDay(value): return L("%@ за день", Fmt.money(value))
         case let .perMonth(value): return L("%@ за месяц", Fmt.money(value))
+        case .trips: return L("по поездкам")
         }
     }
 

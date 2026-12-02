@@ -1,0 +1,147 @@
+import Foundation
+
+/// Точка на карте. Своя, без CoreLocation: расчёты поездок живут и тестируются в NettoCore.
+public struct GeoPoint: Codable, Equatable, Hashable, Sendable {
+    public var latitude: Double
+    public var longitude: Double
+
+    public init(latitude: Double, longitude: Double) {
+        self.latitude = latitude
+        self.longitude = longitude
+    }
+}
+
+/// Место — целый город или точный адрес.
+public enum PlaceArea: String, Codable, CaseIterable, Sendable {
+    case city, address
+}
+
+/// Своё место поездок: название, адрес, цена. Цены нет — поездка туда считается по км.
+public struct TripPlace: Codable, Equatable, Identifiable, Sendable {
+    public var id: UUID
+    public var name: String
+    /// Адрес, как его вписал пользователь.
+    public var address: String
+    public var area: PlaceArea
+    /// Где это место по Apple Картам; nil — ещё не найдено.
+    public var point: GeoPoint?
+    /// Круг города от Apple Карт (у точного адреса не используется).
+    public var radiusMeters: Double?
+    /// Фиксированная цена за поездку; nil — по км.
+    public var price: Decimal?
+
+    public init(id: UUID = UUID(), name: String, address: String = "", area: PlaceArea = .city,
+                point: GeoPoint? = nil, radiusMeters: Double? = nil, price: Decimal? = nil) {
+        self.id = id
+        self.name = name
+        self.address = address
+        self.area = area
+        self.point = point
+        self.radiusMeters = radiusMeters
+        self.price = price
+    }
+}
+
+public enum ThresholdMode: String, Codable, CaseIterable, Sendable {
+    /// Платят только км сверх порога: (120 − 75) × 0,34.
+    case aboveOnly
+    /// Порог набран — платят за все км, не набран — ничего.
+    case allOnceReached
+}
+
+/// За какую дорогу платят: только туда или туда и обратно (обратная — той же длины).
+public enum TripPaidLegs: String, Codable, CaseIterable, Sendable {
+    case oneWay, roundTrip
+}
+
+/// Настройки поездок: дом, свои места с ценами и правило по км.
+public struct TripSettings: Codable, Equatable, Sendable {
+    public var homeAddress: String
+    public var home: GeoPoint?
+    public var places: [TripPlace]
+    /// Ставка за км; 0 — не вписана, поездки по км стоят 0.
+    public var ratePerKm: Decimal
+    /// Порог в км; 0 — без порога.
+    public var thresholdKm: Decimal
+    public var thresholdMode: ThresholdMode
+    public var paidLegs: TripPaidLegs
+
+    public init(homeAddress: String = "", home: GeoPoint? = nil, places: [TripPlace] = [], ratePerKm: Decimal = 0,
+                thresholdKm: Decimal = 0, thresholdMode: ThresholdMode = .aboveOnly, paidLegs: TripPaidLegs = .oneWay) {
+        self.homeAddress = homeAddress
+        self.home = home
+        self.places = places
+        self.ratePerKm = ratePerKm
+        self.thresholdKm = thresholdKm
+        self.thresholdMode = thresholdMode
+        self.paidLegs = paidLegs
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case homeAddress, home, places, ratePerKm, thresholdKm, thresholdMode, paidLegs
+    }
+
+    /// Чего нет в файле — по умолчанию: так файлы следующих версий тоже читаются.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        homeAddress = (try? c.decodeIfPresent(String.self, forKey: .homeAddress)) ?? ""
+        home = try? c.decodeIfPresent(GeoPoint.self, forKey: .home)
+        places = (try? c.decodeIfPresent([TripPlace].self, forKey: .places)) ?? []
+        ratePerKm = (try? c.decodeIfPresent(Decimal.self, forKey: .ratePerKm)) ?? 0
+        thresholdKm = (try? c.decodeIfPresent(Decimal.self, forKey: .thresholdKm)) ?? 0
+        thresholdMode = (try? c.decodeIfPresent(ThresholdMode.self, forKey: .thresholdMode)) ?? .aboveOnly
+        paidLegs = (try? c.decodeIfPresent(TripPaidLegs.self, forKey: .paidLegs)) ?? .oneWay
+    }
+
+    /// Поездки настроены: есть ставка или хоть одно место.
+    public var isConfigured: Bool {
+        ratePerKm > 0 || !places.isEmpty
+    }
+}
+
+/// Записанная поездка: дорога туда по GPS.
+public struct Trip: Codable, Equatable, Identifiable, Sendable {
+    public var id: UUID
+    public var start: Date
+    public var end: Date
+    /// Км по GPS, в метрах.
+    public var meters: Double
+    /// Место из списка; nil — по км.
+    public var placeID: UUID?
+    /// Как назвать поездку: место из списка или найденный адрес конца.
+    public var placeName: String?
+    /// Кончилась у дома — дорога домой, 0 ₪.
+    public var toHome: Bool
+    public var endPoint: GeoPoint?
+
+    public init(id: UUID = UUID(), start: Date, end: Date, meters: Double, placeID: UUID? = nil,
+                placeName: String? = nil, toHome: Bool = false, endPoint: GeoPoint? = nil) {
+        self.id = id
+        self.start = start
+        self.end = end
+        self.meters = meters
+        self.placeID = placeID
+        self.placeName = placeName
+        self.toHome = toHome
+        self.endPoint = endPoint
+    }
+
+    public var seconds: TimeInterval { max(0, end.timeIntervalSince(start)) }
+}
+
+/// Поездка, которая идёт сейчас. Хранится в данных, чтобы пережить закрытие приложения.
+public struct ActiveTrip: Codable, Equatable, Sendable {
+    public var start: Date
+    public var meters: Double
+    public var last: GeoPoint?
+    public var lastTime: Date?
+    public var startPoint: GeoPoint?
+
+    public init(start: Date, meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil, startPoint: GeoPoint? = nil) {
+        self.start = start
+        self.meters = meters
+        self.last = last
+        self.lastTime = lastTime
+        self.startPoint = startPoint
+    }
+}

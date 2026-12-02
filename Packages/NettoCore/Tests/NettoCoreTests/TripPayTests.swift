@@ -1,0 +1,197 @@
+import XCTest
+@testable import NettoCore
+
+/// Деньги за поездки: своё место, км со ставкой и порогом, туда или туда-обратно; км по GPS; строка месяца.
+final class TripPayTests: XCTestCase {
+    private let calendar = IsraelCalendar.shared
+    private let telAviv = GeoPoint(latitude: 32.0853, longitude: 34.7818)
+    private let jerusalem = GeoPoint(latitude: 31.7683, longitude: 35.2137)
+
+    private func rule(rate: String = "0.34", threshold: Decimal = 75, mode: ThresholdMode = .aboveOnly,
+                      legs: TripPaidLegs = .oneWay, places: [TripPlace] = []) -> TripSettings {
+        TripSettings(places: places, ratePerKm: Decimal(string: rate)!, thresholdKm: threshold,
+                     thresholdMode: mode, paidLegs: legs)
+    }
+
+    // MARK: - Цена
+
+    /// Пример пользователя: 60 км туда, туда-обратно 120 км → (120 − 75) × 0,34 = 15,30 ₪.
+    func testAboveThresholdRoundTrip() {
+        let price = TripPay.price(km: 60, place: nil, toHome: false, settings: rule(legs: .roundTrip))
+        XCTAssertEqual(price.amount, Decimal(string: "15.3"))
+        XCTAssertEqual(price.paidKm, 45)
+        XCTAssertEqual(price.formula, "(120 − 75) × 0,34")
+        XCTAssertEqual(price.kind, .perKm)
+    }
+
+    func testOneWayBelowThresholdPaysNothing() {
+        let price = TripPay.price(km: 60, place: nil, toHome: false, settings: rule())
+        XCTAssertEqual(price.amount, 0)
+        XCTAssertEqual(price.formula, "(60 − 75) × 0,34")
+    }
+
+    func testAllKmOnceReached() {
+        let settings = rule(mode: .allOnceReached)
+        XCTAssertEqual(TripPay.price(km: 100, place: nil, toHome: false, settings: settings).amount, 34)
+        let short = TripPay.price(km: 70, place: nil, toHome: false, settings: settings)
+        XCTAssertEqual(short.amount, 0)
+        XCTAssertEqual(short.formula, "70 < 75")
+    }
+
+    func testNoThresholdPaysEveryKm() {
+        let price = TripPay.price(km: Decimal(string: "12.34")!, place: nil, toHome: false, settings: rule(threshold: 0))
+        XCTAssertEqual(price.formula, "12,3 × 0,34")
+        XCTAssertEqual(price.amount, Decimal(string: "4.18"))
+    }
+
+    /// Цена своего места — как вписана: без ×2 и без км.
+    func testFixedPlaceIgnoresKmAndLegs() {
+        let place = TripPlace(name: "Тель-Авив", price: 70)
+        let price = TripPay.price(km: 95, place: place, toHome: false, settings: rule(legs: .roundTrip, places: [place]))
+        XCTAssertEqual(price.amount, 70)
+        XCTAssertNil(price.paidKm)
+        XCTAssertEqual(price.formula, "Тель-Авив")
+        XCTAssertEqual(price.kind, .fixed)
+    }
+
+    func testTripHomeIsFree() {
+        let price = TripPay.price(km: 90, place: nil, toHome: true, settings: rule(legs: .roundTrip))
+        XCTAssertEqual(price.amount, 0)
+        XCTAssertEqual(price.kind, .toHome)
+    }
+
+    func testNoRateIsZero() {
+        let price = TripPay.price(km: 120, place: nil, toHome: false, settings: rule(rate: "0"))
+        XCTAssertEqual(price.amount, 0)
+        XCTAssertEqual(price.kind, .noRate)
+    }
+
+    /// Место удалили — поездка считается по км, а не падает.
+    func testDeletedPlaceFallsBackToKm() {
+        let trip = Trip(start: Date(), end: Date(), meters: 100_000, placeID: UUID())
+        XCTAssertEqual(TripPay.price(of: trip, settings: rule()).amount, Decimal(string: "8.5"))
+    }
+
+    // MARK: - Место и расстояние
+
+    func testSmallestCircleWins() {
+        let city = TripPlace(name: "Тель-Авив", area: .city, point: telAviv, radiusMeters: 8000, price: 70)
+        let office = TripPlace(name: "Офис", area: .address, point: GeoPoint(latitude: 32.0860, longitude: 34.7820), price: 50)
+        let found = TripPay.place(at: GeoPoint(latitude: 32.0858, longitude: 34.7819), in: [city, office])
+        XCTAssertEqual(found?.name, "Офис")
+        let elsewhere = TripPay.place(at: GeoPoint(latitude: 32.1100, longitude: 34.8000), in: [city, office])
+        XCTAssertEqual(elsewhere?.name, "Тель-Авив")
+    }
+
+    func testOutsideAllPlacesIsNil() {
+        let city = TripPlace(name: "Тель-Авив", area: .city, point: telAviv, price: 70)
+        XCTAssertNil(TripPay.place(at: jerusalem, in: [city]))
+        XCTAssertNil(TripPay.place(at: telAviv, in: [TripPlace(name: "Без адреса", price: 10)]))
+    }
+
+    func testHomeWithin300Meters() {
+        let settings = TripSettings(home: telAviv)
+        XCTAssertTrue(TripPay.isHome(GeoPoint(latitude: 32.0870, longitude: 34.7818), settings: settings))
+        XCTAssertFalse(TripPay.isHome(GeoPoint(latitude: 32.0950, longitude: 34.7818), settings: settings))
+        XCTAssertFalse(TripPay.isHome(telAviv, settings: TripSettings()))
+    }
+
+    func testDistanceTelAvivJerusalem() {
+        XCTAssertEqual(TripPay.distance(telAviv, jerusalem) / 1000, 54, accuracy: 2)
+    }
+
+    // MARK: - Км по GPS
+
+    func testPathSumsSteps() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        for step in 0...10 {
+            // 0,001° широты ≈ 111 м, раз в 10 секунд (≈ 40 км/ч).
+            distance.add(GeoPoint(latitude: 32 + Double(step) * 0.001, longitude: 34.8), accuracy: 10,
+                         at: start.addingTimeInterval(Double(step) * 10))
+        }
+        XCTAssertEqual(distance.meters, 1112, accuracy: 15)
+    }
+
+    /// Стоянка: точки «дрожат» в пределах 5 м десять минут — км не растут.
+    func testParkedJitterAddsNothing() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        for step in 0..<60 {
+            let wobble = (step % 2 == 0 ? 1.0 : -1.0) * 0.00004
+            distance.add(GeoPoint(latitude: 32 + wobble, longitude: 34.8 - wobble), accuracy: 8,
+                         at: start.addingTimeInterval(Double(step) * 10))
+        }
+        XCTAssertEqual(distance.meters, 0)
+    }
+
+    func testJumpAndInaccuratePointsAreIgnored() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        distance.add(GeoPoint(latitude: 32, longitude: 34.8), accuracy: 10, at: start)
+        distance.add(GeoPoint(latitude: 32.1, longitude: 34.8), accuracy: 10, at: start.addingTimeInterval(5))
+        distance.add(GeoPoint(latitude: 32.001, longitude: 34.8), accuracy: 120, at: start.addingTimeInterval(10))
+        XCTAssertEqual(distance.meters, 0)
+        distance.add(GeoPoint(latitude: 32.001, longitude: 34.8), accuracy: 10, at: start.addingTimeInterval(15))
+        XCTAssertEqual(distance.meters, 111, accuracy: 2)
+    }
+
+    // MARK: - Месяц и данные
+
+    private func month(trips: [Trip], settings: TripSettings) -> MonthResult {
+        var job = JobRules(hourlyRate: 50)
+        job.travel = .trips
+        let shift = Shift(start: calendar.date(2026, 12, 2, 8, 0), end: calendar.date(2026, 12, 2, 16, 0))
+        let data = AppData(job: job, shifts: [shift], tripSettings: settings, trips: trips)
+        return MonthCalculator.calculate(month: YearMonth(year: 2026, month: 12), data: data,
+                                         now: calendar.date(2026, 12, 20, 12, 0))
+    }
+
+    /// Поездки платят вместо проезда за день: строка «Поездки», дневного проезда нет, в пенсию не идёт.
+    func testMonthUsesTripsInsteadOfDailyTravel() {
+        let trip = Trip(start: calendar.date(2026, 12, 2, 7, 0), end: calendar.date(2026, 12, 2, 7, 50), meters: 60_000)
+        let result = month(trips: [trip], settings: rule(legs: .roundTrip))
+        let line = result.lines.first { $0.id == "trips" }
+        XCTAssertEqual(line?.amount, Decimal(string: "15.3"))
+        XCTAssertEqual(line?.formula, "поездок: 1")
+        XCTAssertNil(result.lines.first { $0.id == PayCategory.travel.rawValue })
+        XCTAssertEqual(result.pensionBase, 400, "8 ч × 50 ₪ — поездки в пенсию не идут")
+        XCTAssertEqual(result.gross, 400 + Decimal(string: "15.3")!)
+    }
+
+    /// Поездка через полночь в конце месяца идёт в месяц начала.
+    func testTripCountsInMonthOfStart() {
+        let trip = Trip(start: calendar.date(2026, 11, 30, 23, 30), end: calendar.date(2026, 12, 1, 0, 40), meters: 100_000)
+        let december = month(trips: [trip], settings: rule())
+        XCTAssertNil(december.lines.first { $0.id == "trips" })
+        let inDecember = Trip(start: calendar.date(2026, 12, 31, 23, 30), end: calendar.date(2027, 1, 1, 0, 40), meters: 100_000)
+        XCTAssertEqual(month(trips: [inDecember], settings: rule()).lines.first { $0.id == "trips" }?.amount,
+                       Decimal(string: "8.5"))
+    }
+
+    func testOldFilesHaveNoTrips() throws {
+        var object = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(AppData(job: JobRules(hourlyRate: 40)))) as! [String: Any]
+        object.removeValue(forKey: "tripSettings")
+        object.removeValue(forKey: "trips")
+        object.removeValue(forKey: "activeTrip")
+        let decoded = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertTrue(decoded.trips.isEmpty)
+        XCTAssertNil(decoded.activeTrip)
+        XCTAssertEqual(decoded.tripSettings, TripSettings())
+    }
+
+    func testTripsRoundTrip() throws {
+        let place = TripPlace(name: "Димона", address: "Димона", area: .city, point: jerusalem, radiusMeters: 4000, price: 200)
+        var data = AppData(job: JobRules(hourlyRate: 40))
+        data.job.travel = .trips
+        data.tripSettings = TripSettings(homeAddress: "дом", home: telAviv, places: [place], ratePerKm: Decimal(string: "0.34")!,
+                                         thresholdKm: 75, thresholdMode: .allOnceReached, paidLegs: .roundTrip)
+        data.trips = [Trip(start: Date(timeIntervalSince1970: 1000), end: Date(timeIntervalSince1970: 4600), meters: 81_234,
+                           placeID: place.id, placeName: "Димона", endPoint: jerusalem)]
+        data.activeTrip = ActiveTrip(start: Date(timeIntervalSince1970: 9000), meters: 1234, last: telAviv,
+                                     lastTime: Date(timeIntervalSince1970: 9100), startPoint: telAviv)
+        let decoded = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data))
+        XCTAssertEqual(decoded, data)
+    }
+}

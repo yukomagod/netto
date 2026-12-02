@@ -92,6 +92,15 @@ public enum MonthCalculator {
                     amount: Money.round2(amount), title: "Проезд", formula: "за месяц",
                     shiftIDs: [], factID: "travel"))
             }
+        case .trips:
+            // Поездки месяца (по дате начала) вместо проезда за день; налог как у проезда, в пенсию не идут.
+            let trips = TripPay.total(data.trips, in: calendar.monthRange(month), settings: data.tripSettings)
+            if trips.count > 0 {
+                lines.append(PayLine(
+                    id: "trips", category: .travel, minutes: nil, rate: nil, percent: nil,
+                    amount: trips.amount, title: "Поездки", formula: "поездок: \(trips.count)",
+                    shiftIDs: [], factID: nil))
+            }
         }
 
         let extras = data.extras.filter { $0.month == month }
