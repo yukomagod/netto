@@ -424,7 +424,16 @@ Look: the canvas artboards Main, Shifts (list part), ShiftEdit, Pay, Settings (�
 - The caption is «до цели H:MM», or «Цель выполнена · +H:MM» once the goal is passed.
 - The hint line names the next rate change («В 16:36 ставка станет 125%»).
 - Settings gets «Цель на день» (часы / ₪) and «Напомнить, если смена длиннее…» (off by default).
-- Accessibility id `goalCaption`. Pay lines open to their formula and a link «Правило →» to `LawsView` scrolled to `factID`. In `LawsView` each source is a `Link` labelled «Официальный документ» or «Простым языком», with a «не подтверждено» badge when `verified == false`. The 2027 fallback shows a banner «Ставки 2027 ещё не опубликованы — считаем по 2026».
+- Accessibility id `goalCaption`.
+- **Launch** (`App/Views/Launch/LaunchView.swift`), cold start only, ≤ 1.2 s, tap to skip, timeline as on the canvas artboard Launch:
+  - the ring draws in category segments (`trim` animation), ₪ springs in, «Netto» fades up;
+  - the logo shrinks into the header while the Today cards slide up staggered;
+  - the Today ring animates from 0 to its value and the earned number counts up;
+  - `.sensoryFeedback` when the ring closes;
+  - `accessibilityReduceMotion` gives a plain fade;
+  - launch argument `-skipLaunchAnimation` makes UI tests deterministic.
+- **App icon:** `tools/ci/make_icon.swift` draws a 1024 px PNG (ring segments + ₪) with CoreGraphics into `App/Assets.xcassets/AppIcon.appiconset` before `xcodegen`. The CI runs it.
+- Extra UI test `testLaunchAnimationLandsOnToday`: without the skip flag, `ringElapsed` or `startShiftButton` exists within 3 s. Pay lines open to their formula and a link «Правило →» to `LawsView` scrolled to `factID`. In `LawsView` each source is a `Link` labelled «Официальный документ» or «Простым языком», with a «не подтверждено» badge when `verified == false`. The 2027 fallback shows a banner «Ставки 2027 ещё не опубликованы — считаем по 2026».
 
 Steps:
 
