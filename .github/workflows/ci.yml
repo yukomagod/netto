@@ -59,7 +59,11 @@ jobs:
         run: |
           mkdir -p screenshots
           xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
-          ls -la screenshots || true
+          mkdir -p screenshots/icons
+          for name in AppIcon AppIcon-UAH AppIcon-GBP AppIcon-USD AppIcon-Green AppIcon-Graphite-USD; do
+            cp "App/Assets.xcassets/$name.appiconset/AppIcon.png" "screenshots/icons/$name.png" || true
+          done
+          ls -la screenshots screenshots/icons || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
