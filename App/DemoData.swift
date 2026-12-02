@@ -44,4 +44,23 @@ enum DemoData {
         data.shifts = shifts.sorted { $0.start < $1.start }
         return data
     }
+
+    /// Язык и страна демо-данных (`-demoLanguage`, `-demoCountry`, `-demoState`); без аргументов данные не меняются.
+    static func customized(_ source: AppData, language: AppLanguage?, country: Country?, state: USState?) -> AppData {
+        var data = source
+        if let language {
+            data.settings.language = language
+        }
+        if let country {
+            data.job = data.job.adopting(country, state: country == .usa ? state : nil)
+            data.settings.currencyCode = country.currencyCode
+            switch country {
+            case .israel: break
+            case .ukraine: data.job.hourlyRate = 120
+            case .uk: data.job.hourlyRate = 14
+            case .usa: data.job.hourlyRate = 25
+            }
+        }
+        return data
+    }
 }

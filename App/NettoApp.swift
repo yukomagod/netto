@@ -38,6 +38,9 @@ struct LaunchOptions {
     let demoScenario: DemoScenario?
     let forcedScheme: ColorScheme?
     let skipLaunchAnimation: Bool
+    let demoLanguage: AppLanguage?
+    let demoCountry: Country?
+    let demoState: USState?
 
     init(arguments: [String]) {
         func value(_ key: String) -> String? {
@@ -51,6 +54,9 @@ struct LaunchOptions {
         default: forcedScheme = nil
         }
         skipLaunchAnimation = arguments.contains("-skipLaunchAnimation")
+        demoLanguage = value("-demoLanguage").flatMap(AppLanguage.init(rawValue:))
+        demoCountry = value("-demoCountry").flatMap(Country.init(rawValue:))
+        demoState = value("-demoState").flatMap(USState.init(rawValue:))
     }
 }
 
@@ -63,7 +69,9 @@ extension AppModel {
             let directory = FileManager.default.temporaryDirectory
                 .appendingPathComponent("netto-demo-\(UUID().uuidString)", isDirectory: true)
             store = JSONFileStore(directory: directory)
-            try? store.save(DemoData.make(scenario, now: Date()))
+            let data = DemoData.make(scenario, now: Date())
+            try? store.save(DemoData.customized(data, language: options.demoLanguage,
+                                                country: options.demoCountry, state: options.demoState))
         } else {
             let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Netto", isDirectory: true)

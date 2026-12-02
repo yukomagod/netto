@@ -134,4 +134,100 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 5))
         attachScreenshot(named: "13-pay-dark")
     }
+
+    // MARK: - Языки, страны, импорт
+
+    private func launch(_ scenario: String, extra: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoScenario", scenario, "-forceTheme", "light", "-skipLaunchAnimation"] + extra
+        app.launch()
+        return app
+    }
+
+    /// Вкладки по порядку: 0 Сегодня, 1 Смены, 2 Зарплата, 3 Проверка, 4 Настройки.
+    private func openTab(_ app: XCUIApplication, _ index: Int) {
+        let tab = app.tabBars.buttons.element(boundBy: index)
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+    }
+
+    func testLanguagesOnToday() {
+        var app = XCUIApplication()
+        for (language, name) in [("en", "14-today-en"), ("uk", "15-today-uk"), ("ruIsrael", "16-today-ruIsrael")] {
+            app.terminate()
+            app = launch("active", extra: ["-demoLanguage", language])
+            XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 10))
+            attachScreenshot(named: name)
+        }
+        openTab(app, 2)
+        XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 5))
+        attachScreenshot(named: "17-pay-ruIsrael")
+    }
+
+    func testCountriesPay() {
+        var app = XCUIApplication()
+        let cases: [(extra: [String], name: String)] = [
+            (["-demoCountry", "ukraine"], "18-pay-ukraine"),
+            (["-demoCountry", "uk"], "19-pay-uk"),
+            (["-demoCountry", "usa", "-demoState", "CA"], "20-pay-usa-ca"),
+        ]
+        for item in cases {
+            app.terminate()
+            app = launch("active", extra: item.extra)
+            XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 10))
+            openTab(app, 2)
+            XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 5))
+            attachScreenshot(named: item.name)
+        }
+        openTab(app, 4)
+        XCTAssertTrue(element(app, "lawsRow").waitForExistence(timeout: 5))
+        app.swipeUp()
+        attachScreenshot(named: "21-settings-usa")
+    }
+
+    func testLawsCountries() {
+        let app = launch("active")
+        openTab(app, 4)
+        let laws = element(app, "lawsRow")
+        XCTAssertTrue(laws.waitForExistence(timeout: 5))
+        laws.tap()
+        let picker = app.segmentedControls.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let steps: [(Int, String, String)] = [
+            (1, "lawFact-ua_pdfo", "22-laws-ukraine"),
+            (2, "lawFact-uk_income_tax", "23-laws-uk"),
+            (3, "lawFact-us_federal_tax", "24-laws-usa"),
+        ]
+        for (index, fact, name) in steps {
+            picker.buttons.element(boundBy: index).tap()
+            XCTAssertTrue(element(app, fact).waitForExistence(timeout: 5), fact)
+            attachScreenshot(named: name)
+        }
+    }
+
+    func testWelcomeCountryChoice() {
+        let app = launch("fresh", animation: true)
+        XCTAssertTrue(element(app, "welcomeScreen").waitForExistence(timeout: 5))
+        let ukraine = element(app, "welcomeCountry-ukraine")
+        XCTAssertTrue(ukraine.waitForExistence(timeout: 5))
+        ukraine.tap()
+        attachScreenshot(named: "25-welcome-ukraine")
+        element(app, "welcomeStartButton").tap()
+        XCTAssertTrue(app.buttons["startShiftButton"].waitForExistence(timeout: 5))
+        let hryvnia = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "₴")).firstMatch
+        XCTAssertTrue(hryvnia.waitForExistence(timeout: 5))
+    }
+
+    func testImportSheetOpens() {
+        let app = launch("active")
+        openTab(app, 1)
+        let add = app.navigationBars.buttons["Добавить смену"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let importItem = app.buttons["Импорт из другого приложения"].firstMatch
+        XCTAssertTrue(importItem.waitForExistence(timeout: 5))
+        importItem.tap()
+        XCTAssertTrue(app.navigationBars["Смены из другого приложения"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "26-import")
+    }
 }
