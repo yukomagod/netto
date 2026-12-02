@@ -103,6 +103,35 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "07-welcome")
         element(app, "welcomeStartButton").tap()
         XCTAssertTrue(app.buttons["startShiftButton"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, "launchAnimation").exists, "после приветствия заставка не повторяется")
+        sleep(2)
         attachScreenshot(named: "08-first-today")
+    }
+
+    func testBreakShiftsSettings() {
+        let app = launch("active")
+        let pause = app.buttons["breakButton"]
+        XCTAssertTrue(pause.waitForExistence(timeout: 10))
+        pause.tap()
+        XCTAssertTrue(app.buttons["breakButton"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "09-today-break")
+        app.tabBars.buttons["Смены"].tap()
+        XCTAssertTrue(app.navigationBars["Смены"].waitForExistence(timeout: 5))
+        sleep(1)
+        attachScreenshot(named: "10-shifts")
+        app.tabBars.buttons["Настройки"].tap()
+        XCTAssertTrue(element(app, "lawsRow").waitForExistence(timeout: 5))
+        attachScreenshot(named: "11-settings")
+    }
+
+    func testDarkScreens() {
+        let app = launch("active", theme: "dark")
+        app.tabBars.buttons["Смены"].tap()
+        XCTAssertTrue(app.navigationBars["Смены"].waitForExistence(timeout: 10))
+        sleep(1)
+        attachScreenshot(named: "12-shifts-dark")
+        app.tabBars.buttons["Зарплата"].tap()
+        XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 5))
+        attachScreenshot(named: "13-pay-dark")
     }
 }

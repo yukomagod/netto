@@ -119,7 +119,7 @@ public enum MonthCalculator {
                            paidMinutes: paid)
     }
 
-    static func title(_ category: PayCategory, percent: Decimal = 0) -> String {
+    public static func title(_ category: PayCategory, percent: Decimal = 0) -> String {
         let p = Format.number(percent)
         switch category {
         case .base: return "Обычные часы"

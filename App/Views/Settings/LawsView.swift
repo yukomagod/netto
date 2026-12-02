@@ -31,10 +31,11 @@ struct LawsView: View {
             }
             .navigationTitle("Законы и ставки 2026")
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear {
-                if let focus {
-                    proxy.scrollTo(focus, anchor: .top)
-                }
+            .task {
+                // Список должен успеть построиться, иначе прокрутка к правилу не срабатывает.
+                guard let focus else { return }
+                try? await Task.sleep(for: .milliseconds(250))
+                withAnimation { proxy.scrollTo(focus, anchor: .top) }
             }
         }
     }
@@ -77,7 +78,12 @@ struct FactRow: View {
                               systemImage: source.official ? "building.columns" : "text.book.closed")
                             .font(.subheadline.weight(.semibold))
                     }
-                    Text(source.title).font(.caption2).foregroundStyle(.secondary)
+                    // Две ссылки в одной строке списка: без этого стиля нажатие открывает обе.
+                    .buttonStyle(.borderless)
+                    Text(source.title)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

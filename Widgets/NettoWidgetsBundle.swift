@@ -24,10 +24,11 @@ struct ShiftLiveActivity: Widget {
                         .foregroundStyle(.green)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.state.earned.formatted(.currency(code: context.attributes.currencyCode)
-                        .locale(Locale(identifier: "ru_RU"))))
+                    Text(context.state.rateLabel)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.green)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(timerInterval: context.state.displayStart...Date.distantFuture,

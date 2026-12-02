@@ -2,10 +2,14 @@ import ActivityKit
 import Foundation
 import NettoCore
 
-/// Держит плашку на экране блокировки в соответствии с активной сменой.
+/// Держит плашку на экране блокировки и напоминания в соответствии с активной сменой.
 @MainActor
 final class LiveActivityController {
     static let shared = LiveActivityController()
+
+    /// Плашку старше этого возраста при любом обновлении заменяем свежей: у iOS предел 8 ч,
+    /// а свежая плашка отодвигает «Продлить» и запасное напоминание.
+    static let restartAge: TimeInterval = 3 * 3600
 
     private let startedAtKey = "liveActivityStartedAt"
 
@@ -14,69 +18,77 @@ final class LiveActivityController {
         set { UserDefaults.standard.set(newValue, forKey: startedAtKey) }
     }
 
+    /// Живая плашка: не завершённая.
     private var current: Activity<ShiftActivityAttributes>? {
-        Activity<ShiftActivityAttributes>.activities.first
+        Activity<ShiftActivityAttributes>.activities.first { $0.activityState == .active || $0.activityState == .stale }
     }
 
-    /// Создать, обновить или убрать плашку по состоянию модели.
-    func sync(model: AppModel) {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    /// Для кнопок внутри приложения: обновить, не дожидаясь.
+    func syncSoon(model: AppModel) {
+        Task { await sync(model: model) }
+    }
+
+    /// Создать, обновить или убрать плашку и напоминания по состоянию модели. Ждёт, пока iOS примет изменения.
+    func sync(model: AppModel) async {
+        scheduleLongShiftReminder(model: model)
         guard let shift = model.activeShift else {
-            endAll()
+            await endAll()
             return
         }
-        let state = LiveActivityPlan.contentState(for: shift, rules: model.data.job, now: Date())
-        if let activity = current {
-            let stale = LiveActivityPlan.staleDate(activityStartedAt: startedAt ?? Date())
-            Task { await activity.update(ActivityContent(state: state, staleDate: stale)) }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let state = LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: Date())
+        if let activity = current, let startedAt, Date().timeIntervalSince(startedAt) < Self.restartAge {
+            await activity.update(ActivityContent(state: state, staleDate: LiveActivityPlan.staleDate(activityStartedAt: startedAt)))
         } else {
-            start(model: model, state: state)
+            await replace(model: model, state: state)
         }
-        scheduleLongShiftReminder(model: model)
     }
 
-    /// Закончить текущую плашку и начать новую (продление после 7,5 ч).
-    func restart(model: AppModel) {
+    /// «Продлить»: свежая плашка вместо старой.
+    func restart(model: AppModel) async {
+        guard let shift = model.activeShift, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        await replace(model: model,
+                      state: LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: Date()))
+    }
+
+    /// При открытии приложения: обновить, а старую плашку (больше 3 ч) заменить свежей.
+    func appBecameActive(model: AppModel) async {
+        await sync(model: model)
+    }
+
+    /// Сначала новая плашка, и только когда iOS её создала — убрать старые. Если iOS отказала, старая остаётся.
+    private func replace(model: AppModel, state: ShiftActivityAttributes.ContentState) async {
         let old = Activity<ShiftActivityAttributes>.activities
-        for activity in old {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
-        }
-        guard let shift = model.activeShift else { return }
-        start(model: model, state: LiveActivityPlan.contentState(for: shift, rules: model.data.job, now: Date()))
-    }
-
-    /// При открытии приложения: старую плашку (больше 7 ч) перезапустить, иначе обновить.
-    func appBecameActive(model: AppModel) {
-        if model.activeShift != nil, let startedAt, Date().timeIntervalSince(startedAt) > 7 * 3600 {
-            restart(model: model)
-        } else {
-            sync(model: model)
-        }
-    }
-
-    private func start(model: AppModel, state: ShiftActivityAttributes.ContentState) {
         let now = Date()
         let attributes = ShiftActivityAttributes(jobName: model.data.job.name, currencyCode: model.data.settings.currencyCode)
         do {
-            _ = try Activity.request(attributes: attributes,
-                                     content: ActivityContent(state: state, staleDate: LiveActivityPlan.staleDate(activityStartedAt: now)),
-                                     pushType: nil)
+            let fresh = try Activity.request(
+                attributes: attributes,
+                content: ActivityContent(state: state, staleDate: LiveActivityPlan.staleDate(activityStartedAt: now)),
+                pushType: nil)
             startedAt = now
             NotificationScheduler.shared.scheduleRefreshReminder(at: LiveActivityPlan.refreshReminderDate(activityStartedAt: now))
+            for activity in old where activity.id != fresh.id {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
         } catch {
-            // Плашки выключены в настройках или iOS отказала — приложение работает и без неё.
+            // Плашки выключены или iOS не дала начать новую из фона — обновляем ту, что есть.
+            if let activity = current {
+                let since = startedAt ?? now
+                await activity.update(ActivityContent(state: state, staleDate: LiveActivityPlan.staleDate(activityStartedAt: since)))
+            }
         }
     }
 
-    private func endAll() {
+    private func endAll() async {
         for activity in Activity<ShiftActivityAttributes>.activities {
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+            await activity.end(nil, dismissalPolicy: .immediate)
         }
         startedAt = nil
         NotificationScheduler.shared.cancelRefreshReminder()
-        NotificationScheduler.shared.cancel(NotificationScheduler.longShiftID)
     }
 
+    /// «Ты ещё на смене?» — только если включено; работает и без плашки, снимается в конце смены.
     private func scheduleLongShiftReminder(model: AppModel) {
         if let date = model.longShiftReminderDate {
             NotificationScheduler.shared.schedule(id: NotificationScheduler.longShiftID, at: date,

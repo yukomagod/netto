@@ -1,7 +1,8 @@
 import SwiftUI
 import NettoCore
 
-/// Всё, что показывает карточка активной смены, на момент `now`.
+/// Всё, что показывает карточка активной смены, на момент `now`. Суммы и ставки — с учётом других смен
+/// недели, шабата и праздников, как в расчёте месяца.
 struct TodayStatus {
     struct Arc: Identifiable {
         let id: Int
@@ -19,15 +20,14 @@ struct TodayStatus {
     let rateColor: Color
     let nextEvent: String
 
-    init(shift: Shift, rules: JobRules, now: Date, display: EarningsDisplay = .perSecond,
+    init(shift: Shift, among shifts: [Shift], rules: JobRules, now: Date, display: EarningsDisplay = .perSecond,
          calendar: IsraelCalendar = .shared) {
         let breakSeconds = shift.breaks.reduce(0.0) { $0 + (($1.end ?? now).timeIntervalSince($1.start)) }
         elapsedSeconds = max(0, Int(now.timeIntervalSince(shift.start) - breakSeconds))
-        earned = ShiftProjection.earnedLive(shift, rules: rules, now: now, calendar: calendar, display: display)
+        let status = ShiftProjection.status(shift, among: shifts, rules: rules, now: now, calendar: calendar, display: display)
+        earned = status.live
 
-        let split = DaySplitter.split([shift], rules: rules, now: now, calendar: calendar).first
-        let minutes = split?.minutes ?? [:]
-        let paid = minutes.filter { $0.key != .hashlama }.values.reduce(0, +)
+        let paid = PaidMinutes.minuteStarts(of: shift, now: now).count
         let goalAt = ShiftProjection.goalReachedAt(shift, rules: rules, now: now, calendar: calendar)
 
         let goalMinutes: Int
@@ -48,7 +48,7 @@ struct TodayStatus {
         var arcs: [Arc] = []
         let order: [PayCategory] = [.base, .rest150, .ot125, .rest175, .ot150, .rest200]
         for (index, category) in order.enumerated() {
-            let value = Double(minutes[category] ?? 0)
+            let value = Double(max(status.minutes[category] ?? 0, 0))
             guard value > 0 else { continue }
             let end = min(cursor + value / scale, 1)
             arcs.append(Arc(id: index, start: cursor, end: end, color: Palette.color(category)))
@@ -63,30 +63,32 @@ struct TodayStatus {
             caption = "Цель выполнена · +" + Fmt.hm(minutes: over)
         }
 
-        let thresholds = OvertimeThresholds(rules: rules, night: split?.isNight ?? false)
-        let tier = thresholds.tier(ordinal: max(paid, 1))
-        let tiers = rules.overtimeTiers.sorted { $0.afterMinutes < $1.afterMinutes }
-        let percent: Decimal
-        switch tier {
-        case 0: percent = rules.percents.base
-        case 1: percent = tiers.first?.percent ?? rules.percents.base
-        default: percent = tiers.count > 1 ? tiers[1].percent : (tiers.first?.percent ?? rules.percents.base)
+        func percent(_ category: PayCategory) -> Decimal {
+            DaySplitter.percent(category, rules: rules) ?? rules.percents.base
         }
-        rateLabel = "\(Fmt.number(percent))% · \(Fmt.rate(rules.hourlyRate * percent / 100))"
-        rateColor = [Palette.base, Palette.ot1, Palette.ot2][min(tier, 2)]
+        if let current = status.current {
+            let p = percent(current)
+            rateLabel = "\(Fmt.number(p))% · \(Fmt.rate(rules.hourlyRate * p / 100))"
+            rateColor = Palette.color(current)
+        } else {
+            rateLabel = "перерыв"
+            rateColor = .secondary
+        }
 
-        func at(_ ordinal: Int) -> String {
-            Fmt.time(now.addingTimeInterval(Double(max(0, ordinal - paid)) * 60))
-        }
-        switch tier {
-        case 0 where thresholds.tier1 != Int.max:
-            nextEvent = "В \(at(thresholds.tier1)) ставка станет \(Fmt.number(tiers.first?.percent ?? 125))%"
-        case 1 where thresholds.tier2 != Int.max && tiers.count > 1:
-            nextEvent = "В \(at(thresholds.tier2)) ставка станет \(Fmt.number(tiers[1].percent))%"
-        case 0, 1:
+        if status.current == nil {
+            nextEvent = "Перерыв: время не оплачивается"
+        } else if let change = status.nextChange {
+            let p = Fmt.number(percent(change.category))
+            switch change.category {
+            case .rest150:
+                nextEvent = "В \(Fmt.time(change.at)) начнётся шабат — ставка \(p)%"
+            default:
+                nextEvent = "В \(Fmt.time(change.at)) ставка станет \(p)%"
+            }
+        } else if let current = status.current, current != .base {
+            nextEvent = "Ставка \(Fmt.number(percent(current)))% до конца смены"
+        } else {
             nextEvent = "Ставка не изменится до конца смены"
-        default:
-            nextEvent = "Идёт переработка \(Fmt.number(percent))%"
         }
     }
 }

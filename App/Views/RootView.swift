@@ -52,7 +52,22 @@ struct RootView: View {
         }
         .preferredColorScheme(options.forcedScheme)
         .environment(\.locale, Fmt.ru)
-        .onAppear { Fmt.currencyCode = model.data.settings.currencyCode }
+        .environment(\.timeZone, IsraelCalendar.shared.calendar.timeZone)
+        .environment(\.calendar, IsraelCalendar.shared.calendar)
+        .alert("Netto", isPresented: storageAlert) {
+            Button("Понятно", role: .cancel) {}
+        } message: {
+            Text(model.storageProblem ?? "")
+        }
+        .onAppear {
+            Fmt.currencyCode = model.data.settings.currencyCode
+            // После приветственного экрана заставка не нужна: она играет только при обычном открытии.
+            if !model.data.settings.onboardingDone { showLaunch = false }
+        }
+    }
+
+    private var storageAlert: Binding<Bool> {
+        Binding(get: { model.storageProblem != nil }, set: { if !$0 { model.storageProblem = nil } })
     }
 }
 

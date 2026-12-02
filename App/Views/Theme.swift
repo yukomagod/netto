@@ -7,7 +7,7 @@ enum Palette {
     static let ot1 = Color(hex: 0xF59E0B)
     static let ot2 = Color(hex: 0xEA580C)
     static let rest = Color(hex: 0xA855F7)
-    static let night = Color(hex: 0x334155)
+    static let night = Color(hex: 0x6366F1)
     static let travel = Color(hex: 0x14B8A6)
     static let extra = Color(hex: 0x64748B)
     static let positive = Color(hex: 0x16A34A)
@@ -50,9 +50,13 @@ enum Fmt {
         number(Decimal(minutes) / 60, fraction: 2) + " ч"
     }
 
-    /// Ставка без лишних нулей: «45 ₪», «56,25 ₪».
+    /// Ставка: целая — без копеек («45 ₪»), иначе всегда две цифры («35,40 ₪», «56,25 ₪»).
     static func rate(_ value: Decimal) -> String {
-        value.formatted(.currency(code: currencyCode).precision(.fractionLength(0...2)).locale(ru))
+        var input = value
+        var whole = Decimal()
+        NSDecimalRound(&whole, &input, 0, .plain)
+        let digits = whole == value ? 0 : 2
+        return value.formatted(.currency(code: currencyCode).precision(.fractionLength(digits)).locale(ru))
     }
 
     static func hm(seconds: Int) -> String {
@@ -72,7 +76,8 @@ enum Fmt {
     private static func formatter(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
         f.locale = ru
-        f.timeZone = .current
+        // Время Израиля везде: и в расчёте, и на экране, и в пикерах (см. RootView).
+        f.timeZone = IsraelCalendar.shared.calendar.timeZone
         f.dateFormat = pattern
         return f
     }

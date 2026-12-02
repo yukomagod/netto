@@ -47,7 +47,7 @@ struct ShiftsView: View {
                 if let active = model.activeShift, model.calendar.yearMonth(active.start) == month {
                     Section("Сейчас") {
                         Button { editing = EditRequest(shift: active, isNew: false) } label: {
-                            ShiftRow(shift: active, rules: model.data.job, calendar: model.calendar)
+                            ShiftRow(shift: active, among: model.data.shifts, rules: model.data.job, calendar: model.calendar)
                         }
                         .accessibilityIdentifier("activeShiftRow")
                     }
@@ -62,7 +62,7 @@ struct ShiftsView: View {
                     Section(Fmt.day(group.id)) {
                         ForEach(group.shifts) { shift in
                             Button { editing = EditRequest(shift: shift, isNew: false) } label: {
-                                ShiftRow(shift: shift, rules: model.data.job, calendar: model.calendar)
+                                ShiftRow(shift: shift, among: model.data.shifts, rules: model.data.job, calendar: model.calendar)
                             }
                             .accessibilityIdentifier("shiftRow-\(shift.id.uuidString)")
                             .swipeActions {
@@ -91,22 +91,23 @@ struct ShiftsView: View {
 
     private func newShift() -> Shift {
         let today = model.calendar.workDay(of: Date())
-        let start = today.addingTimeInterval(8 * 3600)
+        let start = model.calendar.calendar.date(bySettingHour: 8, minute: 0, second: 0, of: today) ?? today
         return Shift.manual(start: start, end: start.addingTimeInterval(516 * 60), breakMinutes: 0)
     }
 }
 
-/// Строка смены: дата, время, бейджи, сумма.
+/// Строка смены: дата, время, часы и бейджи второй строкой, сумма (с учётом других смен недели).
 struct ShiftRow: View {
     let shift: Shift
+    let among: [Shift]
     let rules: JobRules
     let calendar: IsraelCalendar
 
     var body: some View {
-        let now = Date()
-        let split = DaySplitter.split([shift], rules: rules, now: now, calendar: calendar).first
-        let minutes = split?.minutes ?? [:]
-        let amount = ShiftProjection.earned(shift, rules: rules, now: shift.end ?? now, calendar: calendar)
+        let now = shift.end ?? Date()
+        let status = ShiftProjection.status(shift, among: among, rules: rules, now: now, calendar: calendar)
+        let minutes = status.minutes
+        let paid = PaidMinutes.minuteStarts(of: shift, now: now).count
         HStack(spacing: 12) {
             VStack(spacing: 0) {
                 Text(Fmt.weekday(shift.start)).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
@@ -114,26 +115,27 @@ struct ShiftRow: View {
             }
             .frame(width: 40, height: 40)
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(Fmt.time(shift.start)) – \(shift.end.map(Fmt.time) ?? "сейчас")")
+                    .font(.subheadline.weight(.semibold))
                 HStack(spacing: 6) {
-                    Text("\(Fmt.time(shift.start)) – \(shift.end.map(Fmt.time) ?? "сейчас")")
-                        .font(.subheadline.weight(.semibold))
-                    if (minutes[.ot125] ?? 0) + (minutes[.ot150] ?? 0) > 0 {
+                    Text(Fmt.hours(paid))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if (minutes[.ot125] ?? 0) + (minutes[.ot150] ?? 0) + (minutes[.rest175] ?? 0) + (minutes[.rest200] ?? 0) > 0 {
                         Badge(text: "переработка", color: Palette.ot1)
                     }
                     if (minutes[.rest150] ?? 0) + (minutes[.rest175] ?? 0) + (minutes[.rest200] ?? 0) > 0 {
                         Badge(text: "шабат", color: Palette.rest)
                     }
-                    if split?.isNight == true {
+                    if status.isNight {
                         Badge(text: "ночь", color: Palette.night)
                     }
                 }
-                Text(Fmt.hours(minutes.filter { $0.key != .hashlama }.values.reduce(0, +)))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
-            Spacer()
-            Text(Fmt.money(amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            Spacer(minLength: 8)
+            Text(Fmt.money(status.earned)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
         .foregroundStyle(.primary)
     }

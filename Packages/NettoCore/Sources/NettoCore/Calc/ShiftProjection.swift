@@ -1,32 +1,90 @@
 import Foundation
 
-/// Прогноз по текущей смене: сколько заработано и когда будет достигнута цель дня.
+/// Ставка, которая начнётся в `at`, если работать без перерыва.
+public struct RateChange: Equatable, Sendable {
+    public var at: Date
+    public var category: PayCategory
+
+    public init(at: Date, category: PayCategory) {
+        self.at = at
+        self.category = category
+    }
+}
+
+/// Смена в контексте своего дня и недели — так, как её посчитает зарплата за месяц.
+public struct ShiftStatus: Equatable, Sendable {
+    /// Оплачиваемые минуты этой смены по категориям (с недельными переработками).
+    public var minutes: [PayCategory: Int]
+    /// Сумма этой смены по категориям; вместе дают `earned`.
+    public var amounts: [PayCategory: Decimal]
+    /// Заработано по полным минутам, без проезда.
+    public var earned: Decimal
+    /// Для счётчика: с долей идущей минуты (каждую секунду) или ровно `earned`.
+    public var live: Decimal
+    /// Категория идущей минуты; nil — перерыв или смена закрыта.
+    public var current: PayCategory?
+    /// Следующая смена ставки, если работать без перерыва (в пределах суток).
+    public var nextChange: RateChange?
+    /// День смены считается ночным.
+    public var isNight: Bool
+}
+
+/// Прогноз по смене: сколько заработано, какая ставка сейчас и когда будет достигнута цель дня.
 public enum ShiftProjection {
-    /// Заработано за смену к `now`, без проезда.
+    /// Заработано за одну смену к `now`, без других смен и проезда.
     public static func earned(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar) -> Decimal {
-        let days = DaySplitter.split([shift], rules: rules, now: now, calendar: calendar)
-        var total = Decimal(0)
-        for day in days {
-            for (category, minutes) in day.minutes {
-                guard let percent = DaySplitter.percent(category, rules: rules) else { continue }
-                total += Money.amount(minutes: minutes, rate: rules.hourlyRate, percent: percent)
-            }
-        }
-        return total
+        status(shift, among: [shift], rules: rules, now: now, calendar: calendar).earned
+    }
+
+    /// Заработано за смену с учётом других смен того же дня и недели — как в расчёте месяца. Без проезда.
+    public static func earned(_ shift: Shift, among shifts: [Shift], rules: JobRules, now: Date,
+                              calendar: IsraelCalendar) -> Decimal {
+        status(shift, among: shifts, rules: rules, now: now, calendar: calendar).earned
     }
 
     /// «Заработано» для экрана. Каждую секунду — с долей идущей минуты по её ставке
     /// (на границе минуты совпадает с `earned`); по минутам — ровно `earned`.
     /// На перерыве и у закрытой смены не растёт.
-    public static func earnedLive(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar,
-                                  display: EarningsDisplay) -> Decimal {
-        let exact = earned(shift, rules: rules, now: now, calendar: calendar)
+    public static func earnedLive(_ shift: Shift, among shifts: [Shift] = [], rules: JobRules, now: Date,
+                                  calendar: IsraelCalendar, display: EarningsDisplay) -> Decimal {
+        status(shift, among: shifts, rules: rules, now: now, calendar: calendar, display: display).live
+    }
+
+    /// Всё о смене к `now`: минуты и суммы по ставкам, ставка идущей минуты, следующая смена ставки.
+    /// Смена считается вместе с более ранними сменами той же недели: от них зависят переработки.
+    public static func status(_ shift: Shift, among shifts: [Shift], rules: JobRules, now: Date,
+                              calendar: IsraelCalendar, display: EarningsDisplay = .perMinute) -> ShiftStatus {
+        let before = context(of: shift, among: shifts, calendar: calendar)
+        let beforeTotals = totals(DaySplitter.split(before, rules: rules, now: now, calendar: calendar),
+                                  rules: rules, calendar: calendar)
+        let withSplit = DaySplitter.split(before + [shift], rules: rules, now: now, calendar: calendar)
+        let withTotals = totals(withSplit, rules: rules, calendar: calendar)
+        let minutes = difference(withTotals, beforeTotals)
+        let amounts = amountDifference(withTotals, beforeTotals, rules: rules)
+        let earned = amounts.values.reduce(Decimal(0), +)
+        let daySplit = withSplit.first { $0.day == calendar.workDay(of: shift.start) }
+        let isNight = daySplit?.isNight ?? false
+
         let elapsed = now.timeIntervalSince(shift.start)
-        guard display == .perSecond, shift.end == nil, elapsed > 0 else { return exact }
+        guard shift.end == nil, elapsed > 0 else {
+            return ShiftStatus(minutes: minutes, amounts: amounts, earned: earned, live: earned,
+                               current: nil, nextChange: nil, isNight: isNight)
+        }
         let minuteStart = shift.start.addingTimeInterval((elapsed / 60).rounded(.down) * 60)
-        let next = earned(shift, rules: rules, now: minuteStart.addingTimeInterval(60), calendar: calendar)
-        let fraction = Decimal(now.timeIntervalSince(minuteStart) / 60)
-        return Money.round2(exact + (next - exact) * fraction)
+        let nextTotals = totals(DaySplitter.split(before + [shift], rules: rules, now: minuteStart.addingTimeInterval(60),
+                                                  calendar: calendar),
+                                rules: rules, calendar: calendar)
+        let current = difference(nextTotals, withTotals).filter { $0.value > 0 }.max { $0.value < $1.value }?.key
+        var live = earned
+        if display == .perSecond, current != nil {
+            let nextEarned = amountDifference(nextTotals, beforeTotals, rules: rules).values.reduce(Decimal(0), +)
+            let fraction = Decimal(now.timeIntervalSince(minuteStart) / 60)
+            live = Money.round2(earned + (nextEarned - earned) * fraction)
+        }
+        let nextChange = current == nil ? nil
+            : scanRateChange(from: minuteStart, day: daySplit, week: withSplit, rules: rules, calendar: calendar)
+        return ShiftStatus(minutes: minutes, amounts: amounts, earned: earned, live: live,
+                           current: current, nextChange: nextChange, isNight: isNight)
     }
 
     /// Момент достижения цели дня (конец минуты, на которой цель набрана). nil — не набирается за 24 ч.
@@ -40,7 +98,7 @@ public enum ShiftProjection {
             }
             return now.addingTimeInterval(Double(target - paid.count) * 60)
         case let .money(target):
-            let rest = RestWindows(rule: rules.restWindow, holidaysAsRest: rules.holidaysAsRest, calendar: calendar)
+            var rest = RestLookup(rules: rules, calendar: calendar)
             var nightMinutes = 0
             var sum = Decimal(0)
             func thresholds() -> OvertimeThresholds {
@@ -70,4 +128,80 @@ public enum ShiftProjection {
         }
     }
 
+    // MARK: - Контекст недели
+
+    /// Смены той же недели (вс–сб), начавшиеся раньше этой: от них зависят её ставки.
+    static func context(of shift: Shift, among shifts: [Shift], calendar: IsraelCalendar) -> [Shift] {
+        let earliest = shift.start.addingTimeInterval(-8 * 86_400)
+        let week = calendar.weekStart(of: shift.start)
+        return shifts.filter {
+            $0.id != shift.id && $0.start < shift.start && $0.start > earliest
+                && calendar.weekStart(of: $0.start) == week
+        }
+    }
+
+    /// Минуты по категориям для набора дней — с недельными переработками, как в расчёте месяца.
+    static func totals(_ days: [DaySplit], rules: JobRules, calendar: IsraelCalendar) -> [PayCategory: Int] {
+        var result: [PayCategory: Int] = [:]
+        for day in WeeklyOvertime.apply(days, rules: rules, calendar: calendar) {
+            for (category, count) in day.minutes {
+                result[category, default: 0] += count
+            }
+        }
+        return result
+    }
+
+    static func difference(_ a: [PayCategory: Int], _ b: [PayCategory: Int]) -> [PayCategory: Int] {
+        var result = a
+        for (category, count) in b {
+            result[category, default: 0] -= count
+        }
+        return result.filter { $0.value != 0 }
+    }
+
+    /// Сколько добавляет смена в каждой категории: сумма месяца с ней минус без неё.
+    static func amountDifference(_ a: [PayCategory: Int], _ b: [PayCategory: Int], rules: JobRules) -> [PayCategory: Decimal] {
+        var result: [PayCategory: Decimal] = [:]
+        for category in Set(a.keys).union(b.keys) {
+            guard let percent = DaySplitter.percent(category, rules: rules) else { continue }
+            let value = Money.amount(minutes: a[category] ?? 0, rate: rules.hourlyRate, percent: percent)
+                - Money.amount(minutes: b[category] ?? 0, rate: rules.hourlyRate, percent: percent)
+            if value != 0 {
+                result[category] = value
+            }
+        }
+        return result
+    }
+
+    /// Первая минута после идущей, где ставка станет другой, если работать без перерыва (до 24 ч вперёд).
+    static func scanRateChange(from minuteStart: Date, day: DaySplit?, week: [DaySplit], rules: JobRules,
+                               calendar: IsraelCalendar) -> RateChange? {
+        let dayPaid = (day?.minutes ?? [:]).filter { $0.key != .hashlama }.values.reduce(0, +)
+        let thresholds = OvertimeThresholds(rules: rules, night: day?.isNight ?? false)
+        let plain = OvertimeThresholds(rules: rules, night: false)
+        let firstBlock = plain.tier2 == Int.max ? Int.max : plain.tier2 - plain.tier1
+        var weekBase = week.reduce(0) { $0 + ($1.minutes[.base] ?? 0) }
+        var rest = RestLookup(rules: rules, calendar: calendar)
+        var reference: PayCategory?
+        for step in 0...(24 * 60) {
+            let minute = minuteStart.addingTimeInterval(Double(step) * 60)
+            var category = DaySplitter.category(tier: thresholds.tier(ordinal: dayPaid + 1 + step),
+                                                isRest: rest.isRest(minute))
+            if category == .base {
+                weekBase += 1
+                let excess = weekBase - WeeklyOvertime.weeklyNormMinutes
+                if rules.weeklyOvertime && excess > 0 {
+                    category = excess <= firstBlock ? .ot125 : .ot150
+                }
+            }
+            guard let current = reference else {
+                reference = category
+                continue
+            }
+            if category != current {
+                return RateChange(at: minute, category: category)
+            }
+        }
+        return nil
+    }
 }

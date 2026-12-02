@@ -1,7 +1,7 @@
 import SwiftUI
 import NettoCore
 
-/// Правка смены. Сумма за смену пересчитывается сразу, при любом изменении.
+/// Правка смены. Сумма за смену пересчитывается сразу, при любом изменении, — с учётом других смен недели.
 struct ShiftEditSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -44,31 +44,40 @@ struct ShiftEditSheet: View {
                                    displayedComponents: [.date, .hourAndMinute])
                             .accessibilityIdentifier("endPicker")
                         HStack(spacing: 10) {
-                            Button { shiftEnd(by: -15) } label: { Label("15 мин", systemImage: "minus") }
+                            Button { shiftEnd(by: -15) } label: { Text("−15 мин").fixedSize() }
                                 .accessibilityLabel("Конец на 15 минут раньше")
                                 .accessibilityIdentifier("endMinusButton")
-                            Button { shiftEnd(by: 15) } label: { Label("15 мин", systemImage: "plus") }
+                            Button { shiftEnd(by: 15) } label: { Text("+15 мин").fixedSize() }
                                 .accessibilityLabel("Конец на 15 минут позже")
                                 .accessibilityIdentifier("endPlusButton")
-                            Spacer()
+                            Spacer(minLength: 8)
                             Text("длина \(Fmt.hm(seconds: Int(end.timeIntervalSince(start)))) ч")
                                 .font(.subheadline.monospacedDigit())
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
                         .buttonStyle(.bordered)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     } else {
                         LabeledContent("Конец", value: "идёт сейчас")
                     }
-                    Stepper("Перерыв: \(breakMinutes) мин", value: $breakMinutes, in: 0...240, step: 15)
+                    Stepper("Перерыв: \(breakMinutes) мин",
+                            onIncrement: { breakMinutes = StepGrid.up(breakMinutes, step: 15, range: 0...240) },
+                            onDecrement: { breakMinutes = StepGrid.down(breakMinutes, step: 15, range: 0...240) })
                         .disabled(end == nil)
                     TextField("Заметка", text: $note)
                 }
                 Section("Как посчитается") {
                     let preview = self.preview
-                    ForEach(preview.lines, id: \.title) { line in
+                    ForEach(preview.lines) { line in
                         HStack {
                             Circle().fill(line.color).frame(width: 8, height: 8)
-                            Text(line.title).font(.subheadline)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(line.title).font(.subheadline)
+                                if let detail = line.detail {
+                                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
                             Spacer()
                             Text(Fmt.money(line.amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
                         }
@@ -89,7 +98,7 @@ struct ShiftEditSheet: View {
                     Section {
                         Button("Удалить смену", role: .destructive) {
                             model.delete(original.id)
-                            LiveActivityController.shared.sync(model: model)
+                            LiveActivityController.shared.syncSoon(model: model)
                             dismiss()
                         }
                     }
@@ -97,11 +106,7 @@ struct ShiftEditSheet: View {
             }
             .navigationTitle(isNew ? "Новая смена" : "Смена")
             .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: start) { old, new in
-                // Начало перенесли за конец — сдвигаем конец, сохраняя длину смены.
-                guard let current = end, current < new.addingTimeInterval(60) else { return }
-                end = new.addingTimeInterval(max(current.timeIntervalSince(old), 60))
-            }
+            .onChange(of: start) { old, new in moveEnd(from: old, to: new) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Готово") { save() } }
@@ -113,33 +118,50 @@ struct ShiftEditSheet: View {
         Binding(get: { end ?? start }, set: { end = max($0, start.addingTimeInterval(60)) })
     }
 
+    /// Перенесли начало на другой день — конец переезжает на столько же дней (смена задним числом).
+    /// Начало оказалось позже конца — конец сдвигается, длина смены сохраняется.
+    private func moveEnd(from old: Date, to new: Date) {
+        guard let current = end else { return }
+        let cal = model.calendar.calendar
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: old), to: cal.startOfDay(for: new)).day ?? 0
+        var moved = days == 0 ? current : (cal.date(byAdding: .day, value: days, to: current) ?? current)
+        if moved < new.addingTimeInterval(60) {
+            moved = new.addingTimeInterval(max(current.timeIntervalSince(old), 60))
+        }
+        if moved != current {
+            end = moved
+        }
+    }
+
     private func shiftEnd(by minutes: Int) {
         guard let current = end else { return }
         let next = current.addingTimeInterval(Double(minutes) * 60)
         end = max(next, start.addingTimeInterval(60))
     }
 
-    private struct PreviewLine {
+    private struct PreviewLine: Identifiable {
+        let id: String
         let title: String
+        let detail: String?
         let amount: Decimal
         let color: Color
     }
 
     private var preview: (lines: [PreviewLine], total: Decimal) {
         let rules = model.data.job
-        let now = Date()
         let shift = draft
-        let split = DaySplitter.split([shift], rules: rules, now: shift.end ?? now, calendar: model.calendar).first
+        let status = ShiftProjection.status(shift, among: model.data.shifts, rules: rules, now: shift.end ?? Date(),
+                                            calendar: model.calendar)
         var lines: [PreviewLine] = []
         for category in PayCategory.allCases {
-            guard let minutes = split?.minutes[category], minutes > 0,
-                  let percent = DaySplitter.percent(category, rules: rules) else { continue }
-            let amount = Money.amount(minutes: minutes, rate: rules.hourlyRate, percent: percent)
-            lines.append(PreviewLine(title: "\(Fmt.hours(minutes)) × \(Fmt.number(percent))%", amount: amount,
-                                     color: Palette.color(category)))
+            guard let amount = status.amounts[category], let percent = DaySplitter.percent(category, rules: rules) else { continue }
+            let minutes = status.minutes[category] ?? 0
+            lines.append(PreviewLine(id: category.rawValue, title: MonthCalculator.title(category, percent: percent),
+                                     detail: minutes > 0 ? "\(Fmt.hours(minutes)) × \(Fmt.number(percent))%" : nil,
+                                     amount: amount, color: Palette.color(category)))
         }
         if case let .perWorkDay(perDay) = rules.travel, !lines.isEmpty {
-            lines.append(PreviewLine(title: "Проезд за день", amount: perDay, color: Palette.travel))
+            lines.append(PreviewLine(id: "travel", title: "Проезд за день", detail: nil, amount: perDay, color: Palette.travel))
         }
         return (lines, lines.reduce(Decimal(0)) { $0 + $1.amount })
     }
@@ -147,10 +169,12 @@ struct ShiftEditSheet: View {
     private func save() {
         do {
             try model.save(draft)
-            LiveActivityController.shared.sync(model: model)
+            LiveActivityController.shared.syncSoon(model: model)
             dismiss()
-        } catch ShiftError.overlaps {
-            error = "Эта смена пересекается с другой. Поправь время."
+        } catch let ShiftError.overlaps(id) {
+            let other = model.data.shifts.first { $0.id == id }
+            let when = other.map { " (\(Fmt.shortDay($0.start)), \(Fmt.time($0.start))–\($0.end.map(Fmt.time) ?? "сейчас"))" } ?? ""
+            error = "Эта смена пересекается с другой\(when). Поправь время."
         } catch ShiftError.endBeforeStart {
             error = "Конец смены раньше начала."
         } catch {

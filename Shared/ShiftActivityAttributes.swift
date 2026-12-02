@@ -2,7 +2,8 @@ import ActivityKit
 import Foundation
 
 /// Данные плашки активной смены на экране блокировки и в Dynamic Island.
-/// Время и прогресс рисует сама iOS (без задержек); сумма — на момент `earnedAt`.
+/// Время и прогресс рисует сама iOS (без задержек). Сумма на плашке не тикает (iOS этого не умеет),
+/// поэтому вместо «застывшей» суммы показываем, сколько будет к цели, и когда сменится ставка.
 struct ShiftActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         /// Начало смены, сдвинутое на закрытые перерывы: таймер от него показывает оплачиваемое время.
@@ -11,11 +12,12 @@ struct ShiftActivityAttributes: ActivityAttributes {
         var pausedAt: Date?
         /// Когда будет достигнута цель дня.
         var goalAt: Date?
-        /// Когда начнётся первый уровень переработки.
-        var overtimeAt: Date
-        var earnedAt: Date
-        var earned: Decimal
+        /// Сколько будет заработано к цели, если работать без перерыва.
+        var goalEarned: Decimal?
+        /// Ставка идущей минуты: «100% · 45 ₪/ч».
         var rateLabel: String
+        /// Следующая ставка: «125% с 16:36».
+        var nextRateText: String?
     }
 
     var jobName: String

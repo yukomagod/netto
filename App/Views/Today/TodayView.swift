@@ -16,6 +16,7 @@ struct TodayView: View {
     @State private var editingStart = false
     @State private var newShift: Shift?
     @State private var revealed = false
+    @State private var startError: String?
 
     var body: some View {
         NavigationStack {
@@ -30,8 +31,17 @@ struct TodayView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         shiftCard(now: context.date)
                     }
-                    monthCard
+                    // Месяц пересчитывается и во время смены, раз в полминуты.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        monthCard
+                    }
+                    .offset(y: revealed ? 0 : 28)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(.spring(response: 0.6, dampingFraction: 0.85).delay(launchDelay + 0.25), value: revealed)
                     lastShift
+                        .offset(y: revealed ? 0 : 36)
+                        .opacity(revealed ? 1 : 0)
+                        .animation(.spring(response: 0.6, dampingFraction: 0.85).delay(launchDelay + 0.35), value: revealed)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
@@ -54,6 +64,11 @@ struct TodayView: View {
                 StartTimeSheet()
                     .presentationDetents([.medium])
             }
+            .alert("Смена уже записана", isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })) {
+                Button("Понятно", role: .cancel) {}
+            } message: {
+                Text(startError ?? "")
+            }
             .onAppear {
                 withAnimation(.easeOut(duration: 0.9).delay(launchDelay + 0.1)) { revealed = true }
             }
@@ -65,7 +80,7 @@ struct TodayView: View {
     @ViewBuilder
     private func shiftCard(now: Date) -> some View {
         if let shift = model.activeShift {
-            let status = TodayStatus(shift: shift, rules: model.data.job, now: now,
+            let status = TodayStatus(shift: shift, among: model.data.shifts, rules: model.data.job, now: now,
                                      display: model.data.settings.earningsDisplay)
             Card {
                 VStack(spacing: 12) {
@@ -104,13 +119,13 @@ struct TodayView: View {
                     HStack(spacing: 10) {
                         Button(model.isOnBreak ? "Вернуться" : "Перерыв") {
                             model.toggleBreak()
-                            LiveActivityController.shared.sync(model: model)
+                            LiveActivityController.shared.syncSoon(model: model)
                         }
                         .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
                         .accessibilityIdentifier("breakButton")
                         Button("Закончить") {
                             model.endShift()
-                            LiveActivityController.shared.sync(model: model)
+                            LiveActivityController.shared.syncSoon(model: model)
                         }
                         .buttonStyle(FilledButtonStyle(background: .accentColor))
                         .accessibilityIdentifier("endShiftButton")
@@ -121,9 +136,17 @@ struct TodayView: View {
             Card {
                 VStack(spacing: 14) {
                     Button {
-                        model.startShift()
-                        NotificationScheduler.shared.requestPermission()
-                        LiveActivityController.shared.sync(model: model)
+                        do {
+                            try model.startShift()
+                        } catch {
+                            startError = "Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены»."
+                            return
+                        }
+                        Task {
+                            // Сначала ответ на запрос уведомлений, потом напоминания: иначе в первый день их не будет.
+                            await NotificationScheduler.shared.requestPermission()
+                            await LiveActivityController.shared.sync(model: model)
+                        }
                     } label: {
                         VStack(spacing: 10) {
                             Image(systemName: "play.fill").font(.system(size: 36))
@@ -208,7 +231,8 @@ struct TodayView: View {
     @ViewBuilder
     private var lastShift: some View {
         if let shift = model.data.shifts.last(where: { $0.end != nil }), let end = shift.end {
-            let amount = ShiftProjection.earned(shift, rules: model.data.job, now: end, calendar: model.calendar)
+            let amount = ShiftProjection.earned(shift, among: model.data.shifts, rules: model.data.job, now: end,
+                                                calendar: model.calendar)
             Card {
                 HStack(spacing: 12) {
                     VStack(spacing: 0) {
@@ -253,7 +277,7 @@ struct TodayView: View {
 
     private func defaultNewShift() -> Shift {
         let day = model.calendar.workDay(of: Date())
-        let start = day.addingTimeInterval(8 * 3600)
+        let start = model.calendar.calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day) ?? day
         return Shift.manual(start: start, end: start.addingTimeInterval(516 * 60), breakMinutes: 0)
     }
 
@@ -275,6 +299,7 @@ struct StartTimeSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var start = Date()
+    @State private var error: String?
 
     init() {}
 
@@ -282,6 +307,9 @@ struct StartTimeSheet: View {
         NavigationStack {
             Form {
                 DatePicker("Начало смены", selection: $start, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
             }
             .navigationTitle("Когда начал")
             .navigationBarTitleDisplayMode(.inline)
@@ -289,9 +317,13 @@ struct StartTimeSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Готово") {
-                        model.setActiveStart(start)
-                        LiveActivityController.shared.sync(model: model)
-                        dismiss()
+                        do {
+                            try model.setActiveStart(start)
+                            LiveActivityController.shared.syncSoon(model: model)
+                            dismiss()
+                        } catch {
+                            self.error = "В это время уже есть другая смена — часы посчитались бы дважды."
+                        }
                     }
                 }
             }

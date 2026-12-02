@@ -1,23 +1,26 @@
 import AppIntents
 import SwiftUI
 
-/// Вид плашки на экране блокировки. Используется расширением и превью в приложении.
+/// Вид плашки на экране блокировки. Используется расширением и превью в приложении — рисуют одно и то же.
+/// Фон плашки всегда тёмный, поэтому текст белый в любой теме телефона.
 struct ShiftLockScreenView: View {
     let attributes: ShiftActivityAttributes
     let state: ShiftActivityAttributes.ContentState
     let isStale: Bool
 
     private static let ru = Locale(identifier: "ru_RU")
+    private static let israel = TimeZone(identifier: "Asia/Jerusalem") ?? .current
 
     private func time(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = Self.ru
+        f.timeZone = Self.israel
         f.dateFormat = "HH:mm"
         return f.string(from: date)
     }
 
-    private var money: String {
-        state.earned.formatted(.currency(code: attributes.currencyCode).locale(Self.ru))
+    private func money(_ value: Decimal) -> String {
+        value.formatted(.currency(code: attributes.currencyCode).precision(.fractionLength(0)).locale(Self.ru))
     }
 
     var body: some View {
@@ -25,14 +28,15 @@ struct ShiftLockScreenView: View {
             HStack(spacing: 8) {
                 Image(systemName: "clock.fill")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
                     .frame(width: 26, height: 26)
                     .background(Color.blue, in: RoundedRectangle(cornerRadius: 7))
-                Text("Смена · \(attributes.jobName)").font(.subheadline.weight(.semibold))
+                Text("Смена · \(attributes.jobName)")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
                 Spacer()
-                Text(state.pausedAt == nil ? "идёт" : "перерыв")
+                Text(statusText)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(state.pausedAt == nil ? .green : .orange)
+                    .foregroundStyle(statusColor)
             }
             HStack(alignment: .lastTextBaseline) {
                 Text(timerInterval: state.displayStart...Date.distantFuture, pauseTime: state.pausedAt, countsDown: false)
@@ -41,52 +45,89 @@ struct ShiftLockScreenView: View {
                     .minimumScaleFactor(0.6)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text("к \(time(state.earnedAt)) заработано").font(.caption2).foregroundStyle(.secondary)
-                    Text(money).font(.title3.bold()).foregroundStyle(.green).monospacedDigit()
+                    Text("ставка").font(.caption2).foregroundStyle(.secondary)
+                    Text(state.rateLabel)
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.green)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
             }
             if let goal = state.goalAt, goal > state.displayStart {
-                ProgressView(timerInterval: state.displayStart...goal, countsDown: false) {
-                    EmptyView()
-                } currentValueLabel: {
-                    EmptyView()
-                }
-                .tint(.blue)
+                progress(goal: goal)
                 HStack {
-                    Text("цель в \(time(goal))")
+                    Text(goalText(goal)).lineLimit(1)
                     Spacer()
-                    Text(state.rateLabel)
+                    if let next = state.nextRateText {
+                        Text(next).lineLimit(1)
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            if isStale {
-                Button(intent: ExtendActivityIntent()) {
-                    Label("Продлить таймер", systemImage: "arrow.clockwise")
+            HStack(spacing: 8) {
+                Button(intent: ToggleBreakIntent()) {
+                    Text(state.pausedAt == nil ? "Перерыв" : "Вернуться")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .tint(.gray)
+                Button(intent: EndShiftIntent()) {
+                    Text("Закончить")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.blue)
-            } else {
-                HStack(spacing: 8) {
-                    Button(intent: ToggleBreakIntent()) {
-                        Text(state.pausedAt == nil ? "Перерыв" : "Вернуться")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(.gray)
-                    Button(intent: EndShiftIntent()) {
-                        Text("Закончить")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
+                if isStale {
+                    Button(intent: ExtendActivityIntent()) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.subheadline.weight(.bold))
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.blue)
+                    .tint(.orange)
+                    .accessibilityLabel("Продлить таймер")
                 }
             }
         }
         .padding(16)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+
+    /// Во время перерыва полоска стоит: iOS умеет двигать её только без пауз.
+    @ViewBuilder
+    private func progress(goal: Date) -> some View {
+        if let paused = state.pausedAt {
+            let total = max(goal.timeIntervalSince(state.displayStart), 1)
+            ProgressView(value: min(max(paused.timeIntervalSince(state.displayStart) / total, 0), 1))
+                .tint(.blue)
+        } else {
+            ProgressView(timerInterval: state.displayStart...goal, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .tint(.blue)
+        }
+    }
+
+    private func goalText(_ goal: Date) -> String {
+        var text = "цель в \(time(goal))"
+        if let earned = state.goalEarned {
+            text += " · ≈\(money(earned))"
+        }
+        return text
+    }
+
+    private var statusText: String {
+        if isStale { return "продли ⟳" }
+        return state.pausedAt == nil ? "идёт" : "перерыв"
+    }
+
+    private var statusColor: Color {
+        if isStale { return .orange }
+        return state.pausedAt == nil ? .green : .orange
     }
 }

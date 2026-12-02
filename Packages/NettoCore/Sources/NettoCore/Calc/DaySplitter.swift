@@ -43,7 +43,7 @@ public struct OvertimeThresholds: Equatable, Sendable {
 /// Делит смены на рабочие дни (день начала смены) и раскладывает минуты по ставкам.
 public enum DaySplitter {
     public static func split(_ shifts: [Shift], rules: JobRules, now: Date, calendar: IsraelCalendar) -> [DaySplit] {
-        let rest = RestWindows(rule: rules.restWindow, holidaysAsRest: rules.holidaysAsRest, calendar: calendar)
+        var rest = RestLookup(rules: rules, calendar: calendar)
         let groups = Dictionary(grouping: shifts) { calendar.workDay(of: $0.start) }
         var result: [DaySplit] = []
         for (day, dayShifts) in groups {

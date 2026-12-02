@@ -26,8 +26,13 @@ enum DemoData {
             guard let day = calendar.calendar.date(byAdding: .day, value: -back, to: today) else { continue }
             let weekday = calendar.weekday(day)
             if weekday == 6 { continue }
-            let startHour = weekday == 7 ? 10 : 8
-            let length = weekday == 7 ? 480 : (back % 3 == 0 ? 690 : 570)
+            var startHour = weekday == 7 ? 10 : 8
+            var length = weekday == 7 ? 480 : (back % 3 == 0 ? 690 : 570)
+            if back == 4 && weekday != 7 {
+                // Ночная смена с переработкой — для строки с бейджами «ночь» и «переработка».
+                startHour = 20
+                length = 600
+            }
             guard let start = calendar.calendar.date(byAdding: .hour, value: startHour, to: day) else { continue }
             shifts.append(Shift.manual(start: start, end: start.addingTimeInterval(Double(length) * 60), breakMinutes: 30))
         }

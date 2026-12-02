@@ -3,7 +3,7 @@ import NettoCore
 
 /// Что показать на плашке для смены и когда её продлевать.
 enum LiveActivityPlan {
-    static func contentState(for shift: Shift, rules: JobRules, now: Date,
+    static func contentState(for shift: Shift, among shifts: [Shift], rules: JobRules, now: Date,
                              calendar: IsraelCalendar = .shared) -> ShiftActivityAttributes.ContentState {
         let closedBreaks = shift.breaks.reduce(0.0) { total, item in
             guard let end = item.end else { return total }
@@ -11,14 +11,19 @@ enum LiveActivityPlan {
         }
         let displayStart = shift.start.addingTimeInterval(closedBreaks)
         let pausedAt = shift.breaks.last { $0.end == nil }?.start
-        let thresholds = OvertimeThresholds(rules: rules, night: false)
-        let overtimeAt = displayStart.addingTimeInterval(Double(thresholds.tier1 == Int.max ? 24 * 60 : thresholds.tier1) * 60)
+        let status = ShiftProjection.status(shift, among: shifts, rules: rules, now: now, calendar: calendar)
         let goalAt = ShiftProjection.goalReachedAt(shift, rules: rules, now: now, calendar: calendar)
-        let earned = ShiftProjection.earned(shift, rules: rules, now: now, calendar: calendar)
-        let rate = rules.hourlyRate.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "ru_RU")))
+        let goalEarned = pausedAt == nil
+            ? goalAt.flatMap { $0 > now ? ShiftProjection.earned(shift, among: shifts, rules: rules, now: $0, calendar: calendar) : nil }
+            : nil
+        let percent = status.current.flatMap { DaySplitter.percent($0, rules: rules) } ?? rules.percents.base
+        let next = status.nextChange.flatMap { change in
+            DaySplitter.percent(change.category, rules: rules).map { "\(Fmt.number($0))% с \(Fmt.time(change.at))" }
+        }
         return ShiftActivityAttributes.ContentState(
-            displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, overtimeAt: overtimeAt,
-            earnedAt: now, earned: earned, rateLabel: "\(rate) ₪/ч")
+            displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: goalEarned,
+            rateLabel: "\(Fmt.number(percent))% · \(Fmt.rate(rules.hourlyRate * percent / 100))/ч",
+            nextRateText: next)
     }
 
     /// С 7 ч 30 мин плашка помечается устаревшей и показывает «Продлить».

@@ -78,18 +78,25 @@ struct WelcomeView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Сколько тебе платят в час?").font(.headline)
                             HStack {
-                                Button { rate = max(1, rate - 1) } label: { Image(systemName: "minus.circle.fill") }
+                                Button { rate = max(1, wholeStep(rate, by: -1)) } label: { Image(systemName: "minus.circle.fill") }
                                     .accessibilityLabel("Меньше")
                                 Spacer()
-                                Text(Fmt.rate(rate))
+                                TextField("35,40", value: $rate, format: .number.precision(.fractionLength(0...2)))
+                                    .keyboardType(.decimalPad)
+                                    .multilineTextAlignment(.center)
                                     .font(.system(size: 34, weight: .bold).monospacedDigit())
-                                    .contentTransition(.numericText())
+                                    .frame(maxWidth: 150)
+                                    .accessibilityIdentifier("welcomeRateField")
+                                Text("₪").font(.system(size: 28, weight: .bold)).foregroundStyle(.secondary)
                                 Spacer()
-                                Button { rate += 1 } label: { Image(systemName: "plus.circle.fill") }
+                                Button { rate = wholeStep(rate, by: 1) } label: { Image(systemName: "plus.circle.fill") }
                                     .accessibilityLabel("Больше")
                             }
                             .font(.system(size: 34))
                             .buttonStyle(.borderless)
+                            Text("Нажми на сумму, чтобы ввести точно, например 47,50.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                             Text(rate < minimumWage
                                  ? "Это ниже минимальной ставки (\(Fmt.rate(minimumWage))). Netto подсветит это при проверке тлуша."
                                  : "Минимальная ставка сейчас — \(Fmt.rate(minimumWage)) в час.")
@@ -115,10 +122,20 @@ struct WelcomeView: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 32)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .sensoryFeedback(.success, trigger: welcomed)
         .accessibilityIdentifier("welcomeScreen")
         .task { await play() }
+    }
+
+    /// ± на целый шекель: 35,40 → 36 или 35.
+    private func wholeStep(_ value: Decimal, by delta: Int) -> Decimal {
+        var input = value
+        var floor = Decimal()
+        NSDecimalRound(&floor, &input, 0, .down)
+        if delta > 0 { return floor + Decimal(delta) }
+        return floor == value ? floor + Decimal(delta) : floor
     }
 
     @MainActor

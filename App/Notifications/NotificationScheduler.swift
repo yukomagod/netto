@@ -10,8 +10,10 @@ final class NotificationScheduler {
 
     private let center = UNUserNotificationCenter.current()
 
-    func requestPermission() {
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    /// Спросить разрешение и дождаться ответа (если уже спрашивали, окно не появится).
+    @discardableResult
+    func requestPermission() async -> Bool {
+        (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
     func schedule(id: String, at date: Date, title: String, body: String) {

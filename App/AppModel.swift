@@ -14,6 +14,8 @@ final class AppModel {
     static var shared: AppModel!
 
     private(set) var data: AppData
+    /// Проблема с файлами данных, которую надо показать пользователю.
+    var storageProblem: String? = nil
 
     @ObservationIgnored private let store: JSONFileStore
     @ObservationIgnored let clock: Clock
@@ -23,7 +25,18 @@ final class AppModel {
     init(store: JSONFileStore, clock: Clock) {
         self.store = store
         self.clock = clock
-        data = store.load() ?? AppData(job: JobRules(hourlyRate: Decimal(string: "35.40")!))
+        let fresh = AppData(job: JobRules(hourlyRate: Decimal(string: "35.40")!))
+        switch store.read() {
+        case let .loaded(saved):
+            data = saved
+        case .empty:
+            data = fresh
+        case .unreadable:
+            // Не затираем: нечитаемые файлы уходят в отдельную папку, их можно будет восстановить.
+            data = fresh
+            _ = try? store.quarantine()
+            storageProblem = "Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку."
+        }
     }
 
     // MARK: - Активная смена
@@ -40,9 +53,13 @@ final class AppModel {
         activeShift?.breaks.contains { $0.end == nil } ?? false
     }
 
-    func startShift() {
+    /// Начать смену сейчас. Нельзя, если это время уже занято записанной сменой.
+    func startShift() throws {
         guard activeShift == nil else { return }
         let start = clock.now.flooredToMinute
+        if let other = data.shifts.first(where: { $0.start <= start && start < ($0.end ?? .distantFuture) }) {
+            throw ShiftError.overlaps(other.id)
+        }
         data.shifts.append(Shift(start: start, end: nil, source: .timer, updatedAt: clock.now))
         scheduleSave()
     }
@@ -68,10 +85,17 @@ final class AppModel {
         scheduleSave()
     }
 
-    /// «Начал в 8:00, забыл отметиться».
-    func setActiveStart(_ date: Date) {
+    /// «Начал в 8:00, забыл отметиться». Нельзя залезть на другую смену — часы посчитались бы дважды.
+    func setActiveStart(_ date: Date) throws {
         guard let index = activeIndex else { return }
-        data.shifts[index].start = min(date.flooredToMinute, clock.now)
+        let start = min(date.flooredToMinute, clock.now)
+        let id = data.shifts[index].id
+        if let other = data.shifts.first(where: {
+            $0.id != id && $0.start < clock.now && start < ($0.end ?? .distantFuture)
+        }) {
+            throw ShiftError.overlaps(other.id)
+        }
+        data.shifts[index].start = start
         data.shifts[index].updatedAt = clock.now
         scheduleSave()
     }
@@ -88,7 +112,8 @@ final class AppModel {
         if let end = shift.end, end <= shift.start {
             throw ShiftError.endBeforeStart
         }
-        let end = shift.end ?? .distantFuture
+        // Идущая смена пока занимает время до «сейчас».
+        let end = shift.end ?? max(clock.now, shift.start.addingTimeInterval(60))
         for other in data.shifts where other.id != shift.id {
             let otherEnd = other.end ?? .distantFuture
             if shift.start < otherEnd && other.start < end {
@@ -153,7 +178,11 @@ final class AppModel {
     func flush() {
         saveTask?.cancel()
         saveTask = nil
-        try? store.save(data)
+        do {
+            try store.save(data)
+        } catch {
+            storageProblem = "Не получилось сохранить изменения: \(error.localizedDescription)"
+        }
     }
 
     private func scheduleSave() {

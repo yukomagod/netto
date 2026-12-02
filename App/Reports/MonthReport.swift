@@ -197,7 +197,7 @@ private struct ReportPage: View {
     private func shiftRow(_ shift: Shift) -> some View {
         let end = shift.end ?? shift.start
         let minutes = PaidMinutes.minuteStarts(of: shift, now: end).count
-        let amount = ShiftProjection.earned(shift, rules: data.job, now: end, calendar: calendar)
+        let amount = ShiftProjection.earned(shift, among: data.shifts, rules: data.job, now: end, calendar: calendar)
         return HStack {
             Text("\(Fmt.weekday(shift.start)) \(Fmt.shortDay(shift.start))").frame(width: 90, alignment: .leading)
             Text("\(Fmt.time(shift.start))–\(Fmt.time(end))").frame(width: 90, alignment: .leading)

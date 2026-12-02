@@ -24,7 +24,7 @@ struct NettoApp: App {
             case .background:
                 AppModel.shared.flush()
             case .active:
-                LiveActivityController.shared.appBecameActive(model: AppModel.shared)
+                Task { await LiveActivityController.shared.appBecameActive(model: AppModel.shared) }
                 SigningMonitor.shared.scheduleReminder(using: NotificationScheduler.shared)
             default:
                 break

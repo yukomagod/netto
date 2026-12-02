@@ -3,7 +3,8 @@
 param(
     [string]$Dest = '',
     [string]$Repo = 'yukomagod/netto',
-    [string]$Branch = ''
+    # Ставим только проверенное: по умолчанию сборки из main. Тестовая ветка: -Branch feat/v0.1
+    [string]$Branch = 'main'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -24,7 +25,7 @@ $listArgs = @('run', 'list', '--repo', $Repo, '--workflow', 'ci.yml', '--status'
               '--limit', '1', '--json', 'databaseId,number,headBranch,createdAt')
 if ($Branch) { $listArgs += @('--branch', $Branch) }
 $runs = @(gh @listArgs | ConvertFrom-Json)
-if ($runs.Count -eq 0) { throw "Нет успешных сборок в $Repo" }
+if ($runs.Count -eq 0) { throw "Нет успешных сборок в $Repo на ветке '$Branch'. Другая ветка: -Branch <имя>" }
 $run = $runs[0]
 
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('netto-' + [guid]::NewGuid())

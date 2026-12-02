@@ -27,10 +27,10 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
-    func testActiveShiftSurvivesRelaunch() {
+    func testActiveShiftSurvivesRelaunch() throws {
         let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
         let first = model(clock)
-        first.startShift()
+        try first.startShift()
         first.flush()
         let second = model(clock)
         XCTAssertEqual(second.activeShift?.start, c.date(2026, 11, 12, 8, 0))
@@ -56,9 +56,9 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
-    func testLongShiftReminderOptional() {
+    func testLongShiftReminderOptional() throws {
         let m = model(FixedClock(c.date(2026, 11, 12, 8, 0)))
-        m.startShift()
+        try m.startShift()
         XCTAssertNil(m.longShiftReminderDate)
         var settings = m.data.settings
         settings.longShiftReminderHours = 14
@@ -67,10 +67,10 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
-    func testBreakToggle() {
+    func testBreakToggle() throws {
         let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
         let m = model(clock)
-        m.startShift()
+        try m.startShift()
         clock.now = c.date(2026, 11, 12, 12, 0)
         m.toggleBreak()
         clock.now = c.date(2026, 11, 12, 12, 30)
@@ -104,5 +104,34 @@ final class AppModelTests: XCTestCase {
         let relaunched = model(clock)
         XCTAssertTrue(relaunched.data.settings.onboardingDone)
         XCTAssertEqual(relaunched.data.job.hourlyRate, 50)
+    }
+
+    @MainActor
+    func testActiveStartCannotOverlapAnotherShift() throws {
+        let m = model(FixedClock(c.date(2026, 11, 12, 12, 5)))
+        try m.save(Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 12, 0), breakMinutes: 0))
+        try m.startShift()
+        XCTAssertThrowsError(try m.setActiveStart(c.date(2026, 11, 12, 8, 0)))
+        XCTAssertEqual(m.activeShift?.start, c.date(2026, 11, 12, 12, 5))
+        XCTAssertNoThrow(try m.setActiveStart(c.date(2026, 11, 12, 12, 0)))
+    }
+
+    @MainActor
+    func testStartRefusedInsideRecordedShift() throws {
+        let m = model(FixedClock(c.date(2026, 11, 12, 9, 0)))
+        try m.save(Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 17, 0), breakMinutes: 0))
+        XCTAssertThrowsError(try m.startShift())
+        XCTAssertNil(m.activeShift)
+    }
+
+    @MainActor
+    func testUnreadableDataIsKeptAside() throws {
+        try "{oops".write(to: dir.appendingPathComponent("data.json"), atomically: true, encoding: .utf8)
+        let m = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        XCTAssertNotNil(m.storageProblem)
+        XCTAssertTrue(m.data.shifts.isEmpty)
+        m.flush()
+        let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        XCTAssertEqual(names.filter { $0.hasPrefix("unreadable-") }.count, 1)
     }
 }

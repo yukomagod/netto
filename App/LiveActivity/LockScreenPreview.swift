@@ -17,9 +17,8 @@ struct LockScreenPreview: View {
                 if let shift = model.activeShift {
                     ShiftLockScreenView(
                         attributes: ShiftActivityAttributes(jobName: model.data.job.name, currencyCode: model.data.settings.currencyCode),
-                        state: LiveActivityPlan.contentState(for: shift, rules: model.data.job, now: Date()),
+                        state: LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: Date()),
                         isStale: false)
-                        .foregroundStyle(.white)
                         .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 26))
                         .padding(.horizontal, 12)
                 }

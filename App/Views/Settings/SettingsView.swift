@@ -87,7 +87,13 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     if goalKind.wrappedValue == 0 {
-                        Stepper("\(Fmt.hm(minutes: goalMinutes.wrappedValue)) ч", value: goalMinutes, in: 30...1440, step: 30)
+                        Stepper("\(Fmt.hm(minutes: goalMinutes.wrappedValue)) ч",
+                                onIncrement: {
+                                    goalMinutes.wrappedValue = StepGrid.up(goalMinutes.wrappedValue, step: 30, stops: [516], range: 30...1440)
+                                },
+                                onDecrement: {
+                                    goalMinutes.wrappedValue = StepGrid.down(goalMinutes.wrappedValue, step: 30, stops: [516], range: 30...1440)
+                                })
                     } else {
                         LabeledContent("Сумма, ₪") {
                             TextField("400", value: goalMoney, format: .number)
@@ -160,9 +166,17 @@ struct SettingsView: View {
                 settings = model.data.settings
                 loaded = true
             }
-            .onChange(of: job) { _, value in if loaded { model.update(job: value) } }
+            .onChange(of: job) { _, value in
+                guard loaded else { return }
+                model.update(job: value)
+                LiveActivityController.shared.syncSoon(model: model)
+            }
             .onChange(of: tax) { _, value in if loaded { model.update(tax: value) } }
-            .onChange(of: settings) { _, value in if loaded { model.update(settings: value) } }
+            .onChange(of: settings) { _, value in
+                guard loaded else { return }
+                model.update(settings: value)
+                LiveActivityController.shared.syncSoon(model: model)
+            }
         }
     }
 
