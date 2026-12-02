@@ -594,7 +594,7 @@ extension L10n {
         "Например: Тель-Авив — 70 ₪, Иерусалим — 90 ₪. Место без цены считается по км.": "For example: Tel Aviv — 70 ₪, Jerusalem — 90 ₪. A place without a price is paid by km.",
         "Поездка, которая кончилась в городе из списка или рядом с адресом (до 300 м), стоит цену места.": "A trip that ends in a listed city or near a listed address (within 300 m) gets that place's price.",
         "Впиши ставку — тогда здесь появится пример.": "Enter a rate to see an example here.",
-        "Пример: место в 60 км, платят за «%@»: %@ = %@.": "Example: a place 60 km away, paid for \"%@\": %@ = %@.",
+        "Пример: место в %@ км, платят за «%@»: %@ = %@.": "Example: a place %@ km away, paid for \"%@\": %@ = %@.",
         "Найдено: %@": "Found: %@",
         "Моё место": "My location",
         "Адрес или город": "Address or city",

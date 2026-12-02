@@ -140,9 +140,12 @@ struct TripSettingsView: View {
 
     private var example: String {
         guard settings.ratePerKm > 0 else { return L("Впиши ставку — тогда здесь появится пример.") }
-        let price = TripPay.price(km: 60, place: nil, toHome: false, settings: settings)
+        // 150 км — чтобы пример был выше обычного порога и показывал деньги, а не 0.
+        let km: Decimal = 150
+        let price = TripPay.price(km: km, place: nil, toHome: false, settings: settings)
         let legs = settings.paidLegs == .roundTrip ? L("туда и обратно") : L("туда")
-        return L("Пример: место в 60 км, платят за «%@»: %@ = %@.", legs, price.formula, Fmt.money(price.amount))
+        return L("Пример: место в %@ км, платят за «%@»: %@ = %@.", Fmt.number(km, fraction: 0), legs, price.formula,
+                 Fmt.money(price.amount))
     }
 
     private func upsert(_ place: TripPlace) {
