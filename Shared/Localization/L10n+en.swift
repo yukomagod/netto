@@ -623,6 +623,13 @@ extension L10n {
         "Не получилось сделать отчёт: %@": "Couldn't make the report: %@",
         "Поездки месяца": "Trips by month",
         "Сохранить конец поездки как место": "Save the trip's end as a place",
-        "Следующие поездки сюда узнаются сами и стоят цену этого места.": "Next trips here are recognised automatically and get this place's price."
+        "Следующие поездки сюда узнаются сами и стоят цену этого места.": "Next trips here are recognised automatically and get this place's price.",
+        "Проехал": "Driven",
+        "Точная геопозиция выключена — км не считаются.": "Precise Location is off, so km are not counted.",
+        "Точная — на эту поездку": "Precise for this trip",
+        "Чтобы iPhone не спрашивал разрешение каждый раз, выбери для Netto «При использовании», а не «Один раз»: Настройки iPhone → Netto → Геопозиция.": "To stop iPhone asking every time, set Netto to \"While Using the App\", not \"Allow Once\": iPhone Settings → Netto → Location.",
+        "Впиши ставку за км в настройках поездок — тогда здесь будут деньги.": "Enter the per-km rate in trip settings to see money here.",
+        "До порога %@ ещё %@ пути. Приедешь в место из списка — будет его цена.": "Threshold %@: %@ to go. Arrive at a listed place and its price applies.",
+        "Приедешь в место из списка — будет его цена.": "Arrive at a listed place and its price applies."
     ]
 }

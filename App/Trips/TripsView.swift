@@ -121,65 +121,86 @@ struct TripsView: View {
 
     // MARK: - Сейчас
 
-    @ViewBuilder
+    /// «Сейчас»: всё в одной карточке — без линий между цифрами и кнопками.
     private var liveSection: some View {
         Section {
-            switch tracker.state {
-            case .running:
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let price = TripPay.price(km: Decimal(tracker.meters) / 1000, place: nil, toHome: false, settings: settings)
-                    HStack(alignment: .top) {
-                        stat(L("Км"), Fmt.km(tracker.meters))
-                        stat(L("Время"), Fmt.hms(seconds: Int(context.date.timeIntervalSince(tracker.start ?? context.date))))
-                        stat(L("По км"), Fmt.money(price.amount))
+            VStack(alignment: .leading, spacing: 14) {
+                switch tracker.state {
+                case .running:
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let price = TripPay.price(km: Decimal(tracker.meters) / 1000, place: nil, toHome: false, settings: settings)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .top) {
+                                stat(L("Проехал"), Fmt.km(tracker.meters))
+                                stat(L("Время"), Fmt.hms(seconds: Int(context.date.timeIntervalSince(tracker.start ?? context.date))))
+                                stat(L("По км"), Fmt.money(price.amount))
+                            }
+                            Text(liveHint(price))
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    if tracker.preciseLocationOff {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(L("Точная геопозиция выключена — км не считаются."))
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                            Button(L("Точная — на эту поездку")) { tracker.requestPrecise() }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
+                    }
+                    if tracker.startedAwayFromHome {
+                        Text(L("Старт не из дома: км считаются от места старта."))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button {
+                        finishedID = tracker.finish()?.id
+                    } label: {
+                        Label(L("Закончить поездку"), systemImage: "flag.checkered").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("finishTripButton")
+                    Button(L("Отменить без записи"), role: .destructive) { tracker.discard() }
+                        .font(.footnote)
+                        .buttonStyle(.borderless)
+                        .frame(maxWidth: .infinity)
+                case .denied:
+                    Text(L("Netto не видит геопозицию. Разреши её: Настройки iPhone → Netto → Геопозиция → «При использовании»."))
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button(L("Открыть настройки")) { openSettings() }
+                            .buttonStyle(.bordered)
+                        Spacer()
+                        Button(L("Старт поездки")) {
+                            finishedID = nil
+                            tracker.begin()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                case .idle:
+                    Button {
+                        finishedID = nil
+                        tracker.begin()
+                    } label: {
+                        Label(L("Старт поездки"), systemImage: "car.fill").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("startTripButton")
+                    if settings.home == nil {
+                        Text(L("Впиши адрес дома в настройках поездок — тогда Netto узнает дорогу домой и посчитает прикидку."))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                if tracker.preciseLocationOff {
-                    Text(L("Точная геопозиция выключена — км не считаются. Включи: Настройки iPhone → Netto → Геопозиция → «Точно»."))
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
-                if tracker.startedAwayFromHome {
-                    Text(L("Старт не из дома: км считаются от места старта."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Button {
-                    finishedID = tracker.finish()?.id
-                } label: {
-                    Label(L("Закончить поездку"), systemImage: "flag.checkered").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("finishTripButton")
-                Button(L("Отменить без записи"), role: .destructive) { tracker.discard() }
-                    .font(.footnote)
-            case .denied:
-                Text(L("Netto не видит геопозицию. Разреши её: Настройки iPhone → Netto → Геопозиция → «При использовании»."))
-                    .font(.subheadline)
-                Button(L("Открыть настройки")) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                }
-                Button(L("Старт поездки")) {
-                    finishedID = nil
-                    tracker.begin()
-                }
-            case .idle:
-                Button {
-                    finishedID = nil
-                    tracker.begin()
-                } label: {
-                    Label(L("Старт поездки"), systemImage: "car.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("startTripButton")
-                if settings.home == nil {
-                    Text(L("Впиши адрес дома в настройках поездок — тогда Netto узнает дорогу домой и посчитает прикидку."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
             }
+            .padding(.vertical, 6)
             if let id = finishedID, let trip = model.data.trips.first(where: { $0.id == id }) {
                 Button { editing = trip } label: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -192,8 +213,32 @@ struct TripsView: View {
         } header: {
             Text(L("Сейчас"))
         } footer: {
-            Text(L("Геопозиция включена только во время поездки, вверху горит синий значок. Вышел из машины — нажми «Закончить»."))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("Геопозиция включена только во время поездки, вверху горит синий значок. Вышел из машины — нажми «Закончить»."))
+                Text(L("Чтобы iPhone не спрашивал разрешение каждый раз, выбери для Netto «При использовании», а не «Один раз»: Настройки iPhone → Netto → Геопозиция."))
+            }
         }
+    }
+
+    /// Почему сейчас столько: сколько осталось до порога, или формула, или «впиши ставку».
+    private func liveHint(_ price: TripPrice) -> String {
+        switch price.kind {
+        case .noRate:
+            return L("Впиши ставку за км в настройках поездок — тогда здесь будут деньги.")
+        case .perKm where price.amount == 0 && settings.thresholdKm > 0:
+            let legs: Decimal = settings.paidLegs == .roundTrip ? 2 : 1
+            let paidSoFar = Decimal(tracker.meters) / 1000 * legs
+            let left = max(0, (settings.thresholdKm - paidSoFar) / legs)
+            return L("До порога %@ ещё %@ пути. Приедешь в место из списка — будет его цена.",
+                     Fmt.km(NSDecimalNumber(decimal: settings.thresholdKm * 1000).doubleValue),
+                     Fmt.km(NSDecimalNumber(decimal: left * 1000).doubleValue))
+        default:
+            return TripText.formula(price) + " · " + L("Приедешь в место из списка — будет его цена.")
+        }
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
     private func stat(_ title: String, _ value: String) -> some View {

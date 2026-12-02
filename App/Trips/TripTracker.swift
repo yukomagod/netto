@@ -87,10 +87,7 @@ final class TripTracker {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         default:
-            // Приблизительная геопозиция — попросить точную на время поездки.
-            if manager.accuracyAuthorization == .reducedAccuracy {
-                manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "trip")
-            }
+            break
         }
         distance = TripDistance()
         meters = 0
@@ -117,6 +114,11 @@ final class TripTracker {
         model.addTrip(trip)
         stop()
         return trip
+    }
+
+    /// Точная геопозиция на эту поездку — только по кнопке, чтобы iPhone не спрашивал при каждом старте.
+    func requestPrecise() {
+        manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "trip")
     }
 
     /// Начатая по ошибке поездка — без записи.
