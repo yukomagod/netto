@@ -29,9 +29,12 @@ public struct TripPlace: Codable, Equatable, Identifiable, Sendable {
     public var radiusMeters: Double?
     /// Фиксированная цена за поездку; nil — по км.
     public var price: Decimal?
+    /// Город целиком: его название у Apple Карт (по-английски). По нему узнаётся конец поездки: круг города
+    /// задевает соседние города. nil — ещё не узнали; "" — это не один город (район, регион) — тогда по кругу.
+    public var locality: String?
 
     public init(id: UUID = UUID(), name: String, address: String = "", area: PlaceArea = .city,
-                point: GeoPoint? = nil, radiusMeters: Double? = nil, price: Decimal? = nil) {
+                point: GeoPoint? = nil, radiusMeters: Double? = nil, price: Decimal? = nil, locality: String? = nil) {
         self.id = id
         self.name = name
         self.address = address
@@ -39,6 +42,7 @@ public struct TripPlace: Codable, Equatable, Identifiable, Sendable {
         self.point = point
         self.radiusMeters = radiusMeters
         self.price = price
+        self.locality = locality
     }
 }
 
@@ -132,9 +136,12 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     /// Кончилась у дома — дорога домой, 0 ₪.
     public var toHome: Bool
     public var endPoint: GeoPoint?
+    /// Км от дома — прикидка с дороги (маршрут бывает до минуты старым): уточнятся маршрутом до самого конца
+    /// поездки, как только будет сеть. Поправили км руками — уже не прикидка.
+    public var routePending: Bool?
 
     public init(id: UUID = UUID(), start: Date, end: Date, meters: Double, homeMeters: Double? = nil, placeID: UUID? = nil,
-                placeName: String? = nil, toHome: Bool = false, endPoint: GeoPoint? = nil) {
+                placeName: String? = nil, toHome: Bool = false, endPoint: GeoPoint? = nil, routePending: Bool? = nil) {
         self.id = id
         self.start = start
         self.end = end
@@ -144,9 +151,15 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
         self.placeName = placeName
         self.toHome = toHome
         self.endPoint = endPoint
+        self.routePending = routePending
     }
 
     public var seconds: TimeInterval { max(0, end.timeIntervalSince(start)) }
+
+    /// Км от дома надо посчитать или уточнить маршрутом: их ещё нет или они прикидочные. Дороге домой не надо.
+    public var needsHomeRoute: Bool {
+        !toHome && endPoint != nil && (homeMeters == nil || routePending == true)
+    }
 
     /// Км, за которые платят: от дома по дороге (если посчитаны) или по GPS.
     public func paidMeters(_ mode: TripDistanceMode) -> Double {
@@ -162,13 +175,21 @@ public struct ActiveTrip: Codable, Equatable, Sendable {
     public var last: GeoPoint?
     public var lastTime: Date?
     public var startPoint: GeoPoint?
+    /// Медленный участок после `last` (пробка или ходьба), пока не ясно, идёт ли он в км.
+    public var slowMeters: Double?
+    public var slowLast: GeoPoint?
+    public var slowTime: Date?
 
-    public init(start: Date, meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil, startPoint: GeoPoint? = nil) {
+    public init(start: Date, meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil, startPoint: GeoPoint? = nil,
+                slowMeters: Double? = nil, slowLast: GeoPoint? = nil, slowTime: Date? = nil) {
         self.start = start
         self.meters = meters
         self.last = last
         self.lastTime = lastTime
         self.startPoint = startPoint
+        self.slowMeters = slowMeters
+        self.slowLast = slowLast
+        self.slowTime = slowTime
     }
 }
 

@@ -129,34 +129,76 @@ final class TripTracker {
         let settings = model.data.tripSettings
         let toHome = lastPoint.map { TripPay.isHome($0, settings: settings) } ?? false
         let place = toHome ? nil : lastPoint.flatMap { TripPay.place(at: $0, in: settings.places) }
+        // Км от дома сейчас — прикидка с дороги (маршрут до минуты старый): уточнятся маршрутом до самого конца.
         let trip = Trip(start: start, end: max(now, start), meters: distance.meters,
                         homeMeters: toHome ? nil : homeMeters, placeID: place?.id,
-                        placeName: place?.name, toHome: toHome, endPoint: lastPoint)
+                        placeName: place?.name, toHome: toHome, endPoint: lastPoint,
+                        routePending: toHome || lastPoint == nil ? nil : true)
         model.addTrip(trip)
         stop()
-        // Точные км от дома до конца поездки — маршрутом, уже после записи (сеть может быть медленной).
-        if !toHome, let end = trip.endPoint {
-            Task { await refineHomeDistance(of: trip.id, to: end) }
+        // Точные км от дома и город конца поездки — уже после записи (сеть может быть медленной).
+        if !toHome, trip.endPoint != nil {
+            Task { await refine(trip.id, placeAtFinish: place?.id, matchCity: true) }
         }
         return trip
     }
 
-    /// Км от дома по дороге до конца поездки — в запись поездки.
-    func refineHomeDistance(of id: UUID, to end: GeoPoint) async {
-        guard let model, let home = model.data.tripSettings.home,
-              let route = try? await PlaceFinder.route(from: home, to: end),
-              var trip = model.data.trips.first(where: { $0.id == id }) else { return }
-        trip.homeMeters = route.meters
-        model.updateTrip(trip)
+    /// Уточнить записанную поездку: км от дома — маршрутом до её конца. Сразу после «Закончить» (`matchCity`) —
+    /// ещё и место: город целиком узнаётся по названию города у Apple Карт, а не по кругу (если место
+    /// не поменяли руками). Нет сети — км уточнятся потом (`fillMissingHomeDistances`).
+    func refine(_ id: UUID, placeAtFinish: UUID? = nil, matchCity: Bool = false) async {
+        guard let model, let trip = model.data.trips.first(where: { $0.id == id }), !trip.toHome,
+              let end = trip.endPoint else { return }
+        let settings = model.data.tripSettings
+        var routeMeters: Double?
+        if trip.needsHomeRoute, let home = settings.home {
+            routeMeters = try? await PlaceFinder.route(from: home, to: end).meters
+        }
+        var locality: String?
+        if matchCity, settings.places.contains(where: { $0.area == .city }) {
+            locality = await PlaceFinder.locality(at: end)
+        }
+        // Пока ждали сеть, поездку могли поправить руками: правим свежую запись и только своё.
+        guard var current = model.data.trips.first(where: { $0.id == id }) else { return }
+        var changed = false
+        if let routeMeters, current.needsHomeRoute {
+            current.homeMeters = routeMeters
+            current.routePending = nil
+            changed = true
+        }
+        if let locality, current.placeID == placeAtFinish {
+            let place = TripPay.place(at: end, locality: locality, in: model.data.tripSettings.places)
+            if place?.id != current.placeID {
+                current.placeID = place?.id
+                current.placeName = place?.name
+                changed = true
+            }
+        }
+        if changed {
+            model.updateTrip(current)
+        }
     }
 
-    /// Поездки без км от дома (не было сети) — досчитать, когда открыт экран поездок.
+    /// Поездки без точных км от дома (не было сети) — досчитать: при открытии экрана поездок и приложения.
     func fillMissingHomeDistances() async {
         guard let model, model.data.tripSettings.home != nil else { return }
-        let missing = model.data.trips.filter { $0.homeMeters == nil && !$0.toHome && $0.endPoint != nil }.prefix(10)
-        for trip in missing {
-            guard let end = trip.endPoint else { continue }
-            await refineHomeDistance(of: trip.id, to: end)
+        for trip in model.data.trips.filter(\.needsHomeRoute).prefix(10) {
+            await refine(trip.id)
+        }
+    }
+
+    /// Города целиком, сохранённые до этой версии или без сети, — узнать их название у Apple Карт (один раз).
+    func fillMissingCityNames() async {
+        guard let model, !ProcessInfo.processInfo.arguments.contains("-demoScenario") else { return }
+        let missing = model.data.tripSettings.places.filter { $0.area == .city && $0.locality == nil && $0.point != nil }
+        for place in missing.prefix(5) {
+            guard let locality = await PlaceFinder.cityLocality(for: place.address.isEmpty ? place.name : place.address)
+            else { continue }
+            var settings = model.data.tripSettings
+            guard let index = settings.places.firstIndex(where: { $0.id == place.id }),
+                  settings.places[index].locality == nil else { continue }
+            settings.places[index].locality = locality
+            model.update(tripSettings: settings)
         }
     }
 
@@ -214,7 +256,8 @@ final class TripTracker {
         if Date().timeIntervalSince(lastSaved) >= 20 {
             lastSaved = Date()
             store.save(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
-                                  lastTime: distance.lastTime, startPoint: startPoint))
+                                  lastTime: distance.lastTime, startPoint: startPoint,
+                                  slowMeters: distance.slowMeters, slowLast: distance.slowLast, slowTime: distance.slowTime))
             let state = TripText.activityState(meters: shownMeters, settings: tripSettings)
             Task { await TripActivityController.update(state) }
         }

@@ -79,17 +79,29 @@ public enum TripPay {
         return (inMonth.count, Money.round2(amount))
     }
 
-    /// Место, в котором кончилась поездка: точка внутри круга места; из нескольких — с меньшим кругом
-    /// (точный адрес раньше города).
-    public static func place(at point: GeoPoint, in places: [TripPlace]) -> TripPlace? {
+    /// Место, в котором кончилась поездка; из нескольких — с меньшим кругом (точный адрес раньше города).
+    /// Точный адрес — точка в круге 300 м. Город целиком — по названию города у Apple Карт (`locality` конца
+    /// поездки и места): круг города задевает соседние города. Нет названия у места или у конца — по кругу.
+    public static func place(at point: GeoPoint, locality: String? = nil, in places: [TripPlace]) -> TripPlace? {
         places
             .compactMap { place -> (place: TripPlace, radius: Double)? in
                 guard let center = place.point else { return nil }
                 let radius = radius(of: place)
+                if place.area == .city, let city = cityKey(place.locality), let here = cityKey(locality) {
+                    return city == here ? (place, radius) : nil
+                }
                 return distance(point, center) <= radius ? (place, radius) : nil
             }
             .min { $0.radius < $1.radius }?
             .place
+    }
+
+    /// Название города для сравнения: без регистра и знаков над буквами; пустое — названия нет.
+    static func cityKey(_ name: String?) -> String? {
+        guard let name else { return nil }
+        let key = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return key.isEmpty ? nil : key
     }
 
     public static func radius(of place: TripPlace) -> Double {
@@ -125,51 +137,77 @@ public enum TripPay {
 }
 
 /// Км по точкам GPS. Не считаются: неточные точки (хуже 50 м), «дрожание» на стоянке (шаг меньше 15 м
-/// или меньше точности самой точки), скачки (быстрее 70 м/с ≈ 250 км/ч) и ходьба — медленнее 9 км/ч
-/// (заправка, магазин): тогда путь не идёт в км, а опорная точка просто сдвигается.
+/// или меньше точности самой точки) и скачки (быстрее 70 м/с ≈ 250 км/ч).
+/// Медленнее 9 км/ч — пробка или ходьба (заправка, магазин): такой участок копится отдельно и решается,
+/// когда машина снова поехала. Машина сдвинулась хотя бы на 70 % его пути — это пробка, весь путь идёт в км;
+/// ходил вокруг машины — в км только то, на сколько сдвинулась сама машина. Поездку закончили на медленном
+/// участке (дошёл от машины до двери) — он в км не идёт.
 public struct TripDistance: Equatable, Sendable {
     public private(set) var meters: Double
     public private(set) var last: GeoPoint?
     public private(set) var lastTime: Date?
+    /// Медленный участок после `last`: путь по точкам, последняя точка и её время.
+    public private(set) var slowMeters: Double
+    public private(set) var slowLast: GeoPoint?
+    public private(set) var slowTime: Date?
 
     public static let maxAccuracy: Double = 50
     public static let minStep: Double = 15
     public static let maxSpeed: Double = 70
-    /// Медленнее — это шагом, а не на машине: 2,5 м/с = 9 км/ч.
+    /// Медленнее — пробка или шагом: 2,5 м/с = 9 км/ч.
     public static let walkingSpeed: Double = 2.5
+    /// Медленный участок — пробка, если машина сдвинулась хотя бы на эту долю его пути.
+    public static let jamShare: Double = 0.7
 
-    public init(meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil) {
+    public init(meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil,
+                slowMeters: Double = 0, slowLast: GeoPoint? = nil, slowTime: Date? = nil) {
         self.meters = meters
         self.last = last
         self.lastTime = lastTime
+        self.slowMeters = slowMeters
+        self.slowLast = slowLast
+        self.slowTime = slowTime
     }
 
     public init(_ trip: ActiveTrip) {
-        self.init(meters: trip.meters, last: trip.last, lastTime: trip.lastTime)
+        self.init(meters: trip.meters, last: trip.last, lastTime: trip.lastTime,
+                  slowMeters: trip.slowMeters ?? 0, slowLast: trip.slowLast, slowTime: trip.slowTime)
     }
 
     /// `speed` — скорость от GPS в м/с (меньше 0 — неизвестна, тогда средняя скорость шага).
     public mutating func add(_ point: GeoPoint, accuracy: Double, at time: Date, speed: Double? = nil) {
         guard accuracy >= 0, accuracy <= Self.maxAccuracy else { return }
-        guard let previous = last, let previousTime = lastTime else {
+        guard let anchor = last, let anchorTime = lastTime else {
             last = point
             lastTime = time
             return
         }
+        let previous = slowLast ?? anchor
         let step = TripPay.distance(previous, point)
         // Стоянка: опорная точка не двигается, иначе мелкие шаги «дрожания» сложились бы в километры.
         guard step >= max(Self.minStep, accuracy) else { return }
-        let seconds = time.timeIntervalSince(previousTime)
+        let seconds = time.timeIntervalSince(slowTime ?? anchorTime)
         guard seconds > 0, step / seconds <= Self.maxSpeed else { return }
         let moving = speed.flatMap { $0 >= 0 ? $0 : nil } ?? step / seconds
         guard moving >= Self.walkingSpeed else {
-            // Шагом по заправке: метры не идут в км, но и потом не всплывут — опорная точка уже здесь.
-            last = point
-            lastTime = time
+            // Пробка или шагом — пока не ясно: копится отдельно и решается, когда машина поедет.
+            slowMeters += step
+            slowLast = point
+            slowTime = time
             return
         }
-        meters += step
+        meters += settledSlow(from: anchor) + step
         last = point
         lastTime = time
+        slowMeters = 0
+        slowLast = nil
+        slowTime = nil
+    }
+
+    /// Сколько из медленного участка идёт в км: пробка — весь путь, ходьба вокруг машины — только сдвиг машины.
+    private func settledSlow(from anchor: GeoPoint) -> Double {
+        guard let slowLast, slowMeters > 0 else { return 0 }
+        let shift = TripPay.distance(anchor, slowLast)
+        return shift >= slowMeters * Self.jamShare ? slowMeters : shift
     }
 }

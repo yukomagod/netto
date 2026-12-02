@@ -286,6 +286,8 @@ struct PlaceEditor: View {
         result.address = place.address.tripTrimmed
         // Цена 0 — это «по км», а не бесплатная поездка.
         result.price = hasPrice ? place.price.flatMap { $0 > 0 ? $0 : nil } : nil
+        // Название города узнаётся заново при поиске; не нашлось — спросим потом.
+        result.locality = nil
         // Второе нажатие после «не нашлось» — сохранить без точки на карте.
         // Место из конца поездки (точка уже есть) ищется, только если вписали адрес.
         if status == nil, lookUp || !result.address.isEmpty {
@@ -295,6 +297,10 @@ struct PlaceEditor: View {
                 let found = try await PlaceFinder.find(result.address.isEmpty ? result.name : result.address)
                 result.point = found.point
                 result.radiusMeters = found.radiusMeters
+                // Город целиком узнаётся по названию города, а не по кругу: круг задевает соседние города.
+                if result.area == .city {
+                    result.locality = await PlaceFinder.cityLocality(of: found)
+                }
             } catch {
                 status = PlaceFinder.message(for: error) + " "
                     + L("Можно сохранить так: цена сработает в прикидке по названию, но конец поездки здесь не узнается.")

@@ -134,7 +134,10 @@ struct TripsView: View {
         }
         .onAppear {
             tracker.resumeIfNeeded()
-            Task { await tracker.fillMissingHomeDistances() }
+            Task {
+                await tracker.fillMissingHomeDistances()
+                await tracker.fillMissingCityNames()
+            }
         }
     }
 
@@ -415,7 +418,12 @@ struct TripsView: View {
                 target = found.point
                 title = found.title
             }
-            let place = named ?? TripPay.place(at: target, in: settings.places)
+            // Город целиком — по названию города точки, а не по кругу (круг задевает соседние города).
+            var locality: String?
+            if named == nil, settings.places.contains(where: { $0.area == .city }) {
+                locality = await PlaceFinder.locality(at: target)
+            }
+            let place = named ?? TripPay.place(at: target, locality: locality, in: settings.places)
             let route = try await PlaceFinder.route(from: home, to: target)
             // Заголовок — то, что вписал человек (или место из списка); найденный адрес — мелко под ним.
             estimate = Estimate(title: place?.name ?? text, point: target, found: place == nil ? title : nil,
@@ -499,6 +507,8 @@ struct TripEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State var trip: Trip
     @State private var km: Decimal = 0
+    /// Км, с которыми лист открылся: «Сохранить» пишет км, только если их поменяли.
+    @State private var initialKm: Decimal = 0
     @State private var loaded = false
     @State private var newPlace: TripPlace?
 
@@ -557,6 +567,7 @@ struct TripEditSheet: View {
             .onAppear {
                 guard !loaded else { return }
                 km = Decimal(editsHomeKm ? (trip.homeMeters ?? trip.meters) : trip.meters) / 1000
+                initialKm = km
                 loaded = true
             }
             .sheet(item: $newPlace) { place in
@@ -582,9 +593,13 @@ struct TripEditSheet: View {
 
     private var edited: Trip {
         var value = trip
+        // Км не трогали — не пишем: иначе ещё не посчитанные км от дома стали бы путём по GPS.
+        guard km != initialKm else { return value }
         let meters = max(0, NSDecimalNumber(decimal: km * 1000).doubleValue)
         if editsHomeKm {
             value.homeMeters = meters
+            // Свои км — уже не прикидка: маршрут их не перепишет.
+            value.routePending = nil
         } else {
             value.meters = meters
         }

@@ -258,21 +258,99 @@ final class TripPayTests: XCTestCase {
         XCTAssertEqual(TripSettings().navigator, .waze)
     }
 
-    /// Ходьба по заправке (1,3 м/с) не идёт в км; поехал дальше — км снова считаются.
+    /// По заправке ходил к магазину и обратно — путь пешком в км не идёт; поехал дальше — км снова идут.
     func testWalkingAtGasStationAddsNothing() {
         var distance = TripDistance()
         let start = Date(timeIntervalSince1970: 0)
         distance.add(GeoPoint(latitude: 32, longitude: 34.8), accuracy: 8, at: start)
-        for step in 1...6 {
-            // ≈ 20 м за 15 секунд — шагом.
-            distance.add(GeoPoint(latitude: 32 + Double(step) * 0.00018, longitude: 34.8), accuracy: 8,
-                         at: start.addingTimeInterval(Double(step) * 15), speed: 1.3)
+        // Шагом ≈ 20 м за 15 секунд: от машины к магазину (120 м) и обратно к машине.
+        for (index, k) in [1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0].enumerated() {
+            distance.add(GeoPoint(latitude: 32 + Double(k) * 0.00018, longitude: 34.8), accuracy: 8,
+                         at: start.addingTimeInterval(Double(index + 1) * 15), speed: 1.3)
         }
         XCTAssertEqual(distance.meters, 0)
-        let walkedTo = 32 + 6 * 0.00018
-        distance.add(GeoPoint(latitude: walkedTo + 0.0015, longitude: 34.8), accuracy: 8,
-                     at: start.addingTimeInterval(100), speed: 14)
-        XCTAssertEqual(distance.meters, 167, accuracy: 3, "машина поехала — шаг в 167 м считается")
+        distance.add(GeoPoint(latitude: 32 - 0.0015, longitude: 34.8), accuracy: 8,
+                     at: start.addingTimeInterval(200), speed: 14)
+        XCTAssertEqual(distance.meters, 167, accuracy: 3, "машина поехала — в км только её путь, не прогулка")
+    }
+
+    /// Пробка: машина ползёт медленнее 9 км/ч — эти км тоже проехал, они идут в км, когда она поехала.
+    func testTrafficJamCrawlCounts() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        distance.add(GeoPoint(latitude: 32, longitude: 34.8), accuracy: 8, at: start)
+        // 1 км пробки: по 20 м за 12 секунд (≈ 6 км/ч).
+        for step in 1...50 {
+            distance.add(GeoPoint(latitude: 32 + Double(step) * 0.00018, longitude: 34.8), accuracy: 8,
+                         at: start.addingTimeInterval(Double(step) * 12), speed: 1.7)
+        }
+        XCTAssertEqual(distance.meters, 0, "пока ползём — ещё не ясно, пробка это или прогулка")
+        distance.add(GeoPoint(latitude: 32 + 51 * 0.00018, longitude: 34.8), accuracy: 8,
+                     at: start.addingTimeInterval(612), speed: 12)
+        XCTAssertEqual(distance.meters, 1021, accuracy: 5, "пробка кончилась — весь путь в км")
+    }
+
+    /// Медленно у светофора и сразу дальше — шаги на малой скорости не теряются.
+    func testSlowingAtTrafficLightsLosesNothing() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        let speeds: [Double] = [10, 10, 2, 1, 10, 10, 2, 1, 10, 10]
+        for (index, speed) in speeds.enumerated() {
+            distance.add(GeoPoint(latitude: 32 + Double(index) * 0.00018, longitude: 34.8), accuracy: 8,
+                         at: start.addingTimeInterval(Double(index) * 8), speed: speed)
+        }
+        XCTAssertEqual(distance.meters, 180, accuracy: 3)
+    }
+
+    /// Приложение закрылось посреди пробки — медленный участок не теряется.
+    func testSlowStretchSurvivesRestart() throws {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        distance.add(GeoPoint(latitude: 32, longitude: 34.8), accuracy: 8, at: start)
+        for step in 1...10 {
+            distance.add(GeoPoint(latitude: 32 + Double(step) * 0.00018, longitude: 34.8), accuracy: 8,
+                         at: start.addingTimeInterval(Double(step) * 12), speed: 1.7)
+        }
+        let saved = ActiveTrip(start: start, meters: distance.meters, last: distance.last, lastTime: distance.lastTime,
+                               slowMeters: distance.slowMeters, slowLast: distance.slowLast, slowTime: distance.slowTime)
+        let reloaded = try JSONDecoder().decode(ActiveTrip.self, from: JSONEncoder().encode(saved))
+        var resumed = TripDistance(reloaded)
+        XCTAssertEqual(resumed, distance)
+        resumed.add(GeoPoint(latitude: 32 + 11 * 0.00018, longitude: 34.8), accuracy: 8,
+                    at: start.addingTimeInterval(132), speed: 12)
+        XCTAssertEqual(resumed.meters, 220, accuracy: 3)
+    }
+
+    /// Город целиком — по названию города у Apple Карт: соседний город внутри круга им не становится.
+    func testCityByNameNotByCircle() {
+        let city = TripPlace(name: "Тель-Авив", area: .city, point: telAviv, radiusMeters: 9000, price: 70,
+                             locality: "Tel Aviv-Yafo")
+        let bneiBrak = GeoPoint(latitude: 32.0807, longitude: 34.8338)
+        XCTAssertEqual(TripPay.place(at: bneiBrak, in: [city])?.id, city.id, "названия конца нет — по кругу")
+        XCTAssertNil(TripPay.place(at: bneiBrak, locality: "Bnei Brak", in: [city]), "Бней-Брак — не Тель-Авив")
+        XCTAssertEqual(TripPay.place(at: GeoPoint(latitude: 32.05, longitude: 34.76), locality: "tel aviv-yafo",
+                                     in: [city])?.id, city.id, "Яффо — это Тель-Авив; регистр не важен")
+        XCTAssertEqual(TripPay.place(at: bneiBrak, locality: "", in: [city])?.id, city.id, "конец на трассе — по кругу")
+        var region = city
+        region.locality = ""
+        XCTAssertEqual(TripPay.place(at: bneiBrak, locality: "Bnei Brak", in: [region])?.id, region.id,
+                       "место — не один город (район) — по кругу")
+        let office = TripPlace(name: "Офис", area: .address, point: GeoPoint(latitude: 32.0860, longitude: 34.7820), price: 50)
+        XCTAssertEqual(TripPay.place(at: GeoPoint(latitude: 32.0858, longitude: 34.7819), locality: "Tel Aviv-Yafo",
+                                     in: [city, office])?.name, "Офис", "точный адрес раньше города")
+    }
+
+    /// Км от дома, прикинутые в дороге, уточняются маршрутом, пока их не уточнили или не поправили руками.
+    func testRoughHomeKmNeedRoute() {
+        var trip = Trip(start: Date(), end: Date(), meters: 50_000, homeMeters: 48_000,
+                        endPoint: GeoPoint(latitude: 32.08, longitude: 34.78), routePending: true)
+        XCTAssertTrue(trip.needsHomeRoute)
+        trip.routePending = nil
+        XCTAssertFalse(trip.needsHomeRoute)
+        trip.homeMeters = nil
+        XCTAssertTrue(trip.needsHomeRoute, "км от дома ещё нет — посчитать")
+        trip.toHome = true
+        XCTAssertFalse(trip.needsHomeRoute, "дорога домой — 0 ₪, маршрут не нужен")
     }
 
     /// Скорость от GPS неизвестна (меньше 0) — решает средняя скорость шага.

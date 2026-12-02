@@ -7,6 +7,8 @@ struct FoundPlace: Equatable {
     var point: GeoPoint
     var radiusMeters: Double?
     var title: String
+    /// Нашёлся город целиком (не улица и не район).
+    var isCity = false
 }
 
 enum PlaceFinderError: Error, Equatable {
@@ -14,7 +16,7 @@ enum PlaceFinderError: Error, Equatable {
 }
 
 /// Адреса и маршруты через Apple Карты — бесплатно и без ключа. Уходит только вписанный адрес
-/// (и точки «откуда-куда» для маршрута), точки поездки — никуда.
+/// (точки «откуда-куда» для маршрута и конец поездки — узнать его город), путь поездки — никуда.
 @MainActor
 enum PlaceFinder {
     private static let locationManager = CLLocationManager()
@@ -28,9 +30,36 @@ enum PlaceFinder {
             guard let mark = marks.first, let location = mark.location else { throw PlaceFinderError.notFound }
             return FoundPlace(point: GeoPoint(location.coordinate),
                               radiusMeters: (mark.region as? CLCircularRegion)?.radius,
-                              title: title(of: mark) ?? text)
+                              title: title(of: mark) ?? text,
+                              isCity: mark.thoroughfare == nil && mark.locality != nil && mark.name == mark.locality)
         } catch {
             throw mapped(error, otherwise: .notFound)
+        }
+    }
+
+    /// Город точки по-английски — чтобы сравнивать город места и конца поездки одинаково, на любом языке
+    /// телефона. "" — точка не в городе (трасса); nil — не узнали (нет сети).
+    static func locality(at point: GeoPoint) async -> String? {
+        let location = CLLocation(latitude: point.latitude, longitude: point.longitude)
+        guard let marks = try? await CLGeocoder().reverseGeocodeLocation(location, preferredLocale: Locale(identifier: "en_US")),
+              let mark = marks.first else { return nil }
+        return mark.locality ?? ""
+    }
+
+    /// Название города для места «город целиком»: "" — это не один город (район, регион), тогда по кругу;
+    /// nil — не узнали (нет сети), спросим в другой раз.
+    static func cityLocality(of found: FoundPlace) async -> String? {
+        guard found.isCity else { return "" }
+        return await locality(at: found.point)
+    }
+
+    static func cityLocality(for text: String) async -> String? {
+        do {
+            return try await cityLocality(of: find(text))
+        } catch PlaceFinderError.notFound {
+            return ""
+        } catch {
+            return nil
         }
     }
 

@@ -37,6 +37,13 @@ struct NettoApp: App {
                 Task { await LiveActivityController.shared.appBecameActive(model: AppModel.shared) }
                 SigningMonitor.shared.scheduleReminder(using: NotificationScheduler.shared)
                 AppIconSwitcher.sync(AppModel.shared)
+                if options.demoScenario == nil {
+                    // Поездки, записанные без сети, — досчитать км от дома; городам — узнать названия.
+                    Task {
+                        await TripTracker.shared.fillMissingHomeDistances()
+                        await TripTracker.shared.fillMissingCityNames()
+                    }
+                }
             default:
                 break
             }
