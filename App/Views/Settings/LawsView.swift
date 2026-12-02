@@ -2,21 +2,46 @@ import SwiftUI
 import NettoCore
 
 /// «Законы и ставки»: каждое правило, по которому считает Netto, со ссылками на официальные документы.
+/// Законы других стран можно почитать отдельно — переключатель сверху.
 struct LawsView: View {
     var focus: String?
-    private let facts = LawParams.params(for: 2026).params.facts
+    @Environment(AppModel.self) private var model
+    @State private var country: Country?
 
     init(focus: String? = nil) {
         self.focus = focus
+    }
+
+    private var shown: Country { country ?? model.data.job.jurisdiction }
+
+    private var facts: [LegalFact] {
+        switch shown {
+        case .israel: return LawParams.params(for: 2026).params.facts
+        case .ukraine: return Ukraine2026.facts
+        case .uk: return UK2026.facts
+        case .usa: return US2026.facts
+        }
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             List {
                 Section {
-                    Text("Правила и ставки, по которым считает Netto. У каждого — официальный документ и пересказ простым языком.")
+                    Picker("Страна", selection: Binding(get: { shown }, set: { country = $0 })) {
+                        ForEach(Country.allCases, id: \.self) { item in
+                            Text(item.flag).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("lawsCountryPicker")
+                    Text(shown == model.data.job.jurisdiction
+                         ? "\(shown.title): правила и ставки, по которым считает Netto. У каждого — официальный документ."
+                         : "\(shown.title): почитать. Считает Netto по законам страны из настроек.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+                if facts.isEmpty {
+                    Section { Text("Скоро: законы этой страны.").foregroundStyle(.secondary) }
                 }
                 ForEach(LegalTopic.allCases, id: \.self) { topic in
                     let items = facts.filter { $0.topic == topic }
@@ -29,7 +54,7 @@ struct LawsView: View {
                     }
                 }
             }
-            .navigationTitle("Законы и ставки 2026")
+            .navigationTitle("Законы и ставки")
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 // Список должен успеть построиться, иначе прокрутка к правилу не срабатывает.
@@ -41,15 +66,16 @@ struct LawsView: View {
     }
 
     private func title(_ topic: LegalTopic) -> String {
+        let israel = shown == .israel
         switch topic {
-        case .incomeTax: return "Подоходный налог"
-        case .bituachLeumi: return "Битуах Леуми и здоровье"
+        case .incomeTax: return israel ? "Подоходный налог" : "Налоги"
+        case .bituachLeumi: return israel ? "Битуах Леуми и здоровье" : "Социальные взносы"
         case .pension: return "Пенсия"
         case .minimumWage: return "Минимальная зарплата"
         case .travel: return "Проезд"
         case .hours: return "Часы и переработки"
-        case .night: return "Ночные смены"
-        case .restDays: return "Шабат"
+        case .night: return israel ? "Ночные смены" : "Ночные часы"
+        case .restDays: return israel ? "Шабат" : "Выходные"
         case .holidays: return "Праздники"
         case .havraa: return "Дмей авраа"
         case .sick: return "Больничные"

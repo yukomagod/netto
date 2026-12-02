@@ -19,6 +19,8 @@ final class AppModelTests: XCTestCase {
 
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: dir)
+        IsraelCalendar.use(.israel, state: nil)
+        Fmt.refreshTimeZone()
     }
 
     @MainActor

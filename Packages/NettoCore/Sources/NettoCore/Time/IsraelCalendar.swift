@@ -1,16 +1,31 @@
 import Foundation
 
-/// Григорианский календарь в часовом поясе Израиля, неделя с воскресенья.
+/// Григорианский календарь расчёта: часовой пояс и начало недели страны из настроек.
+/// По умолчанию — Израиль (Asia/Jerusalem, неделя с воскресенья); имя осталось с первой версии.
 public struct IsraelCalendar: @unchecked Sendable {
-    public static let shared = IsraelCalendar()
+    /// Календарь страны из настроек. Меняется только через `use(_:state:)`.
+    public private(set) static var shared = IsraelCalendar()
 
     public let calendar: Calendar
 
-    public init(timeZone: TimeZone = TimeZone(identifier: "Asia/Jerusalem")!) {
+    public init(timeZone: TimeZone = TimeZone(identifier: "Asia/Jerusalem")!, firstWeekday: Int = 1) {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
-        cal.firstWeekday = 1
+        cal.firstWeekday = firstWeekday
         calendar = cal
+    }
+
+    /// Календарь страны: её часовой пояс (для США — пояс штата, иначе пояс устройства) и начало недели.
+    public init(country: Country, state: USState?) {
+        let zone = country.timeZoneIdentifier(state: state).flatMap { TimeZone(identifier: $0) }
+            ?? (country == .ukraine ? TimeZone(identifier: "Europe/Kiev") : nil)
+            ?? .current
+        self.init(timeZone: zone, firstWeekday: country.firstWeekday)
+    }
+
+    /// Считать по календарю страны из настроек.
+    public static func use(_ country: Country, state: USState?) {
+        shared = IsraelCalendar(country: country, state: state)
     }
 
     /// Локальная дата и время Израиля.
@@ -23,11 +38,12 @@ public struct IsraelCalendar: @unchecked Sendable {
         calendar.startOfDay(for: date)
     }
 
-    /// Воскресенье 00:00 той недели, в которую попадает дата.
+    /// Начало недели (воскресенье в Израиле и США, понедельник в Украине и Великобритании), 00:00.
     public func weekStart(of date: Date) -> Date {
         let day = calendar.startOfDay(for: date)
         let weekday = calendar.component(.weekday, from: day)
-        return calendar.date(byAdding: .day, value: -(weekday - 1), to: day)!
+        let back = (weekday - calendar.firstWeekday + 7) % 7
+        return calendar.date(byAdding: .day, value: -back, to: day)!
     }
 
     public func minuteOfDay(_ date: Date) -> Int {

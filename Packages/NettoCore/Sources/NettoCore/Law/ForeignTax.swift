@@ -7,7 +7,11 @@ public enum ForeignTax {
         switch country {
         case .israel:
             return .none
-        case .ukraine, .uk, .usa:
+        case .ukraine:
+            return Ukraine2026.taxes(gross: taxable, profile: profile)
+        case .uk:
+            return UK2026.taxes(gross: taxable, profile: profile)
+        case .usa:
             return .none
         }
     }

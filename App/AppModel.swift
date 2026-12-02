@@ -19,7 +19,8 @@ final class AppModel {
 
     @ObservationIgnored private let store: JSONFileStore
     @ObservationIgnored let clock: Clock
-    @ObservationIgnored let calendar = IsraelCalendar.shared
+    /// Календарь страны из настроек (часовой пояс и начало недели).
+    var calendar: IsraelCalendar { IsraelCalendar.shared }
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     init(store: JSONFileStore, clock: Clock) {
@@ -37,6 +38,14 @@ final class AppModel {
             _ = try? store.quarantine()
             storageProblem = "Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку."
         }
+        applyCountry()
+    }
+
+    /// Часовой пояс, начало недели и валюта — по стране из настроек.
+    private func applyCountry() {
+        IsraelCalendar.use(data.job.jurisdiction, state: data.job.usState)
+        Fmt.refreshTimeZone()
+        Fmt.currencyCode = data.settings.currencyCode
     }
 
     // MARK: - Активная смена
@@ -151,7 +160,9 @@ final class AppModel {
     // MARK: - Настройки
 
     func update(job: JobRules) {
+        let countryChanged = job.jurisdiction != data.job.jurisdiction || job.usState != data.job.usState
         data.job = job
+        if countryChanged { applyCountry() }
         scheduleSave()
     }
 
@@ -172,7 +183,7 @@ final class AppModel {
         data.job.hourlyRate = hourlyRate
         data.settings.currencyCode = country.currencyCode
         data.settings.onboardingDone = true
-        Fmt.currencyCode = country.currencyCode
+        applyCountry()
         flush()
     }
 

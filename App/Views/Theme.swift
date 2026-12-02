@@ -146,6 +146,13 @@ enum Fmt {
         return f
     }
 
+    /// Часовой пояс страны из настроек — после смены страны.
+    static func refreshTimeZone() {
+        for f in [timeF, dayF, shortDayF, fullDayF, monthF, weekdayF] {
+            f.timeZone = IsraelCalendar.shared.calendar.timeZone
+        }
+    }
+
     private static let timeF = formatter("HH:mm")
     private static let dayF = formatter("EEEE, d MMMM")
     private static let shortDayF = formatter("d MMMM")

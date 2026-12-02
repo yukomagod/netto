@@ -21,6 +21,27 @@ public enum Country: String, Codable, CaseIterable, Sendable {
         allCases.first { $0.currencyCode == code }
     }
 
+    /// Часовой пояс страны; для США — пояс штата, без штата — nil (пояс устройства).
+    public func timeZoneIdentifier(state: USState?) -> String? {
+        switch self {
+        case .israel: return "Asia/Jerusalem"
+        case .ukraine: return "Europe/Kyiv"
+        case .uk: return "Europe/London"
+        case .usa:
+            switch state {
+            case .california, .washington: return "America/Los_Angeles"
+            case .texas, .illinois: return "America/Chicago"
+            case .newYork, .florida, .massachusetts, .newJersey: return "America/New_York"
+            case nil: return nil
+            }
+        }
+    }
+
+    /// 1 — неделя с воскресенья (Израиль, США), 2 — с понедельника (Украина, Великобритания).
+    public var firstWeekday: Int {
+        self == .ukraine || self == .uk ? 2 : 1
+    }
+
     /// Правила расчёта по закону страны (и штата США). Ставка берётся та, что передана.
     public static func lawRules(_ country: Country, state: USState?, hourlyRate: Decimal) -> JobRules {
         var rules = JobRules(hourlyRate: hourlyRate)
