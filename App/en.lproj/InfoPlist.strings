@@ -1,0 +1,2 @@
+/* Face ID permission */
+"NSFaceIDUsageDescription" = "Face ID unlocks Netto, so only you can see your pay and shifts.";

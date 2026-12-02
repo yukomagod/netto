@@ -8,6 +8,12 @@ struct NettoApp: App {
 
     init() {
         AppModel.bootstrap(options: options)
+        if options.demoLock, let model = AppModel.shared {
+            var settings = model.data.settings
+            settings.appLock = true
+            model.update(settings: settings)
+        }
+        AppLockController.setUp(demo: options.demoLock)
         let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
             .flatMap { try? Data(contentsOf: $0) }
         SigningMonitor.shared = SigningMonitor(profileData: profile, clock: SystemClock())
@@ -43,6 +49,8 @@ struct LaunchOptions {
     let demoLanguage: AppLanguage?
     let demoCountry: Country?
     let demoState: USState?
+    /// Вход по Face ID включён, «Face ID» проходит по кнопке без окна iOS.
+    let demoLock: Bool
 
     init(arguments: [String]) {
         func value(_ key: String) -> String? {
@@ -59,6 +67,7 @@ struct LaunchOptions {
         demoLanguage = value("-demoLanguage").flatMap(AppLanguage.init(rawValue:))
         demoCountry = value("-demoCountry").flatMap(Country.init(rawValue:))
         demoState = value("-demoState").flatMap(USState.init(rawValue:))
+        demoLock = arguments.contains("-demoLock")
     }
 }
 

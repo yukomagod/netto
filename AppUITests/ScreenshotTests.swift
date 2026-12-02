@@ -270,4 +270,32 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Смены из другого приложения"].waitForExistence(timeout: 5))
         attachScreenshot(named: "26-import")
     }
+
+    /// Face ID: замок при запуске и поверх открытого листа после ухода в фон; после входа лист на месте.
+    func testFaceIDLockCoversOpenSheet() {
+        let app = launch("active", extra: ["-demoLock"])
+        let unlock = app.buttons["lock.unlock"]
+        XCTAssertTrue(unlock.waitForExistence(timeout: 10), "при запуске Netto закрыт")
+        attachScreenshot(named: "29-lock")
+        unlock.tap()
+        openTab(app, 1)
+        let add = app.navigationBars.buttons["Добавить смену"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let importItem = app.buttons["Импорт из другого приложения"].firstMatch
+        XCTAssertTrue(importItem.waitForExistence(timeout: 5))
+        importItem.tap()
+        let sheet = app.navigationBars["Смены из другого приложения"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(unlock.waitForExistence(timeout: 10), "после фона Netto снова закрыт")
+        XCTAssertTrue(unlock.isHittable)
+        XCTAssertFalse(sheet.isHittable, "открытый лист спрятан под замком")
+        attachScreenshot(named: "30-lock-over-sheet")
+        unlock.tap()
+        let back = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: sheet)
+        wait(for: [back], timeout: 5)
+    }
 }

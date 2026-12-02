@@ -1,0 +1,2 @@
+/* Дозвіл Face ID */
+"NSFaceIDUsageDescription" = "Face ID відкриває Netto: зарплату й зміни бачиш лише ти.";

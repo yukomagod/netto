@@ -153,6 +153,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var aiPrivacyAccepted: Bool = false
     /// Язык интерфейса; по умолчанию русский.
     public var language: AppLanguage = .ru
+    /// Вход по Face ID (Touch ID или код-паролю iPhone).
+    public var appLock: Bool = false
+    /// Через сколько секунд в фоне снова спрашивать Face ID; 0 — сразу.
+    public var appLockDelaySeconds: Int = 0
 
     public init(currencyCode: String = "ILS", onboardingDone: Bool = false, longShiftReminderHours: Int? = nil,
                 earningsDisplay: EarningsDisplay = .perSecond, appearance: Appearance = .system,
@@ -169,7 +173,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case currencyCode, onboardingDone, longShiftReminderHours, earningsDisplay, appearance, accent
-        case lastGoalMinutes, lastGoalMoney, aiPrivacyAccepted, language
+        case lastGoalMinutes, lastGoalMoney, aiPrivacyAccepted, language, appLock, appLockDelaySeconds
     }
 
     /// Файлы прошлых версий без новых полей читаются со значениями по умолчанию.
@@ -185,6 +189,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         lastGoalMoney = try? container.decodeIfPresent(Decimal.self, forKey: .lastGoalMoney)
         aiPrivacyAccepted = (try? container.decodeIfPresent(Bool.self, forKey: .aiPrivacyAccepted)) ?? false
         language = (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? .ru
+        appLock = (try? container.decodeIfPresent(Bool.self, forKey: .appLock)) ?? false
+        appLockDelaySeconds = (try? container.decodeIfPresent(Int.self, forKey: .appLockDelaySeconds)) ?? 0
     }
 }
 

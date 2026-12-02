@@ -25,6 +25,7 @@ struct SettingsView: View {
             Form {
                 lawsSection
                 appearanceSection
+                AppLockSection(settings: $settings)
                 countrySection
                 quickSection
                 keySection

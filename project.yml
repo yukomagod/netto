@@ -51,6 +51,8 @@ targets:
             LSItemContentTypes: [com.adobe.pdf, public.image, public.comma-separated-values-text, public.plain-text]
         LSSupportsOpeningDocumentsInPlace: false
         ITSAppUsesNonExemptEncryption: false
+        # Окно «Разрешить Netto использовать Face ID?». Переводы — в App/en.lproj и App/uk.lproj.
+        NSFaceIDUsageDescription: "Face ID открывает Netto: зарплату и смены видишь только ты."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yukomagod.netto

@@ -515,6 +515,26 @@ extension L10n {
         "Минтруда: отсутствие на работе по болезни": "Ministry of Labor: absence from work due to illness",
         "Коль-Зхут: больничные дни": "Kol Zchut: sick days",
         "Минтруда: ежегодный отпуск": "Ministry of Labor: annual leave",
-        "Коль-Зхут: расчёт дней отпуска при 5-дневной неделе": "Kol Zchut: calculating leave days on a five-day week"
+        "Коль-Зхут: расчёт дней отпуска при 5-дневной неделе": "Kol Zchut: calculating leave days on a five-day week",
+        "Открыть Netto": "Open Netto",
+        "Включить вход в Netto": "Turn on the Netto lock",
+        "Netto закрыт": "Netto is locked",
+        "Зарплата и смены видны только тебе.": "Only you can see your pay and shifts.",
+        "Открыть по Face ID": "Unlock with Face ID",
+        "Открыть по Touch ID": "Unlock with Touch ID",
+        "Открыть по коду-паролю": "Unlock with passcode",
+        "Вход по Face ID": "Face ID lock",
+        "Вход по Touch ID": "Touch ID lock",
+        "Вход по коду-паролю": "Passcode lock",
+        "Спрашивать снова": "Ask again",
+        "сразу": "immediately",
+        "через 1 минуту": "after 1 minute",
+        "через 5 минут": "after 5 minutes",
+        "через 15 минут": "after 15 minutes",
+        "через час": "after 1 hour",
+        "Защита": "Security",
+        "На iPhone не включён код-пароль. Включи его в настройках iPhone (Face ID и код-пароль) — тогда здесь можно будет закрыть Netto.": "Your iPhone has no passcode. Turn it on in iPhone Settings (Face ID & Passcode), then you can lock Netto here.",
+        "Netto спросит %@ при открытии. Не вышло — подойдёт код-пароль iPhone. Таймер смены на экране блокировки остаётся виден.": "Netto will ask for %@ when you open it. If that fails, your iPhone passcode works too. The shift timer on the Lock Screen stays visible.",
+        "Netto спросит код-пароль iPhone при открытии. Таймер смены на экране блокировки остаётся виден.": "Netto will ask for your iPhone passcode when you open it. The shift timer on the Lock Screen stays visible."
     ]
 }

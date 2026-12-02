@@ -59,4 +59,17 @@ final class SettingsModelTests: XCTestCase {
         let decoded = try JSONDecoder().decode(JobRules.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertNil(decoded.position)
     }
+
+    /// Старые файлы без входа по Face ID читаются с выключенным входом; новые поля сохраняются.
+    func testAppLockIsOffInOldFiles() throws {
+        let old = #"{"currencyCode":"ILS","onboardingDone":true}"#
+        let settings = try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8))
+        XCTAssertFalse(settings.appLock)
+        XCTAssertEqual(settings.appLockDelaySeconds, 0)
+        var locked = settings
+        locked.appLock = true
+        locked.appLockDelaySeconds = 300
+        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(locked))
+        XCTAssertEqual(back, locked)
+    }
 }
