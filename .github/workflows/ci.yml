@@ -39,7 +39,7 @@ jobs:
   app:
     # Intel: на маки Apple Silicon у GitHub очередь бывает дольше самих тестов.
     runs-on: macos-15-intel
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
@@ -62,13 +62,31 @@ jobs:
         run: swift tools/ci/make_icon.swift App/Assets.xcassets
       - name: Generate project
         run: xcodegen generate
-      - name: App tests and screenshots
+      # Сначала сборка, потом модульные тесты, потом UI — отдельными шагами: если один завис,
+      # видно, какой. Зависший тест iOS-симулятора снимается через 5 минут, а не держит всю машину.
+      - name: Build for testing
         run: |
           set -o pipefail
           UDID=$(xcrun simctl list devices available -j | python3 tools/ci/pick_sim.py)
-          xcodebuild test -project Netto.xcodeproj -scheme Netto \
-            -destination "id=$UDID" -resultBundlePath TestResults.xcresult \
-            2>&1 | tee app-tests.log | xcbeautify --renderer github-actions
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcodebuild build-for-testing -project Netto.xcodeproj -scheme Netto -destination "id=$UDID" \
+            -derivedDataPath DerivedData 2>&1 | tee build.log | xcbeautify --renderer github-actions
+      - name: App tests
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Netto.xcodeproj -scheme Netto -destination "id=$UDID" \
+            -derivedDataPath DerivedData -only-testing:NettoTests -resultBundlePath UnitResults.xcresult \
+            2>&1 | tee unit-tests.log | xcbeautify --renderer github-actions
+      - name: Screenshots (UI tests)
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Netto.xcodeproj -scheme Netto -destination "id=$UDID" \
+            -derivedDataPath DerivedData -only-testing:NettoUITests -resultBundlePath TestResults.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 420 \
+            2>&1 | tee ui-tests.log | xcbeautify --renderer github-actions
       - name: Export screenshots
         if: always()
         run: |
@@ -86,7 +104,7 @@ jobs:
           path: screenshots
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: logs
           path: '*.log'
