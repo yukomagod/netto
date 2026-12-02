@@ -1,0 +1,308 @@
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+import NettoCore
+
+/// Смены из другого приложения: таблица (CSV) разбирается прямо на телефоне, PDF, скриншоты и отчёт часов
+/// читает Claude. Перед добавлением — список с галочками; повторы и пересечения не отмечены.
+struct ShiftImportSheet: View {
+    var initial: DocumentPayload?
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var photo: PhotosPickerItem?
+    @State private var showFiles = false
+    @State private var pending: DocumentPayload?
+    @State private var reading = false
+    @State private var error: String?
+    @State private var found: [ImportedShift] = []
+    @State private var notes: [String] = []
+    @State private var selected: Set<String> = []
+    @State private var result: String?
+    @State private var started = false
+
+    init(initial: DocumentPayload? = nil) {
+        self.initial = initial
+    }
+
+    private enum RowStatus {
+        case new, duplicate, overlap, invalid
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let result {
+                    Section { Text(result) }
+                    Section { Button("Готово") { dismiss() } }
+                } else if !found.isEmpty {
+                    preview
+                } else if reading {
+                    Section {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Claude читает файл… Обычно это 20–60 секунд.")
+                        }
+                    }
+                } else if let pending, !model.data.settings.aiPrivacyAccepted {
+                    privacy(pending)
+                } else {
+                    sources
+                }
+                if let error {
+                    Section { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle("Смены из другого приложения")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+            }
+            .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image, .commaSeparatedText, .plainText, .text]) { result in
+                guard case let .success(url) = result else { return }
+                if let payload = DocumentLoader.payload(from: url) {
+                    choose(payload)
+                } else {
+                    error = ClaudeError.unreadable.message
+                }
+            }
+            .onChange(of: photo) { _, item in
+                Task { await loadPhoto(item) }
+            }
+            .onAppear {
+                guard !started, let initial else { return }
+                started = true
+                choose(initial)
+            }
+        }
+    }
+
+    // MARK: - Шаги
+
+    private var sources: some View {
+        Section {
+            Button {
+                showFiles = true
+            } label: {
+                Label("Файл: CSV, PDF или фото", systemImage: "doc")
+            }
+            PhotosPicker(selection: $photo, matching: .images) {
+                Label("Скриншот другого приложения", systemImage: "photo")
+            }
+        } header: {
+            Text("Откуда взять смены")
+        } footer: {
+            Text("Таблицу (CSV) Netto разберёт сам и бесплатно. PDF, фото и скриншоты прочитает Claude по твоему ключу — примерно $0.1–0.2. Ещё можно в любом приложении нажать «Поделиться» → Netto.")
+        }
+    }
+
+    private func privacy(_ payload: DocumentPayload) -> some View {
+        Section {
+            Text("Файл уйдёт в Claude (компания Anthropic) по твоему ключу, только чтобы прочитать смены. Netto больше никуда его не отправляет и копию не хранит.")
+            Button("Понятно, отправить") {
+                var settings = model.data.settings
+                settings.aiPrivacyAccepted = true
+                model.update(settings: settings)
+                send(payload)
+            }
+        } header: {
+            Text("Перед отправкой")
+        }
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        Section {
+            ForEach(found) { row in
+                let rowStatus = status(of: row)
+                Toggle(isOn: Binding(
+                    get: { selected.contains(row.id) },
+                    set: { on in if on { selected.insert(row.id) } else { selected.remove(row.id) } })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title(of: row)).monospacedDigit()
+                        if let caption = caption(rowStatus, row) {
+                            Text(caption).font(.caption).foregroundStyle(rowStatus == .new ? Color.secondary : Color.orange)
+                        }
+                    }
+                }
+                .disabled(rowStatus == .invalid || rowStatus == .duplicate)
+            }
+        } header: {
+            Text("Нашлось смен: \(found.count)")
+        } footer: {
+            Text("Повторы и пересечения с твоими сменами не отмечены — так часы не посчитаются дважды.")
+        }
+        if !notes.isEmpty {
+            Section("Заметки") {
+                ForEach(notes, id: \.self) { Text($0).font(.footnote) }
+            }
+        }
+        Section {
+            Button("Добавить смен: \(selected.count)") { apply() }
+                .disabled(selected.isEmpty)
+                .accessibilityIdentifier("applyShiftImportButton")
+        }
+    }
+
+    // MARK: - Логика
+
+    private func choose(_ payload: DocumentPayload) {
+        error = nil
+        if case let .text(text) = payload {
+            let rows = ShiftTableParser.parse(text)
+            if !rows.isEmpty {
+                show(rows, notes: [])
+                return
+            }
+        }
+        pending = payload
+        if model.data.settings.aiPrivacyAccepted {
+            send(payload)
+        }
+    }
+
+    private func send(_ payload: DocumentPayload) {
+        reading = true
+        error = nil
+        Task {
+            do {
+                let answer = try await ClaudeClient.readShifts(payload, key: KeychainStore.load())
+                if answer.shifts.isEmpty {
+                    error = "Смен в файле не нашлось." + (answer.notes.isEmpty ? "" : " " + answer.notes.joined(separator: " "))
+                } else {
+                    show(answer.shifts, notes: answer.notes)
+                }
+            } catch let failure as ClaudeError {
+                error = failure.message
+            } catch {
+                self.error = ClaudeError.network.message
+            }
+            reading = false
+            pending = nil
+        }
+    }
+
+    private func show(_ rows: [ImportedShift], notes: [String]) {
+        var unique: [ImportedShift] = []
+        for row in rows where !unique.contains(where: { $0.id == row.id }) {
+            unique.append(row)
+        }
+        found = unique.sorted { $0.date == $1.date ? $0.start < $1.start : $0.date < $1.date }
+        self.notes = notes
+        selected = Set(found.filter { status(of: $0) == .new }.map(\.id))
+    }
+
+    private func status(of row: ImportedShift) -> RowStatus {
+        guard let shift = row.shift(calendar: model.calendar), let end = shift.end else { return .invalid }
+        if model.data.shifts.contains(where: { $0.start == shift.start && $0.end == end }) { return .duplicate }
+        if model.data.shifts.contains(where: { $0.start < end && shift.start < ($0.end ?? .distantFuture) }) { return .overlap }
+        return .new
+    }
+
+    private func title(of row: ImportedShift) -> String {
+        let day = row.shift(calendar: model.calendar).map { Fmt.shortDay($0.start) } ?? row.date
+        return "\(day) · \(row.start)–\(row.end)"
+    }
+
+    private func caption(_ status: RowStatus, _ row: ImportedShift) -> String? {
+        switch status {
+        case .invalid: return "Не разобрать дату или время"
+        case .duplicate: return "Уже есть"
+        case .overlap: return "Пересекается с твоей сменой"
+        case .new:
+            var parts: [String] = []
+            if let pause = row.breakMinutes, pause > 0 { parts.append("перерыв \(pause) мин") }
+            if let note = row.note, !note.isEmpty { parts.append(note) }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        }
+    }
+
+    private func apply() {
+        var added = 0
+        var skipped = 0
+        for row in found where selected.contains(row.id) {
+            guard let shift = row.shift(calendar: model.calendar) else {
+                skipped += 1
+                continue
+            }
+            do {
+                try model.save(shift)
+                added += 1
+            } catch {
+                skipped += 1
+            }
+        }
+        LiveActivityController.shared.syncSoon(model: model)
+        result = "Добавлено смен: \(added)." + (skipped > 0 ? " Пропущено: \(skipped) — они пересекаются с другими." : "")
+    }
+
+    private func loadPhoto(_ item: PhotosPickerItem?) async {
+        guard let item else { return }
+        guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
+              let jpeg = ImagePrep.jpeg(image) else {
+            error = ClaudeError.unreadable.message
+            return
+        }
+        choose(.jpeg(jpeg))
+    }
+}
+
+/// Файл, открытый в Netto из другого приложения («Поделиться» → Netto): выбрать, что это.
+struct IncomingFileSheet: View {
+    let payload: DocumentPayload
+    @Environment(AppModel.self) private var model
+    @State private var choice: Choice?
+
+    private enum Choice: String, Identifiable {
+        case shifts, payslip, contract
+        var id: String { rawValue }
+    }
+
+    init(payload: DocumentPayload) {
+        self.payload = payload
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button { choice = .shifts } label: {
+                        Label("Смены: экспорт другого приложения или отчёт часов", systemImage: "calendar.badge.plus")
+                    }
+                    Button { choice = .payslip } label: {
+                        Label("Тлуш — заполнить настройки", systemImage: "doc.text.viewfinder")
+                    }
+                    Button { choice = .contract } label: {
+                        Label("Договор — заполнить настройки", systemImage: "signature")
+                    }
+                } header: {
+                    Text("Что это за файл?")
+                }
+            }
+            .navigationTitle("Открыть в Netto")
+            .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $choice) { picked in
+                switch picked {
+                case .shifts:
+                    ShiftImportSheet(initial: payload)
+                case .payslip:
+                    DocumentImportSheet(kind: .payslip, job: jobBinding, tax: taxBinding, settings: settingsBinding, initial: payload)
+                case .contract:
+                    DocumentImportSheet(kind: .contract, job: jobBinding, tax: taxBinding, settings: settingsBinding, initial: payload)
+                }
+            }
+        }
+    }
+
+    private var jobBinding: Binding<JobRules> {
+        Binding(get: { model.data.job }, set: { model.update(job: $0) })
+    }
+
+    private var taxBinding: Binding<TaxProfile> {
+        Binding(get: { model.data.tax }, set: { model.update(tax: $0) })
+    }
+
+    private var settingsBinding: Binding<AppSettings> {
+        Binding(get: { model.data.settings }, set: { model.update(settings: $0) })
+    }
+}

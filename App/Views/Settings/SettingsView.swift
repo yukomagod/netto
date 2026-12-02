@@ -73,6 +73,10 @@ struct SettingsView: View {
                 LiveActivityController.shared.syncSoon(model: model)
             }
             .onChange(of: tax) { _, value in if loaded { model.update(tax: value) } }
+            // Изменения извне (импорт из «Поделиться», кнопки на экране блокировки) — в поля экрана.
+            .onChange(of: model.data.job) { _, value in if loaded && value != job { job = value } }
+            .onChange(of: model.data.tax) { _, value in if loaded && value != tax { tax = value } }
+            .onChange(of: model.data.settings) { _, value in if loaded && value != settings { settings = value } }
             .onChange(of: settings) { _, value in
                 guard loaded else { return }
                 model.update(settings: value)
@@ -412,6 +416,9 @@ struct SettingsView: View {
                     }
                 }
                 Stepper("401(k) до налогов: \(Fmt.number(usRetirement.wrappedValue))%", value: usRetirement, in: 0...50, step: 1)
+                if job.usState == .newYork {
+                    Toggle("Живу в Нью-Йорке (NYC)", isOn: usNYC)
+                }
             } header: {
                 Text("Налоги")
             } footer: {
@@ -577,6 +584,10 @@ struct SettingsView: View {
 
     private var usFiling: Binding<USFilingStatus> {
         Binding(get: { tax.usFilingStatus ?? .single }, set: { tax.usFilingStatus = $0 })
+    }
+
+    private var usNYC: Binding<Bool> {
+        Binding(get: { tax.usNewYorkCity ?? false }, set: { tax.usNewYorkCity = $0 })
     }
 
     private var usRetirement: Binding<Decimal> {

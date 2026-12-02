@@ -61,6 +61,29 @@ final class ClaudeClientTests: XCTestCase {
         XCTAssertNil(ClaudeClient.error(status: 200))
     }
 
+    func testShiftsRequestCarriesTextFile() throws {
+        let body = try object(ClaudeClient.shiftsBody(.text("12.11.2026;08:00;17:00")))
+        let block = try firstBlock(body)
+        XCTAssertEqual(block["type"] as? String, "text")
+        XCTAssertTrue((block["text"] as? String ?? "").contains("12.11.2026"))
+        let format = try XCTUnwrap((body["output_config"] as? [String: Any])?["format"] as? [String: Any])
+        let schema = try XCTUnwrap(format["schema"] as? [String: Any])
+        XCTAssertEqual(schema["required"] as? [String], ["notes", "shifts"])
+    }
+
+    func testShiftsAnswerIsParsed() throws {
+        let inner = #"{"shifts":[{"date":"2026-11-12","start":"08:00","end":"17:00","break_minutes":30,"note":null}],"notes":[]}"#
+        let response: [String: Any] = ["stop_reason": "end_turn", "content": [["type": "text", "text": inner]]]
+        let found = try ClaudeClient.shifts(from: JSONSerialization.data(withJSONObject: response))
+        XCTAssertEqual(found.shifts, [ImportedShift(date: "2026-11-12", start: "08:00", end: "17:00", breakMinutes: 30)])
+    }
+
+    func testTableFileIsReadAsText() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("shifts-\(UUID().uuidString).csv")
+        try "12.11.2026;08:00;17:00".write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertEqual(DocumentLoader.payload(from: url), .text("12.11.2026;08:00;17:00"))
+    }
+
     func testPhotoIsShrunk() throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

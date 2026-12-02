@@ -41,6 +41,13 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         LSApplicationQueriesSchemes: [altstore]
+        # «Поделиться» → Netto: тлуш, договор, экспорт смен из другого приложения.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Документ для Netto
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf, public.image, public.comma-separated-values-text, public.plain-text]
+        LSSupportsOpeningDocumentsInPlace: false
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:

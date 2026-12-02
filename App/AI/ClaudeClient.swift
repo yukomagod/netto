@@ -1,14 +1,16 @@
 import Foundation
 import NettoCore
 
-/// Что прислать Claude: PDF как документ или фото как JPEG.
+/// Что прислать Claude: PDF как документ, фото как JPEG, таблицу или текст — как текст.
 enum DocumentPayload: Equatable {
     case pdf(Data)
     case jpeg(Data)
+    case text(String)
 
     var size: Int {
         switch self {
         case let .pdf(data), let .jpeg(data): return data.count
+        case let .text(text): return text.utf8.count
         }
     }
 }
@@ -60,11 +62,29 @@ enum ClaudeClient {
     static let apiVersion = "2026-10-21"
     static let maxBytes = 20_000_000
 
+    /// Тлуш или договор → поля для настроек.
     static func read(_ document: DocumentPayload, kind: DocumentKind, key: String?,
                      session: URLSession = .shared) async throws -> DocumentSuggestion {
+        let data = try await send(body(document, kind: kind), size: document.size, key: key, session: session)
+        return try suggestion(from: data)
+    }
+
+    /// Экспорт другого приложения, отчёт часов или скриншот → смены.
+    static func readShifts(_ document: DocumentPayload, key: String?,
+                           session: URLSession = .shared) async throws -> ImportedShifts {
+        let data = try await send(shiftsBody(document), size: document.size, key: key, session: session)
+        return try shifts(from: data)
+    }
+
+    private static func send(_ body: Data, size: Int, key: String?, session: URLSession) async throws -> Data {
         guard let key, !key.isEmpty else { throw ClaudeError.noKey }
-        guard document.size <= maxBytes else { throw ClaudeError.tooLarge }
-        let request = try request(document, kind: kind, key: key)
+        guard size <= maxBytes else { throw ClaudeError.tooLarge }
+        var request = URLRequest(url: endpoint, timeoutInterval: 180)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue(apiVersion, forHTTPHeaderField: "anthropic-version")
+        request.httpBody = body
         let data: Data
         let response: URLResponse
         do {
@@ -75,7 +95,7 @@ enum ClaudeClient {
         if let failure = Self.error(status: (response as? HTTPURLResponse)?.statusCode ?? 0) {
             throw failure
         }
-        return try Self.suggestion(from: data)
+        return data
     }
 
     static func request(_ document: DocumentPayload, kind: DocumentKind, key: String) throws -> URLRequest {
@@ -89,6 +109,15 @@ enum ClaudeClient {
     }
 
     static func body(_ document: DocumentPayload, kind: DocumentKind) throws -> Data {
+        try body(document, system: systemPrompt, instruction: instruction(kind), schema: schema)
+    }
+
+    static func shiftsBody(_ document: DocumentPayload) throws -> Data {
+        try body(document, system: shiftsSystemPrompt, instruction: shiftsInstruction, schema: shiftsSchema)
+    }
+
+    private static func body(_ document: DocumentPayload, system: String, instruction: String,
+                             schema: [String: Any]) throws -> Data {
         let block: [String: Any]
         switch document {
         case let .pdf(data):
@@ -97,19 +126,21 @@ enum ClaudeClient {
         case let .jpeg(data):
             block = ["type": "image",
                      "source": ["type": "base64", "media_type": "image/jpeg", "data": data.base64EncodedString()]]
+        case let .text(text):
+            block = ["type": "text", "text": "File contents:\n" + String(text.prefix(200_000))]
         }
         let body: [String: Any] = [
             "model": model,
             "max_tokens": 16000,
-            "system": systemPrompt,
+            "system": system,
             "output_config": ["format": ["type": "json_schema", "schema": schema]],
-            "messages": [["role": "user", "content": [block, ["type": "text", "text": instruction(kind)]]]]
+            "messages": [["role": "user", "content": [block, ["type": "text", "text": instruction]]]]
         ]
         return try JSONSerialization.data(withJSONObject: body)
     }
 
-    /// Ответ API → прочитанные поля. Блоки размышлений пропускаются, берётся первый текстовый.
-    static func suggestion(from data: Data) throws -> DocumentSuggestion {
+    /// Текст ответа: блоки размышлений пропускаются, берётся первый текстовый.
+    static func answerText(from data: Data) throws -> String {
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw ClaudeError.unreadable
         }
@@ -117,14 +148,29 @@ enum ClaudeClient {
             throw ClaudeError.refused
         }
         let blocks = json["content"] as? [[String: Any]] ?? []
-        guard let text = blocks.first(where: { ($0["type"] as? String) == "text" })?["text"] as? String,
-              let suggestion = try? JSONDecoder().decode(DocumentSuggestion.self, from: Data(text.utf8)) else {
+        guard let text = blocks.first(where: { ($0["type"] as? String) == "text" })?["text"] as? String else {
+            throw ClaudeError.unreadable
+        }
+        return text
+    }
+
+    static func suggestion(from data: Data) throws -> DocumentSuggestion {
+        let text = try answerText(from: data)
+        guard let suggestion = try? JSONDecoder().decode(DocumentSuggestion.self, from: Data(text.utf8)) else {
             throw ClaudeError.unreadable
         }
         if suggestion.documentKind == "other" {
             throw ClaudeError.wrongDocument
         }
         return suggestion
+    }
+
+    static func shifts(from data: Data) throws -> ImportedShifts {
+        let text = try answerText(from: data)
+        guard let found = try? JSONDecoder().decode(ImportedShifts.self, from: Data(text.utf8)) else {
+            throw ClaudeError.unreadable
+        }
+        return found
     }
 
     static func error(status: Int) -> ClaudeError? {
@@ -182,6 +228,42 @@ enum ClaudeClient {
             document_kind: "contract", or "other" if this is not an employment contract.
             """
         }
+    }
+
+    static let shiftsSystemPrompt = """
+    You read records of worked hours: exports and screenshots from shift-tracking apps, timesheets, \
+    spreadsheets and attendance reports (for example the Israeli דוח נוכחות). Extract only what is shown \
+    and never guess. Never copy personal identifiers (ID numbers, bank accounts, addresses, phone numbers).
+    """
+
+    static let shiftsInstruction = """
+    List every worked shift as {date, start, end, break_minutes, note}:
+    - date: the day the shift started, YYYY-MM-DD.
+    - start and end: local clock time HH:MM, 24-hour. If the shift ends after midnight, end is earlier than start.
+    - break_minutes: the unpaid break in minutes if shown, otherwise null.
+    - note: a short Russian note only if the row has one (sick day, vacation, holiday), otherwise null.
+    Skip days without work (absences, totals, headers). Put problems (unreadable rows, missing years) into notes in Russian.
+    """
+
+    static var shiftsSchema: [String: Any] {
+        let shift: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "date": ["type": "string"],
+                "start": ["type": "string"],
+                "end": ["type": "string"],
+                "break_minutes": ["anyOf": [["type": "integer"], ["type": "null"]]],
+                "note": ["anyOf": [["type": "string"], ["type": "null"]]]
+            ],
+            "required": ["break_minutes", "date", "end", "note", "start"],
+            "additionalProperties": false
+        ]
+        return [
+            "type": "object",
+            "properties": ["shifts": ["type": "array", "items": shift], "notes": ["type": "array", "items": ["type": "string"]]],
+            "required": ["notes", "shifts"],
+            "additionalProperties": false
+        ]
     }
 
     static var schema: [String: Any] {

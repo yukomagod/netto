@@ -6,6 +6,7 @@ struct ShiftsView: View {
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
     @State private var editing: EditRequest?
+    @State private var importing = false
 
     init() {}
 
@@ -77,7 +78,14 @@ struct ShiftsView: View {
             .navigationTitle("Смены")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { editing = EditRequest(shift: newShift(), isNew: true) } label: {
+                    Menu {
+                        Button { editing = EditRequest(shift: newShift(), isNew: true) } label: {
+                            Label("Добавить смену", systemImage: "plus")
+                        }
+                        Button { importing = true } label: {
+                            Label("Импорт из другого приложения", systemImage: "square.and.arrow.down")
+                        }
+                    } label: {
                         Image(systemName: "plus")
                     }
                     .accessibilityLabel("Добавить смену")
@@ -85,6 +93,9 @@ struct ShiftsView: View {
             }
             .sheet(item: $editing) { request in
                 ShiftEditSheet(shift: request.shift, isNew: request.isNew)
+            }
+            .sheet(isPresented: $importing) {
+                ShiftImportSheet()
             }
         }
     }

@@ -7,8 +7,8 @@ final class CountryRulesTests: XCTestCase {
 
     private func d(_ s: String) -> Decimal { Decimal(string: s)! }
 
-    private func shift(_ day: Int, _ fromHour: Int, _ toDay: Int? = nil, _ toHour: Int) -> Shift {
-        Shift.manual(start: c.date(2026, 11, day, fromHour), end: c.date(2026, 11, toDay ?? day, toHour), breakMinutes: 0)
+    private func shift(_ day: Int, _ fromHour: Int, _ toHour: Int, nextDay: Bool = false) -> Shift {
+        Shift.manual(start: c.date(2026, 11, day, fromHour), end: c.date(2026, 11, nextDay ? day + 1 : day, toHour), breakMinutes: 0)
     }
 
     private func earned(_ shift: Shift, _ rules: JobRules) -> Decimal {
@@ -34,7 +34,7 @@ final class CountryRulesTests: XCTestCase {
 
     func testUkraineNightBonus() {
         let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 100)
-        XCTAssertEqual(earned(shift(12, 20, 13, 0), rules), d("440")) // 4 ч × 100 + 2 ночных ч × 20
+        XCTAssertEqual(earned(shift(12, 20, 0, nextDay: true), rules), d("440")) // 4 ч × 100 + 2 ночных ч × 20
     }
 
     func testUSFederalWeeklyOvertime() {

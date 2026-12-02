@@ -52,6 +52,8 @@ public struct TaxProfile: Codable, Equatable, Sendable {
     /// США: статус в W-4 и взнос в 401(k) до налогов.
     public var usFilingStatus: USFilingStatus?
     public var usRetirementPercent: Decimal?
+    /// США: живу в Нью-Йорке (городской налог NYC).
+    public var usNewYorkCity: Bool?
 
     public init(creditPoints: Decimal = Decimal(string: "2.25")!, pensionEmployeePercent: Decimal = 6,
                 kerenEmployeePercent: Decimal = 0, applyIsraeliTax: Bool = true) {

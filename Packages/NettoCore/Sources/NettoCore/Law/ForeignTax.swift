@@ -12,7 +12,7 @@ public enum ForeignTax {
         case .uk:
             return UK2026.taxes(gross: taxable, profile: profile)
         case .usa:
-            return .none
+            return US2026.taxes(gross: taxable, profile: profile, state: state)
         }
     }
 }

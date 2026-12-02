@@ -18,14 +18,18 @@ struct DocumentImportSheet: View {
     @State private var error: String?
     @State private var suggestion: DocumentSuggestion?
     @State private var selected: Set<SuggestionField> = []
+    @State private var started = false
 
-    private let calendar = IsraelCalendar.shared
+    private let initial: DocumentPayload?
+    private var calendar: IsraelCalendar { IsraelCalendar.shared }
 
-    init(kind: DocumentKind, job: Binding<JobRules>, tax: Binding<TaxProfile>, settings: Binding<AppSettings>) {
+    init(kind: DocumentKind, job: Binding<JobRules>, tax: Binding<TaxProfile>, settings: Binding<AppSettings>,
+         initial: DocumentPayload? = nil) {
         self.kind = kind
         _job = job
         _tax = tax
         _settings = settings
+        self.initial = initial
     }
 
     var body: some View {
@@ -55,10 +59,20 @@ struct DocumentImportSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image]) { result in
-                if case let .success(url) = result { loadFile(url) }
+                guard case let .success(url) = result else { return }
+                if let payload = DocumentLoader.payload(from: url) {
+                    choose(payload)
+                } else {
+                    error = ClaudeError.unreadable.message
+                }
             }
             .onChange(of: photo) { _, item in
                 Task { await loadPhoto(item) }
+            }
+            .onAppear {
+                guard !started, let initial else { return }
+                started = true
+                choose(initial)
             }
         }
     }
@@ -151,22 +165,6 @@ struct DocumentImportSheet: View {
             return
         }
         choose(.jpeg(jpeg))
-    }
-
-    private func loadFile(_ url: URL) {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else {
-            error = ClaudeError.unreadable.message
-            return
-        }
-        if UTType(filenameExtension: url.pathExtension)?.conforms(to: .pdf) == true {
-            choose(.pdf(data))
-        } else if let image = UIImage(data: data), let jpeg = ImagePrep.jpeg(image) {
-            choose(.jpeg(jpeg))
-        } else {
-            error = ClaudeError.unreadable.message
-        }
     }
 
     private func choose(_ payload: DocumentPayload) {

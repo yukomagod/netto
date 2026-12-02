@@ -10,6 +10,13 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var tab: AppTab = .today
     @State private var showLaunch: Bool
+    @State private var incoming: IncomingFile?
+
+    /// Файл, присланный в Netto из другого приложения.
+    struct IncomingFile: Identifiable {
+        let id = UUID()
+        let payload: DocumentPayload
+    }
 
     init(options: LaunchOptions) {
         self.options = options
@@ -56,6 +63,13 @@ struct RootView: View {
         .environment(\.locale, Fmt.ru)
         .environment(\.timeZone, IsraelCalendar.shared.calendar.timeZone)
         .environment(\.calendar, IsraelCalendar.shared.calendar)
+        .onOpenURL { url in
+            guard url.isFileURL else { return }
+            incoming = DocumentLoader.payload(from: url).map(IncomingFile.init)
+        }
+        .sheet(item: $incoming) { file in
+            IncomingFileSheet(payload: file.payload)
+        }
         .alert("Netto", isPresented: storageAlert) {
             Button("Понятно", role: .cancel) {}
         } message: {
