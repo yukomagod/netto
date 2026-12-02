@@ -5,27 +5,57 @@ import WidgetKit
 @main
 struct NettoWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        ShiftLiveActivityPlaceholder()
+        ShiftLiveActivity()
     }
 }
 
-/// Временная плашка, чтобы расширение собиралось. Полная версия — задача 10.
-struct ShiftLiveActivityPlaceholder: Widget {
+/// Плашка смены: экран блокировки и Dynamic Island. Время тикает силами iOS.
+struct ShiftLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ShiftActivityAttributes.self) { context in
-            Text(context.state.displayStart, style: .timer)
-                .padding()
+            ShiftLockScreenView(attributes: context.attributes, state: context.state, isStale: context.isStale)
+                .activityBackgroundTint(Color.black.opacity(0.78))
+                .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("Смена", systemImage: "clock.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.earned.formatted(.currency(code: context.attributes.currencyCode)
+                        .locale(Locale(identifier: "ru_RU"))))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.displayStart, style: .timer)
+                    Text(timerInterval: context.state.displayStart...Date.distantFuture,
+                         pauseTime: context.state.pausedAt, countsDown: false)
+                        .font(.title2.weight(.bold).monospacedDigit())
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack(spacing: 8) {
+                        Button(intent: ToggleBreakIntent()) {
+                            Text(context.state.pausedAt == nil ? "Перерыв" : "Вернуться").frame(maxWidth: .infinity)
+                        }
+                        .tint(.gray)
+                        Button(intent: EndShiftIntent()) {
+                            Text("Закончить").frame(maxWidth: .infinity)
+                        }
+                        .tint(.blue)
+                    }
                 }
             } compactLeading: {
-                Image(systemName: "clock")
+                Image(systemName: "clock.fill").foregroundStyle(.green)
             } compactTrailing: {
-                Text(context.state.displayStart, style: .timer)
+                Text(timerInterval: context.state.displayStart...Date.distantFuture,
+                     pauseTime: context.state.pausedAt, countsDown: false)
+                    .monospacedDigit()
+                    .frame(maxWidth: 56)
+                    .foregroundStyle(.green)
             } minimal: {
-                Image(systemName: "clock")
+                Image(systemName: "clock.fill").foregroundStyle(.green)
             }
         }
     }
