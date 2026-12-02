@@ -37,7 +37,8 @@ jobs:
           fi
 
   app:
-    runs-on: macos-latest
+    # Intel: на маки Apple Silicon у GitHub очередь бывает дольше самих тестов.
+    runs-on: macos-15-intel
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
