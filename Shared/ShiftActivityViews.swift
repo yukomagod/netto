@@ -46,12 +46,31 @@ struct ShiftLockScreenView: View {
                     .minimumScaleFactor(0.6)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(L("ставка")).font(.caption2).foregroundStyle(.secondary)
-                    Text(state.rateLabel)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.green)
+                    if let earned = state.earned, let counted = state.countedAt {
+                        // Ставка — мелко, деньги смены — крупно, с временем пересчёта: iOS сама считает только время.
+                        Text(state.rateLabel)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("≈\(money(earned))")
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(.green)
+                            Text(L("на %@", time(counted)))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                    } else {
+                        Text(L("ставка")).font(.caption2).foregroundStyle(.secondary)
+                        Text(state.rateLabel)
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.green)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                 }
             }
             if let goal = state.goalAt, goal > state.displayStart {
@@ -122,13 +141,16 @@ struct ShiftLockScreenView: View {
         return text
     }
 
+    /// Справа вверху: «продли», «перерыв» или, пока смена идёт, «на руки» за месяц.
     private var statusText: String {
         if isStale { return L("продли ⟳") }
-        return state.pausedAt == nil ? L("идёт") : L("перерыв")
+        if state.pausedAt != nil { return L("перерыв") }
+        if let net = state.monthNet { return L("месяц ≈%@", money(net)) }
+        return L("идёт")
     }
 
     private var statusColor: Color {
-        if isStale { return .orange }
-        return state.pausedAt == nil ? .green : .orange
+        if isStale || state.pausedAt != nil { return .orange }
+        return state.monthNet == nil ? .green : .white.opacity(0.75)
     }
 }

@@ -31,6 +31,10 @@ struct NettoApp: App {
             switch phase {
             case .background:
                 AppModel.shared.flush()
+                // Пока идёт смена — iOS будит Netto обновить деньги на плашке.
+                if options.demoScenario == nil {
+                    ShiftPlateRefresh.schedule(model: AppModel.shared)
+                }
                 // Копии «Открыть в Netto», если какие-то остались, не должны храниться и попадать в бэкап.
                 DocumentLoader.purgeInbox()
             case .active:
@@ -47,6 +51,9 @@ struct NettoApp: App {
             default:
                 break
             }
+        }
+        .backgroundTask(.appRefresh(ShiftPlateRefresh.identifier)) {
+            await ShiftPlateRefresh.run()
         }
     }
 }
