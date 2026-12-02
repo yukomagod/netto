@@ -192,7 +192,7 @@ private struct ReportPage: View {
             }
             Spacer(minLength: 0)
             HStack {
-                Text(L("Оценка Netto по правилам и ставкам %@ года. Источники — раздел «Законы и ставки».", String(result.paramsYear)))
+                Text("Netto by yukoma · " + L("Оценка Netto по правилам и ставкам %@ года. Источники — раздел «Законы и ставки».", String(result.paramsYear)))
                 Spacer()
                 Text(L("стр. %@ из %@", pageNumber, pageTotal))
             }
@@ -283,6 +283,7 @@ struct ReportTripsPage: View {
             }
             Spacer(minLength: 0)
             HStack {
+                Text("Netto by yukoma")
                 Spacer()
                 Text(L("стр. %@ из %@", pageNumber, pageTotal))
             }

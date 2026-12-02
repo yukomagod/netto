@@ -261,6 +261,9 @@ struct WelcomeView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            Text("Netto by yukoma")
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 24)
         .padding(.top, 12)

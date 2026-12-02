@@ -472,6 +472,9 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
+            Text("Netto by yukoma")
+                .font(.footnote.weight(.semibold))
+                .accessibilityIdentifier("signature")
             Text(L("Netto %@ · всё бесплатно, без рекламы и подписок", NettoCore.version))
                 .font(.footnote)
                 .foregroundStyle(.secondary)

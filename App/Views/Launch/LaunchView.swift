@@ -38,6 +38,15 @@ struct LaunchView: View {
             }
             .scaleEffect(lift ? 0.3 : 1)
             .offset(x: lift ? -150 : 0, y: lift ? -330 : 0)
+            VStack {
+                Spacer()
+                Text("Netto by yukoma")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 28)
+            }
+            .opacity(showWord && !lift ? 1 : 0)
+            .accessibilityIdentifier("launchSignature")
             .opacity(lift ? 0 : 1)
         }
         .contentShape(Rectangle())
