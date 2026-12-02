@@ -162,13 +162,17 @@ final class AppModel {
 
     func update(settings: AppSettings) {
         data.settings = settings
+        Fmt.currencyCode = settings.currencyCode
         scheduleSave()
     }
 
-    /// Приветственный экран пройден: запомнить ставку и больше его не показывать.
-    func completeOnboarding(hourlyRate: Decimal) {
+    /// Приветственный экран пройден: страна (по валюте) задаёт законы, ставка — своя. Больше экран не показывается.
+    func completeOnboarding(hourlyRate: Decimal, country: Country = .israel, state: USState? = nil) {
+        data.job = data.job.adopting(country, state: state)
         data.job.hourlyRate = hourlyRate
+        data.settings.currencyCode = country.currencyCode
         data.settings.onboardingDone = true
+        Fmt.currencyCode = country.currencyCode
         flush()
     }
 

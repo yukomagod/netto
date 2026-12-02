@@ -13,6 +13,8 @@ struct RestLookup {
         switch rules.restWindow {
         case let .fixed(from, to):
             blockSeconds = Double(Self.gcd(Self.gcd(from, to), 60)) * 60
+        case .weekend, .none:
+            blockSeconds = 3600
         }
     }
 

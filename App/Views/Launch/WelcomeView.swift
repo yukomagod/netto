@@ -13,6 +13,8 @@ struct WelcomeView: View {
     @State private var showSetup = false
     @State private var rate: Decimal = 45
     @State private var welcomed = 0
+    @State private var country: Country = .israel
+    @State private var state: USState?
 
     init() {}
 
@@ -76,6 +78,41 @@ struct WelcomeView: View {
                 VStack(spacing: 12) {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
+                            Text("Где работаешь? Валюта выберет законы").font(.headline)
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                                ForEach(Country.allCases, id: \.self) { item in
+                                    Button {
+                                        withAnimation(.snappy) { country = item }
+                                    } label: {
+                                        Text("\(item.flag) \(item.symbol) \(item.title)")
+                                            .font(.subheadline.weight(.semibold))
+                                            .lineLimit(1)
+                                            .minimumScaleFactor(0.8)
+                                            .frame(maxWidth: .infinity, minHeight: 40)
+                                            .background(country == item ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill),
+                                                        in: RoundedRectangle(cornerRadius: 12))
+                                            .overlay(RoundedRectangle(cornerRadius: 12)
+                                                .strokeBorder(country == item ? Color.accentColor : .clear, lineWidth: 2))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("welcomeCountry-\(item.rawValue)")
+                                }
+                            }
+                            if country == .usa {
+                                Picker("Штат", selection: $state) {
+                                    Text("Другой — только федеральные").tag(USState?.none)
+                                    ForEach(USState.allCases, id: \.self) { item in
+                                        Text(item.title).tag(Optional(item))
+                                    }
+                                }
+                            }
+                            Text(country.lawSummary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Card {
+                        VStack(alignment: .leading, spacing: 10) {
                             Text("Сколько тебе платят в час?").font(.headline)
                             HStack {
                                 Button { rate = max(1, wholeStep(rate, by: -1)) } label: { Image(systemName: "minus.circle.fill") }
@@ -87,7 +124,7 @@ struct WelcomeView: View {
                                     .font(.system(size: 34, weight: .bold).monospacedDigit())
                                     .frame(maxWidth: 150)
                                     .accessibilityIdentifier("welcomeRateField")
-                                Text("₪").font(.system(size: 28, weight: .bold)).foregroundStyle(.secondary)
+                                Text(country.symbol).font(.system(size: 28, weight: .bold)).foregroundStyle(.secondary)
                                 Spacer()
                                 Button { rate = wholeStep(rate, by: 1) } label: { Image(systemName: "plus.circle.fill") }
                                     .accessibilityLabel("Больше")
@@ -97,17 +134,19 @@ struct WelcomeView: View {
                             Text("Нажми на сумму, чтобы ввести точно, например 47,50.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
-                            Text(rate < minimumWage
-                                 ? "Это ниже минимальной ставки (\(Fmt.rate(minimumWage))). Netto подсветит это при проверке тлуша."
-                                 : "Минимальная ставка сейчас — \(Fmt.rate(minimumWage)) в час.")
-                                .font(.footnote)
-                                .foregroundStyle(rate < minimumWage ? Color.red : Color.secondary)
+                            if country == .israel {
+                                Text(rate < minimumWage
+                                     ? "Это ниже минимальной ставки (\(Fmt.rate(minimumWage))). Netto подсветит это при проверке тлуша."
+                                     : "Минимальная ставка сейчас — \(Fmt.rate(minimumWage)) в час.")
+                                    .font(.footnote)
+                                    .foregroundStyle(rate < minimumWage ? Color.red : Color.secondary)
+                            }
                         }
                     }
                     Button("Начать") {
                         welcomed += 1
                         withAnimation(.easeInOut(duration: 0.45)) {
-                            model.completeOnboarding(hourlyRate: rate)
+                            model.completeOnboarding(hourlyRate: rate, country: country, state: country == .usa ? state : nil)
                         }
                     }
                     .buttonStyle(FilledButtonStyle(background: .accentColor))

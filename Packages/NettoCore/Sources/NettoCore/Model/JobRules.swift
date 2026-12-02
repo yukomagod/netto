@@ -1,8 +1,13 @@
 import Foundation
 
-/// Окно шабата: с пятницы `fridayFromMinute` (минута суток) до субботы `saturdayToMinute`.
+/// Когда работа оплачивается как выходная.
 public enum RestWindowRule: Codable, Equatable, Sendable {
+    /// Шабат (Израиль): с пятницы `fridayFromMinute` (минута суток) до субботы `saturdayToMinute`.
     case fixed(fridayFromMinute: Int, saturdayToMinute: Int)
+    /// Суббота и воскресенье целиком (Украина).
+    case weekend
+    /// Без надбавки за выходные (Великобритания, США: только по договору).
+    case none
 }
 
 public enum TravelRule: Codable, Equatable, Sendable {
@@ -68,6 +73,16 @@ public struct JobRules: Codable, Equatable, Sendable {
     public var dailyGoal: DailyGoal
     /// Должность (תפקיד), как в тлуше или договоре. Необязательная — старые файлы читаются без неё.
     public var position: String?
+    /// Страна, по законам которой считается зарплата; nil — Израиль (файлы v0.1).
+    public var country: Country?
+    /// Штат для США; nil — только федеральные правила.
+    public var usState: USState?
+    /// Недельная норма в минутах; nil — 42 ч (Израиль).
+    public var weeklyNormMinutes: Int?
+    /// Процент недельной переработки, если нет дневных уровней (США — 150%).
+    public var weeklyOvertimePercent: Decimal?
+    /// Надбавка за ночные часы 22:00–06:00 в процентах (Украина — 20%); nil — нет.
+    public var nightPremiumPercent: Decimal?
 
     public init(name: String = "Работа",
                 hourlyRate: Decimal,
@@ -97,15 +112,28 @@ public struct JobRules: Codable, Equatable, Sendable {
         self.dailyGoal = dailyGoal
     }
 
-    /// «Как по закону»: правила расчёта — по закону Израиля 2026, а личное (название, должность, ставка,
-    /// дата начала, пенсионный фонд, цель дня) остаётся как было.
+    /// Страна, по законам которой считается зарплата.
+    public var jurisdiction: Country { country ?? .israel }
+
+    /// «Как по закону»: правила расчёта — по закону своей страны (и штата), а личное (название, должность,
+    /// ставка, дата начала, пенсионный фонд, цель дня) остаётся как было.
     public func resettingRulesToLaw() -> JobRules {
-        let law = JobRules(hourlyRate: hourlyRate)
+        adopting(jurisdiction, state: usState)
+    }
+
+    /// Перейти на законы страны: правила расчёта — как там по закону, личное не меняется.
+    public func adopting(_ country: Country, state: USState? = nil) -> JobRules {
+        let law = Country.lawRules(country, state: state, hourlyRate: hourlyRate)
         var result = self
+        result.country = country == .israel ? nil : country
+        result.usState = country == .usa ? state : nil
         result.restWindow = law.restWindow
         result.holidaysAsRest = law.holidaysAsRest
         result.nightRule = law.nightRule
         result.weeklyOvertime = law.weeklyOvertime
+        result.weeklyNormMinutes = law.weeklyNormMinutes
+        result.weeklyOvertimePercent = law.weeklyOvertimePercent
+        result.nightPremiumPercent = law.nightPremiumPercent
         result.hashlamaMinMinutes = law.hashlamaMinMinutes
         result.travel = law.travel
         result.overtimeTiers = law.overtimeTiers

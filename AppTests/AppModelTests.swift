@@ -107,6 +107,17 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
+    func testOnboardingCurrencyPicksCountryLaws() {
+        let m = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        m.completeOnboarding(hourlyRate: 120, country: .ukraine)
+        XCTAssertEqual(m.data.job.jurisdiction, .ukraine)
+        XCTAssertEqual(m.data.settings.currencyCode, "UAH")
+        XCTAssertEqual(m.data.job.hourlyRate, 120)
+        XCTAssertEqual(m.data.job.overtimeTiers, [OvertimeTier(afterMinutes: 480, percent: 200)])
+        XCTAssertEqual(m.data.job.restWindow, .weekend)
+    }
+
+    @MainActor
     func testActiveStartCannotOverlapAnotherShift() throws {
         let m = model(FixedClock(c.date(2026, 11, 12, 12, 5)))
         try m.save(Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 12, 0), breakMinutes: 0))

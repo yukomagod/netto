@@ -28,6 +28,11 @@ public struct MonthResult: Equatable, Sendable {
     public var paramsYear: Int
     public var paramsAreFallback: Bool
     public var paidMinutes: Int
+    /// Страна, по законам которой посчитан месяц.
+    public var country: Country
+    /// Удержания строками (для любой страны); `deductions` и `employer` — подробности для Израиля.
+    public var taxLines: [DeductionLine]
+    public var employerLines: [DeductionLine]
 }
 
 public enum MonthCalculator {
@@ -99,8 +104,11 @@ public enum MonthCalculator {
         let pensionMinutes = (minutesBy[.base] ?? 0) + (minutesBy[.rest150] ?? 0) + (minutesBy[.hashlama] ?? 0)
         let pensionBase = Money.amount(minutes: pensionMinutes, rate: rules.hourlyRate, percent: 100)
             + extras.filter(\.pensionable).reduce(Decimal(0)) { $0 + $1.amount }
+        let country = rules.jurisdiction
         let pensionActive: Bool
-        if let start = rules.employmentStart {
+        if country != .israel {
+            pensionActive = false
+        } else if let start = rules.employmentStart {
             pensionActive = month >= PensionEligibility.firstPensionMonth(
                 employmentStart: start, hadFundBefore: rules.hadPensionFundBefore, calendar: calendar)
         } else {
@@ -108,15 +116,27 @@ public enum MonthCalculator {
         }
 
         let (params, fallback) = LawParams.params(for: month.year)
-        let (deductions, employer) = TaxCalculator.compute(taxable: taxable, pensionBase: pensionBase,
+        let deductions: Deductions
+        let employer: EmployerContributions
+        let taxes: TaxResult
+        if country == .israel {
+            (deductions, employer) = TaxCalculator.compute(taxable: taxable, pensionBase: pensionBase,
                                                            pensionActive: pensionActive, profile: data.tax, params: params)
+            taxes = data.tax.applyIsraeliTax
+                ? .israel(deductions, employer, profile: data.tax, pensionActive: pensionActive, pensionBase: pensionBase)
+                : .none
+        } else {
+            deductions = .zero
+            employer = .zero
+            taxes = ForeignTax.compute(country, taxable: taxable, month: month, profile: data.tax, state: rules.usState)
+        }
         let paid = days.reduce(0) { total, day in
-            total + day.minutes.filter { $0.key != .hashlama }.values.reduce(0, +)
+            total + day.minutes.filter { $0.key != .hashlama && $0.key != .nightBonus }.values.reduce(0, +)
         }
         return MonthResult(month: month, lines: lines, gross: gross, taxable: taxable, pensionBase: pensionBase,
-                           pensionActive: pensionActive, deductions: deductions, net: gross - deductions.total,
+                           pensionActive: pensionActive, deductions: deductions, net: gross - taxes.total,
                            employer: employer, paramsYear: params.year, paramsAreFallback: fallback,
-                           paidMinutes: paid)
+                           paidMinutes: paid, country: country, taxLines: taxes.lines, employerLines: taxes.employer)
     }
 
     public static func title(_ category: PayCategory, percent: Decimal = 0) -> String {
@@ -126,6 +146,7 @@ public enum MonthCalculator {
         case .ot125, .ot150: return "Переработка \(p)%"
         case .rest150: return "Шабат и праздники \(p)%"
         case .rest175, .rest200: return "Переработка в шабат \(p)%"
+        case .nightBonus: return "Ночная надбавка \(p)%"
         case .hashlama: return "Доплата до минимума (השלמה)"
         case .travel: return "Проезд"
         case .extra: return "Доплата"
@@ -136,6 +157,7 @@ public enum MonthCalculator {
         switch category {
         case .base, .ot125, .ot150: return "hours_overtime"
         case .rest150, .rest175, .rest200: return "rest_days"
+        case .nightBonus: return "night"
         case .travel: return "travel"
         case .hashlama, .extra: return nil
         }

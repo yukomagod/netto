@@ -176,7 +176,8 @@ public enum ShiftProjection {
     /// Первая минута после идущей, где ставка станет другой, если работать без перерыва (до 24 ч вперёд).
     static func scanRateChange(from minuteStart: Date, day: DaySplit?, week: [DaySplit], rules: JobRules,
                                calendar: IsraelCalendar) -> RateChange? {
-        let dayPaid = (day?.minutes ?? [:]).filter { $0.key != .hashlama }.values.reduce(0, +)
+        let dayPaid = (day?.minutes ?? [:]).filter { $0.key != .hashlama && $0.key != .nightBonus }.values.reduce(0, +)
+        let norm = rules.weeklyNormMinutes ?? WeeklyOvertime.weeklyNormMinutes
         let thresholds = OvertimeThresholds(rules: rules, night: day?.isNight ?? false)
         let plain = OvertimeThresholds(rules: rules, night: false)
         let firstBlock = plain.tier2 == Int.max ? Int.max : plain.tier2 - plain.tier1
@@ -189,7 +190,7 @@ public enum ShiftProjection {
                                                 isRest: rest.isRest(minute))
             if category == .base {
                 weekBase += 1
-                let excess = weekBase - WeeklyOvertime.weeklyNormMinutes
+                let excess = weekBase - norm
                 if rules.weeklyOvertime && excess > 0 {
                     category = excess <= firstBlock ? .ot125 : .ot150
                 }

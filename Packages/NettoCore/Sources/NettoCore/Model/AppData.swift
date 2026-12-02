@@ -20,12 +20,38 @@ public struct YearMonth: Codable, Hashable, Comparable, Sendable {
     }
 }
 
-/// Налоговые параметры работника.
+/// Статус для удержания федерального налога США (форма W-4).
+public enum USFilingStatus: String, Codable, CaseIterable, Sendable {
+    case single
+    case marriedJointly
+    case headOfHousehold
+}
+
+/// План студенческого займа в Великобритании.
+public enum UKStudentLoan: String, Codable, CaseIterable, Sendable {
+    case plan1
+    case plan2
+    case plan4
+    case plan5
+    case postgraduate
+}
+
+/// Налоговые параметры работника. Поля для других стран необязательные — файлы v0.1 читаются без них.
 public struct TaxProfile: Codable, Equatable, Sendable {
     public var creditPoints: Decimal
     public var pensionEmployeePercent: Decimal
     public var kerenEmployeePercent: Decimal
     public var applyIsraeliTax: Bool
+    /// Украина: податкова соціальна пільга (по заявлению работника).
+    public var uaTaxBenefit: Bool?
+    /// Великобритания: налоговый код (по умолчанию 1257L), Шотландия, студенческий заём, пенсия (auto-enrolment).
+    public var ukTaxCode: String?
+    public var ukScotland: Bool?
+    public var ukStudentLoan: UKStudentLoan?
+    public var ukPensionPercent: Decimal?
+    /// США: статус в W-4 и взнос в 401(k) до налогов.
+    public var usFilingStatus: USFilingStatus?
+    public var usRetirementPercent: Decimal?
 
     public init(creditPoints: Decimal = Decimal(string: "2.25")!, pensionEmployeePercent: Decimal = 6,
                 kerenEmployeePercent: Decimal = 0, applyIsraeliTax: Bool = true) {

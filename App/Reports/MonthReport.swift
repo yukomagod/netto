@@ -65,10 +65,9 @@ enum MonthReportCSV {
             lines.append("\(line.title);\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
         }
         lines.append("Брутто;;;;\(Fmt.number(result.gross))")
-        lines.append("Подоходный налог;;;;\(Fmt.number(result.deductions.incomeTax))")
-        lines.append("Битуах Леуми;;;;\(Fmt.number(result.deductions.bituachLeumi))")
-        lines.append("Налог на здоровье;;;;\(Fmt.number(result.deductions.health))")
-        lines.append("Пенсия;;;;\(Fmt.number(result.deductions.pensionEmployee))")
+        for tax in result.taxLines {
+            lines.append("\(tax.title);;;;\(Fmt.number(tax.amount))")
+        }
         lines.append("На руки;;;;\(Fmt.number(result.net))")
         return lines.joined(separator: "\n")
     }
@@ -133,19 +132,14 @@ private struct ReportPage: View {
                 HStack(spacing: 10) {
                     summary("Часы", Fmt.hours(result.paidMinutes))
                     summary("Брутто", Fmt.money(result.gross))
-                    summary("Удержано", Fmt.money(result.deductions.total))
+                    summary("Удержано", Fmt.money(result.gross - result.net))
                     summary("На руки", Fmt.money(result.net))
                 }
                 table(title: "Начислено", rows: result.lines.map { line in
                     (line.title, line.minutes.map { Fmt.hours($0) } ?? "", Fmt.money(line.amount))
                 } + [("Брутто", "", Fmt.money(result.gross))])
-                table(title: "Удержано", rows: [
-                    ("Подоходный налог", "", Fmt.money(result.deductions.incomeTax)),
-                    ("Битуах Леуми", "", Fmt.money(result.deductions.bituachLeumi)),
-                    ("Налог на здоровье", "", Fmt.money(result.deductions.health)),
-                    ("Пенсия работника", "", Fmt.money(result.deductions.pensionEmployee)),
-                    ("Работодатель: пенсия и выходное пособие", "", Fmt.money(result.employer.pension + result.employer.severance))
-                ])
+                table(title: "Удержано", rows: result.taxLines.map { ($0.title, "", Fmt.money($0.amount)) }
+                      + result.employerLines.map { ("Работодатель: \($0.title.lowercasedFirst)", "", Fmt.money($0.amount)) })
             }
             Text("Смены").font(.system(size: 13, weight: .semibold))
             VStack(spacing: 0) {

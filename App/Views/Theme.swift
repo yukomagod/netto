@@ -12,12 +12,23 @@ enum Palette {
     static let extra = Color(hex: 0x64748B)
     static let positive = Color(hex: 0x16A34A)
 
+    /// Цвет строки удержаний: налоги — красные, взносы — янтарные, пенсия и накопления — синие.
+    static func deduction(_ id: String) -> Color {
+        switch id {
+        case "income_tax", "federal_tax", "pdfo": return Color(hex: 0xE11D48)
+        case "state_tax", "local_tax", "military_levy": return Color(hex: 0xBE185D)
+        case "pension", "keren", "student_loan", "retirement": return base
+        default: return ot1
+        }
+    }
+
     static func color(_ category: PayCategory) -> Color {
         switch category {
         case .base: return base
         case .ot125: return ot1
         case .ot150: return ot2
         case .rest150, .rest175, .rest200: return rest
+        case .nightBonus: return night
         case .hashlama: return base.opacity(0.55)
         case .travel: return travel
         case .extra: return extra
@@ -159,6 +170,10 @@ enum Fmt {
 extension String {
     var capitalizedFirst: String {
         prefix(1).uppercased() + dropFirst()
+    }
+
+    var lowercasedFirst: String {
+        prefix(1).lowercased() + dropFirst()
     }
 }
 

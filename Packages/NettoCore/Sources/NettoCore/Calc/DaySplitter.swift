@@ -68,6 +68,10 @@ public enum DaySplitter {
             if hashlama > 0 {
                 counts[.hashlama, default: 0] += hashlama
             }
+            if let premium = rules.nightPremiumPercent, premium > 0 {
+                let nightCount = NightRule.nightMinutes(paid, calendar: calendar)
+                if nightCount > 0 { counts[.nightBonus] = nightCount }
+            }
             result.append(DaySplit(day: day, minutes: counts, shiftIDs: sorted.map(\.id), isNight: night))
         }
         return result.sorted { $0.day < $1.day }
@@ -86,8 +90,11 @@ public enum DaySplitter {
         let tiers = rules.overtimeTiers.sorted { $0.afterMinutes < $1.afterMinutes }
         switch category {
         case .base, .hashlama: return rules.percents.base
-        case .ot125: return tiers.first?.percent ?? rules.percents.base
-        case .ot150: return tiers.count > 1 ? tiers[1].percent : (tiers.first?.percent ?? rules.percents.base)
+        case .ot125: return tiers.first?.percent ?? rules.weeklyOvertimePercent ?? rules.percents.base
+        case .ot150:
+            return tiers.count > 1 ? tiers[1].percent
+                : (tiers.first?.percent ?? rules.weeklyOvertimePercent ?? rules.percents.base)
+        case .nightBonus: return rules.nightPremiumPercent
         case .rest150: return rules.percents.rest
         case .rest175: return rules.percents.restOt1
         case .rest200: return rules.percents.restOt2

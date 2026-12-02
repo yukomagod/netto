@@ -21,4 +21,21 @@ public enum NightRule {
         }
         return false
     }
+
+    /// Сколько оплачиваемых минут приходится на 22:00–06:00 — для ночной надбавки.
+    public static func nightMinutes(_ paid: [Date], calendar: IsraelCalendar) -> Int {
+        var count = 0
+        var lastHour = Int.min
+        var nightHour = false
+        for minute in paid {
+            let hour = Int((minute.timeIntervalSinceReferenceDate / 3600).rounded(.down))
+            if hour != lastHour {
+                lastHour = hour
+                let m = calendar.minuteOfDay(minute)
+                nightHour = m >= 22 * 60 || m < 6 * 60
+            }
+            if nightHour { count += 1 }
+        }
+        return count
+    }
 }

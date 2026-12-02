@@ -1,0 +1,74 @@
+import XCTest
+@testable import NettoCore
+
+/// Правила переработок, выходных и ночных часов по странам. Неделя 8–14 ноября 2026: вс–сб.
+final class CountryRulesTests: XCTestCase {
+    let c = IsraelCalendar.shared
+
+    private func d(_ s: String) -> Decimal { Decimal(string: s)! }
+
+    private func shift(_ day: Int, _ fromHour: Int, _ toDay: Int? = nil, _ toHour: Int) -> Shift {
+        Shift.manual(start: c.date(2026, 11, day, fromHour), end: c.date(2026, 11, toDay ?? day, toHour), breakMinutes: 0)
+    }
+
+    private func earned(_ shift: Shift, _ rules: JobRules) -> Decimal {
+        ShiftProjection.earned(shift, rules: rules, now: c.date(2026, 12, 1), calendar: c)
+    }
+
+    func testCurrencyPicksCountry() {
+        XCTAssertEqual(Country.forCurrency("UAH"), .ukraine)
+        XCTAssertEqual(Country.forCurrency("GBP"), .uk)
+        XCTAssertEqual(Country.forCurrency("USD"), .usa)
+        XCTAssertNil(Country.forCurrency("EUR"))
+    }
+
+    func testUkraineOvertimeIsDouble() {
+        let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 100)
+        XCTAssertEqual(earned(shift(12, 8, 18), rules), d("1200")) // 8 ч × 100 + 2 ч × 200
+    }
+
+    func testUkraineWeekendIsDouble() {
+        let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 100)
+        XCTAssertEqual(earned(shift(14, 10, 14), rules), d("800")) // суббота: 4 ч × 200
+    }
+
+    func testUkraineNightBonus() {
+        let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 100)
+        XCTAssertEqual(earned(shift(12, 20, 13, 0), rules), d("440")) // 4 ч × 100 + 2 ночных ч × 20
+    }
+
+    func testUSFederalWeeklyOvertime() {
+        var data = AppData(job: Country.lawRules(.usa, state: nil, hourlyRate: 20))
+        data.shifts = (9...13).map { shift($0, 8, 18) } // пн–пт по 10 ч = 50 ч
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 11), data: data,
+                                               now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertEqual(result.gross, d("1100")) // 40 ч × 20 + 10 ч × 30
+    }
+
+    func testCaliforniaDailyOvertime() {
+        let rules = Country.lawRules(.usa, state: .california, hourlyRate: 20)
+        XCTAssertEqual(earned(shift(12, 7, 20), rules), d("320")) // 8 ч × 20 + 4 ч × 30 + 1 ч × 40
+    }
+
+    func testUKHasNoStatutoryPremiums() {
+        let rules = Country.lawRules(.uk, state: nil, hourlyRate: 12)
+        XCTAssertEqual(earned(shift(14, 8, 20), rules), d("144")) // суббота, 12 ч — всё по обычной ставке
+    }
+
+    func testAdoptingKeepsPersonalValues() {
+        var job = JobRules(name: "Склад", hourlyRate: 50, dailyGoal: .hours(minutes: 540))
+        job.position = "Кладовщик"
+        let american = job.adopting(.usa, state: .california)
+        XCTAssertEqual(american.jurisdiction, .usa)
+        XCTAssertEqual(american.usState, .california)
+        XCTAssertEqual(american.overtimeTiers.first, OvertimeTier(afterMinutes: 480, percent: 150))
+        XCTAssertEqual(american.name, "Склад")
+        XCTAssertEqual(american.position, "Кладовщик")
+        XCTAssertEqual(american.hourlyRate, 50)
+        XCTAssertEqual(american.dailyGoal, .hours(minutes: 540))
+        let back = american.adopting(.israel)
+        XCTAssertEqual(back.jurisdiction, .israel)
+        XCTAssertNil(back.usState)
+        XCTAssertEqual(back.overtimeTiers, OvertimeTier.law)
+    }
+}

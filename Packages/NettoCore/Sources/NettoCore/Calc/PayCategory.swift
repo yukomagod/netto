@@ -8,6 +8,8 @@ public enum PayCategory: String, Codable, CaseIterable, Sendable {
     case rest150
     case rest175
     case rest200
+    /// Надбавка за ночные часы сверх обычной оплаты (Украина: +20%).
+    case nightBonus
     case hashlama
     case travel
     case extra

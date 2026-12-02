@@ -1,7 +1,7 @@
 import SwiftUI
 import NettoCore
 
-/// Настройки простыми словами. Всё, что не трогали, — по закону Израиля 2026.
+/// Настройки простыми словами. Всё можно менять самому; закон своей страны — отдельными кнопками.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(SigningMonitor.self) private var signing
@@ -14,237 +14,29 @@ struct SettingsView: View {
     @State private var importKind: DocumentKind?
     @State private var hasKey = false
     @State private var newKey = ""
+    @State private var pendingCountry: Country?
 
     init() {}
+
+    private var country: Country { job.jurisdiction }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    NavigationLink {
-                        LawsView(focus: nil)
-                    } label: {
-                        Label("Законы и ставки 2026", systemImage: "building.columns")
-                    }
-                    .accessibilityIdentifier("lawsRow")
-                }
-
-                Section("Оформление") {
-                    Picker("Тема", selection: $settings.appearance) {
-                        ForEach(Appearance.allCases, id: \.self) { appearance in
-                            Text(appearance.title).tag(appearance)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Цвет и значок")
-                        HStack(spacing: 8) {
-                            ForEach(AccentChoice.allCases, id: \.self) { choice in
-                                Button {
-                                    settings.accent = choice
-                                    AppIconSwitcher.apply(choice)
-                                } label: {
-                                    Circle()
-                                        .fill(choice.color)
-                                        .frame(width: 28, height: 28)
-                                        .overlay(Circle().strokeBorder(Color.primary, lineWidth: settings.accent == choice ? 3 : 0))
-                                }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel(choice.title)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-
-                Section {
-                    Button {
-                        importKind = .payslip
-                    } label: {
-                        Label("Заполнить из тлуша", systemImage: "doc.text.viewfinder")
-                    }
-                    .accessibilityIdentifier("importPayslipButton")
-                    Button {
-                        importKind = .contract
-                    } label: {
-                        Label("Заполнить из договора", systemImage: "signature")
-                    }
-                    .accessibilityIdentifier("importContractButton")
-                    Button {
-                        confirmLaw = true
-                    } label: {
-                        Label("Всё как по закону", systemImage: "building.columns")
-                    }
-                    .accessibilityIdentifier("resetToLawButton")
-                } header: {
-                    Text("Быстрая настройка")
-                } footer: {
-                    Text("Всё можно менять самому. Тлуш или договор прочитает Claude, а перенести ты выберешь сам. «Как по закону» вернёт правила расчёта по закону Израиля 2026; ставка, должность, цель и налоговые пункты останутся твоими.")
-                }
-
-                Section {
-                    if hasKey {
-                        LabeledContent("Ключ", value: "сохранён")
-                        Button("Удалить ключ", role: .destructive) {
-                            KeychainStore.delete()
-                            hasKey = false
-                        }
-                    } else {
-                        SecureField("Вставь ключ (sk-ant-…)", text: $newKey)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button("Сохранить ключ") {
-                            hasKey = KeychainStore.save(newKey.trimmingCharacters(in: .whitespacesAndNewlines))
-                            newKey = ""
-                        }
-                        .disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                } header: {
-                    Text("Ключ Claude")
-                } footer: {
-                    Text("Нужен, чтобы читать тлуш и договор. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; документ уходит в Claude, только когда ты сам его выберешь.")
-                }
-
-                Section("Работа") {
-                    TextField("Название", text: $job.name)
-                    TextField("Должность", text: positionText)
-                        .accessibilityIdentifier("positionField")
-                    LabeledContent("Ставка в час, ₪") {
-                        TextField("45", value: $job.hourlyRate, format: .number)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    Picker("Проезд", selection: travelKind) {
-                        Text("за день").tag(0)
-                        Text("за месяц").tag(1)
-                        Text("нет").tag(2)
-                    }
-                    if travelKind.wrappedValue != 2 {
-                        LabeledContent("Сумма проезда, ₪") {
-                            TextField("22,60", value: travelAmount, format: .number)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                        }
-                    }
-                    Stepper("Минимум за смену (השלמה): \(job.hashlamaMinMinutes == 0 ? "нет" : Fmt.hm(minutes: job.hashlamaMinMinutes))",
-                            value: $job.hashlamaMinMinutes, in: 0...720, step: 30)
-                }
-
-                Section {
-                    ForEach(job.overtimeTiers.indices, id: \.self) { index in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Stepper("Уровень \(index + 1): после \(Fmt.hm(minutes: job.overtimeTiers[index].afterMinutes)) ч",
-                                    value: $job.overtimeTiers[index].afterMinutes, in: 60...1440, step: 6)
-                            Picker("Процент", selection: $job.overtimeTiers[index].percent) {
-                                ForEach([125, 150, 175, 200], id: \.self) { value in
-                                    Text("\(value)%").tag(Decimal(value))
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                        }
-                    }
-                    Toggle("Ночью норма 7 ч", isOn: $job.nightRule)
-                    Toggle("Переработка сверх 42 ч в неделю", isOn: $job.weeklyOvertime)
-                    Button("Вернуть как по закону") { job.overtimeTiers = OvertimeTier.law }
-                } header: {
-                    Text("Переработка")
-                } footer: {
-                    Text("По закону: после 8:36 смены — 125%, ещё через 2 ч — 150%. Поменяй, если у работодателя иначе.")
-                }
-
-                Section {
-                    Stepper("С пятницы \(Fmt.hm(minutes: shabbatFrom.wrappedValue))", value: shabbatFrom, in: 600...1320, step: 15)
-                    Stepper("До субботы \(Fmt.hm(minutes: shabbatTo.wrappedValue))", value: shabbatTo, in: 900...1439, step: 15)
-                    Toggle("Праздники как шабат", isOn: $job.holidaysAsRest)
-                } header: {
-                    Text("Шабат и праздники")
-                } footer: {
-                    Text("Часы в это время — 150%, переработка в них — 175% и 200%.")
-                }
-
-                Section {
-                    Picker("Цель", selection: goalKind) {
-                        Text("часы").tag(0)
-                        Text("₪").tag(1)
-                    }
-                    .pickerStyle(.segmented)
-                    if goalKind.wrappedValue == 0 {
-                        Stepper("\(Fmt.hm(minutes: goalMinutes.wrappedValue)) ч",
-                                onIncrement: {
-                                    goalMinutes.wrappedValue = StepGrid.up(goalMinutes.wrappedValue, step: 15, range: 15...1440)
-                                },
-                                onDecrement: {
-                                    goalMinutes.wrappedValue = StepGrid.down(goalMinutes.wrappedValue, step: 15, range: 15...1440)
-                                })
-                        if goalMinutes.wrappedValue != GoalEditing.lawMinutes {
-                            Button("Как по закону — 8:36") { goalMinutes.wrappedValue = GoalEditing.lawMinutes }
-                        }
-                    } else {
-                        LabeledContent("Сумма, ₪") {
-                            TextField("400", value: goalMoney, format: .number)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                        }
-                    }
-                } header: {
-                    Text("Цель на день")
-                } footer: {
-                    Text("Цель твоя и сохраняется: для часов и для суммы — каждая своя.")
-                }
-
-                Section {
-                    Picker("Показывать", selection: $settings.earningsDisplay) {
-                        Text("каждую секунду").tag(EarningsDisplay.perSecond)
-                        Text("по минутам").tag(EarningsDisplay.perMinute)
-                    }
-                    .accessibilityIdentifier("earningsDisplayPicker")
-                } header: {
-                    Text("Счётчик «Заработано»")
-                } footer: {
-                    Text("Каждую секунду — видно, как растёт сумма. В зарплату идут только полные минуты, поэтому внутри минуты счётчик может обгонять расчёт на несколько агорот. Месяц, отчёты и проверка тлуша — всегда по минутам.")
-                }
-
-                Section {
-                    Toggle("Напомнить, если смена длиннее", isOn: reminderOn)
-                    if let hours = settings.longShiftReminderHours {
-                        Stepper("\(hours) ч", value: Binding(get: { hours }, set: { settings.longShiftReminderHours = $0 }), in: 1...36)
-                    }
-                } header: {
-                    Text("Напоминание")
-                } footer: {
-                    Text("Лимита на длину смены нет. Напоминание — только если включишь.")
-                }
-
-                Section("Налоги") {
-                    LabeledContent("נקודות זיכוי") {
-                        TextField("2,25", value: $tax.creditPoints, format: .number)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    Stepper("Пенсия работника: \(Fmt.number(tax.pensionEmployeePercent))%", value: $tax.pensionEmployeePercent, in: 0...10, step: 0.5)
-                    Stepper("Керен иштальмут: \(Fmt.number(tax.kerenEmployeePercent))%", value: $tax.kerenEmployeePercent, in: 0...5, step: 0.5)
-                    Toggle("Дата начала работы", isOn: hasStart)
-                    if job.employmentStart != nil {
-                        DatePicker("Начал работать", selection: startDate, displayedComponents: .date)
-                    }
-                    Toggle("Раньше был пенсионный фонд", isOn: $job.hadPensionFundBefore)
-                }
-
-                Section("Подпись приложения") {
-                    if let expires = signing.expiresAt {
-                        LabeledContent("Подпись до", value: Fmt.shortDay(expires))
-                        Button("Открыть AltStore") {
-                            if let url = URL(string: "altstore://") { openURL(url) }
-                        }
-                    } else {
-                        Text("Сборка без подписи AltStore (симулятор)").foregroundStyle(.secondary)
-                    }
-                }
-
-                Section {
-                    Text("Netto \(NettoCore.version) · всё бесплатно, без рекламы и подписок")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                lawsSection
+                appearanceSection
+                countrySection
+                quickSection
+                keySection
+                workSection
+                overtimeSection
+                restSection
+                goalSection
+                counterSection
+                reminderSection
+                taxSection
+                signingSection
+                aboutSection
             }
             .navigationTitle("Настройки")
             .sheet(item: $importKind) { kind in
@@ -253,11 +45,19 @@ struct SettingsView: View {
             .confirmationDialog("Вернуть правила по закону?", isPresented: $confirmLaw, titleVisibility: .visible) {
                 Button("Вернуть по закону") {
                     job = job.resettingRulesToLaw()
-                    tax.pensionEmployeePercent = 6
+                    if country == .israel { tax.pensionEmployeePercent = 6 }
                 }
                 Button("Отмена", role: .cancel) {}
             } message: {
-                Text("Переработки, шабат, ночные смены, недельная норма, השלמה, проезд и пенсия 6% — как по закону.")
+                Text("Переработки, выходные, ночные, недельная норма и проезд — как по закону: \(country.title).")
+            }
+            .confirmationDialog("Перейти на законы другой страны?", isPresented: countryDialog, titleVisibility: .visible) {
+                if let target = pendingCountry {
+                    Button("Перейти: \(target.flag) \(target.title)") { switchCountry(to: target) }
+                }
+                Button("Отмена", role: .cancel) { pendingCountry = nil }
+            } message: {
+                Text("Переработки, выходные, налоги и валюта станут как в выбранной стране. Смены, ставка, должность и цель останутся.")
             }
             .onAppear {
                 hasKey = KeychainStore.load() != nil
@@ -281,7 +81,387 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Привязки к значениям внутри перечислений
+    // MARK: - Разделы
+
+    private var lawsSection: some View {
+        Section {
+            NavigationLink {
+                LawsView(focus: nil)
+            } label: {
+                Label("Законы и ставки", systemImage: "building.columns")
+            }
+            .accessibilityIdentifier("lawsRow")
+        }
+    }
+
+    private var appearanceSection: some View {
+        Section("Оформление") {
+            Picker("Тема", selection: $settings.appearance) {
+                ForEach(Appearance.allCases, id: \.self) { appearance in
+                    Text(appearance.title).tag(appearance)
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Цвет и значок")
+                HStack(spacing: 8) {
+                    ForEach(AccentChoice.allCases, id: \.self) { choice in
+                        Button {
+                            settings.accent = choice
+                            AppIconSwitcher.apply(choice)
+                        } label: {
+                            Circle()
+                                .fill(choice.color)
+                                .frame(width: 28, height: 28)
+                                .overlay(Circle().strokeBorder(Color.primary, lineWidth: settings.accent == choice ? 3 : 0))
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel(choice.title)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var countrySection: some View {
+        Section {
+            Picker("Страна и валюта", selection: countryChoice) {
+                ForEach(Country.allCases, id: \.self) { item in
+                    Text("\(item.flag) \(item.title) · \(item.symbol)").tag(item)
+                }
+            }
+            .accessibilityIdentifier("countryPicker")
+            if country == .usa {
+                Picker("Штат", selection: stateChoice) {
+                    Text("Другой — только федеральные").tag(USState?.none)
+                    ForEach(USState.allCases, id: \.self) { state in
+                        Text(state.title).tag(Optional(state))
+                    }
+                }
+            }
+        } header: {
+            Text("Страна и законы")
+        } footer: {
+            Text(country.lawSummary)
+        }
+    }
+
+    private var quickSection: some View {
+        Section {
+            Button {
+                importKind = .payslip
+            } label: {
+                Label("Заполнить из тлуша", systemImage: "doc.text.viewfinder")
+            }
+            .accessibilityIdentifier("importPayslipButton")
+            Button {
+                importKind = .contract
+            } label: {
+                Label("Заполнить из договора", systemImage: "signature")
+            }
+            .accessibilityIdentifier("importContractButton")
+            Button {
+                confirmLaw = true
+            } label: {
+                Label("Всё как по закону", systemImage: "building.columns")
+            }
+            .accessibilityIdentifier("resetToLawButton")
+        } header: {
+            Text("Быстрая настройка")
+        } footer: {
+            Text("Всё можно менять самому. Тлуш или договор прочитает Claude, а перенести ты выберешь сам. «Как по закону» вернёт правила расчёта своей страны; ставка, должность, цель и налоговые пункты останутся твоими.")
+        }
+    }
+
+    private var keySection: some View {
+        Section {
+            if hasKey {
+                LabeledContent("Ключ", value: "сохранён")
+                Button("Удалить ключ", role: .destructive) {
+                    KeychainStore.delete()
+                    hasKey = false
+                }
+            } else {
+                SecureField("Вставь ключ (sk-ant-…)", text: $newKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Сохранить ключ") {
+                    hasKey = KeychainStore.save(newKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                    newKey = ""
+                }
+                .disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        } header: {
+            Text("Ключ Claude")
+        } footer: {
+            Text("Нужен, чтобы читать тлуш и договор. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; документ уходит в Claude, только когда ты сам его выберешь.")
+        }
+    }
+
+    private var workSection: some View {
+        Section("Работа") {
+            TextField("Название", text: $job.name)
+            TextField("Должность", text: positionText)
+                .accessibilityIdentifier("positionField")
+            LabeledContent("Ставка в час, \(country.symbol)") {
+                TextField("45", value: $job.hourlyRate, format: .number)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+            }
+            Picker("Проезд", selection: travelKind) {
+                Text("за день").tag(0)
+                Text("за месяц").tag(1)
+                Text("нет").tag(2)
+            }
+            if travelKind.wrappedValue != 2 {
+                LabeledContent("Сумма проезда, \(country.symbol)") {
+                    TextField("22,60", value: travelAmount, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+            if country == .israel {
+                Stepper("Минимум за смену (השלמה): \(job.hashlamaMinMinutes == 0 ? "нет" : Fmt.hm(minutes: job.hashlamaMinMinutes))",
+                        value: $job.hashlamaMinMinutes, in: 0...720, step: 30)
+            }
+        }
+    }
+
+    private var overtimeSection: some View {
+        Section {
+            ForEach(job.overtimeTiers.indices, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 8) {
+                    Stepper("Уровень \(index + 1): после \(Fmt.hm(minutes: job.overtimeTiers[index].afterMinutes)) ч",
+                            value: $job.overtimeTiers[index].afterMinutes, in: 60...1440, step: 6)
+                    Picker("Процент", selection: $job.overtimeTiers[index].percent) {
+                        ForEach([125, 150, 175, 200], id: \.self) { value in
+                            Text("\(value)%").tag(Decimal(value))
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+            if job.overtimeTiers.count < 2 {
+                Button("Добавить уровень") {
+                    let after = (job.overtimeTiers.last?.afterMinutes ?? 360) + 120
+                    job.overtimeTiers.append(OvertimeTier(afterMinutes: after, percent: 150))
+                }
+            }
+            if !job.overtimeTiers.isEmpty {
+                Button("Убрать последний уровень", role: .destructive) { job.overtimeTiers.removeLast() }
+            }
+            if country == .israel {
+                Toggle("Ночью норма 7 ч", isOn: $job.nightRule)
+            }
+            Toggle("Переработка сверх \((job.weeklyNormMinutes ?? WeeklyOvertime.weeklyNormMinutes) / 60) ч в неделю",
+                   isOn: $job.weeklyOvertime)
+            Button("Вернуть как по закону") {
+                job.overtimeTiers = Country.lawRules(country, state: job.usState, hourlyRate: job.hourlyRate).overtimeTiers
+            }
+        } header: {
+            Text("Переработка")
+        } footer: {
+            Text(country.overtimeFooter(state: job.usState))
+        }
+    }
+
+    @ViewBuilder
+    private var restSection: some View {
+        switch job.restWindow {
+        case .fixed:
+            Section {
+                Stepper("С пятницы \(Fmt.hm(minutes: shabbatFrom.wrappedValue))", value: shabbatFrom, in: 600...1320, step: 15)
+                Stepper("До субботы \(Fmt.hm(minutes: shabbatTo.wrappedValue))", value: shabbatTo, in: 900...1439, step: 15)
+                Toggle("Праздники как шабат", isOn: $job.holidaysAsRest)
+            } header: {
+                Text("Шабат и праздники")
+            } footer: {
+                Text("Часы в это время — \(Fmt.number(job.percents.rest))%, переработка в них — \(Fmt.number(job.percents.restOt1))% и \(Fmt.number(job.percents.restOt2))%.")
+            }
+        case .weekend:
+            Section {
+                Stepper("Суббота и воскресенье: \(Fmt.number(job.percents.rest))%", value: $job.percents.rest, in: 100...300, step: 25)
+                Stepper("Ночные 22–06: +\(Fmt.number(nightPremium.wrappedValue))%", value: nightPremium, in: 0...100, step: 5)
+            } header: {
+                Text("Выходные и ночь")
+            } footer: {
+                Text("По закону Украины выходные оплачиваются вдвойне, ночные — не меньше +20%. В военное положение праздники — рабочие дни.")
+            }
+        case .none:
+            Section {
+                Stepper("Ночные 22–06: +\(Fmt.number(nightPremium.wrappedValue))%", value: nightPremium, in: 0...100, step: 5)
+            } header: {
+                Text("Выходные и ночь")
+            } footer: {
+                Text("Надбавок за выходные и ночь по закону нет. Поставь ночную, если она есть в договоре.")
+            }
+        }
+    }
+
+    private var goalSection: some View {
+        Section {
+            Picker("Цель", selection: goalKind) {
+                Text("часы").tag(0)
+                Text(country.symbol).tag(1)
+            }
+            .pickerStyle(.segmented)
+            if goalKind.wrappedValue == 0 {
+                Stepper("\(Fmt.hm(minutes: goalMinutes.wrappedValue)) ч",
+                        onIncrement: {
+                            goalMinutes.wrappedValue = StepGrid.up(goalMinutes.wrappedValue, step: 15, range: 15...1440)
+                        },
+                        onDecrement: {
+                            goalMinutes.wrappedValue = StepGrid.down(goalMinutes.wrappedValue, step: 15, range: 15...1440)
+                        })
+                if country == .israel && goalMinutes.wrappedValue != GoalEditing.lawMinutes {
+                    Button("Как по закону — 8:36") { goalMinutes.wrappedValue = GoalEditing.lawMinutes }
+                }
+            } else {
+                LabeledContent("Сумма, \(country.symbol)") {
+                    TextField("400", value: goalMoney, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+        } header: {
+            Text("Цель на день")
+        } footer: {
+            Text("Цель твоя и сохраняется: для часов и для суммы — каждая своя.")
+        }
+    }
+
+    private var counterSection: some View {
+        Section {
+            Picker("Показывать", selection: $settings.earningsDisplay) {
+                Text("каждую секунду").tag(EarningsDisplay.perSecond)
+                Text("по минутам").tag(EarningsDisplay.perMinute)
+            }
+            .accessibilityIdentifier("earningsDisplayPicker")
+        } header: {
+            Text("Счётчик «Заработано»")
+        } footer: {
+            Text("Каждую секунду — видно, как растёт сумма. В зарплату идут только полные минуты, поэтому внутри минуты счётчик может обгонять расчёт на несколько \(country.minorUnit). Месяц и отчёты — всегда по минутам.")
+        }
+    }
+
+    private var reminderSection: some View {
+        Section {
+            Toggle("Напомнить, если смена длиннее", isOn: reminderOn)
+            if let hours = settings.longShiftReminderHours {
+                Stepper("\(hours) ч", value: Binding(get: { hours }, set: { settings.longShiftReminderHours = $0 }), in: 1...36)
+            }
+        } header: {
+            Text("Напоминание")
+        } footer: {
+            Text("Лимита на длину смены нет. Напоминание — только если включишь.")
+        }
+    }
+
+    @ViewBuilder
+    private var taxSection: some View {
+        switch country {
+        case .israel:
+            Section("Налоги") {
+                LabeledContent("Налоговые пункты (נקודות זיכוי)") {
+                    TextField("2,25", value: $tax.creditPoints, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                }
+                Stepper("Пенсия работника: \(Fmt.number(tax.pensionEmployeePercent))%", value: $tax.pensionEmployeePercent, in: 0...10, step: 0.5)
+                Stepper("Керен иштальмут: \(Fmt.number(tax.kerenEmployeePercent))%", value: $tax.kerenEmployeePercent, in: 0...5, step: 0.5)
+                Toggle("Дата начала работы", isOn: hasStart)
+                if job.employmentStart != nil {
+                    DatePicker("Начал работать", selection: startDate, displayedComponents: .date)
+                }
+                Toggle("Раньше был пенсионный фонд", isOn: $job.hadPensionFundBefore)
+            }
+        case .ukraine:
+            Section {
+                Toggle("Податкова соціальна пільга", isOn: uaBenefit)
+            } header: {
+                Text("Налоги")
+            } footer: {
+                Text("ПДФО 18% и военный сбор 5% с брутто. Льгота уменьшает ПДФО при небольшой зарплате — только если ты подал заявление работодателю. ЄСВ 22% платит работодатель сверху.")
+            }
+        case .uk:
+            Section {
+                LabeledContent("Tax code") {
+                    TextField("1257L", text: ukTaxCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .multilineTextAlignment(.trailing)
+                }
+                Toggle("Живу в Шотландии", isOn: ukScotland)
+                Picker("Студенческий заём", selection: ukStudentLoan) {
+                    Text("нет").tag(UKStudentLoan?.none)
+                    ForEach(UKStudentLoan.allCases, id: \.self) { plan in
+                        Text(plan.title).tag(Optional(plan))
+                    }
+                }
+                Stepper("Пенсия (auto-enrolment): \(Fmt.number(ukPension.wrappedValue))%", value: ukPension, in: 0...20, step: 1)
+            } header: {
+                Text("Налоги")
+            } footer: {
+                Text("PAYE по налоговому коду, National Insurance, пенсия на qualifying earnings. Код — в твоём payslip или письме HMRC.")
+            }
+        case .usa:
+            Section {
+                Picker("Статус в W-4", selection: usFiling) {
+                    ForEach(USFilingStatus.allCases, id: \.self) { status in
+                        Text(status.title).tag(status)
+                    }
+                }
+                Stepper("401(k) до налогов: \(Fmt.number(usRetirement.wrappedValue))%", value: usRetirement, in: 0...50, step: 1)
+            } header: {
+                Text("Налоги")
+            } footer: {
+                Text("Федеральный налог по таблицам IRS, Social Security и Medicare, налог и взносы штата.")
+            }
+        }
+    }
+
+    private var signingSection: some View {
+        Section("Подпись приложения") {
+            if let expires = signing.expiresAt {
+                LabeledContent("Подпись до", value: Fmt.shortDay(expires))
+                Button("Открыть AltStore") {
+                    if let url = URL(string: "altstore://") { openURL(url) }
+                }
+            } else {
+                Text("Сборка без подписи AltStore (симулятор)").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var aboutSection: some View {
+        Section {
+            Text("Netto \(NettoCore.version) · всё бесплатно, без рекламы и подписок")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Страна
+
+    private var countryChoice: Binding<Country> {
+        Binding(get: { country }, set: { if $0 != country { pendingCountry = $0 } })
+    }
+
+    private var countryDialog: Binding<Bool> {
+        Binding(get: { pendingCountry != nil }, set: { if !$0 { pendingCountry = nil } })
+    }
+
+    private var stateChoice: Binding<USState?> {
+        Binding(get: { job.usState }, set: { job = job.adopting(.usa, state: $0) })
+    }
+
+    private func switchCountry(to target: Country) {
+        job = job.adopting(target, state: target == .usa ? job.usState : nil)
+        settings.currencyCode = target.currencyCode
+        pendingCountry = nil
+    }
+
+    // MARK: - Привязки к значениям внутри перечислений и необязательных полей
 
     private var travelKind: Binding<Int> {
         Binding(
@@ -331,6 +511,10 @@ struct SettingsView: View {
             })
     }
 
+    private var nightPremium: Binding<Decimal> {
+        Binding(get: { job.nightPremiumPercent ?? 0 }, set: { job.nightPremiumPercent = $0 == 0 ? nil : $0 })
+    }
+
     private var goalKind: Binding<Int> {
         Binding(
             get: { if case .money = job.dailyGoal { return 1 }; return 0 },
@@ -369,5 +553,33 @@ struct SettingsView: View {
         Binding(
             get: { job.employmentStart ?? Date() },
             set: { job.employmentStart = $0 })
+    }
+
+    private var uaBenefit: Binding<Bool> {
+        Binding(get: { tax.uaTaxBenefit ?? false }, set: { tax.uaTaxBenefit = $0 })
+    }
+
+    private var ukTaxCode: Binding<String> {
+        Binding(get: { tax.ukTaxCode ?? "1257L" }, set: { tax.ukTaxCode = $0.uppercased() })
+    }
+
+    private var ukScotland: Binding<Bool> {
+        Binding(get: { tax.ukScotland ?? false }, set: { tax.ukScotland = $0 })
+    }
+
+    private var ukStudentLoan: Binding<UKStudentLoan?> {
+        Binding(get: { tax.ukStudentLoan }, set: { tax.ukStudentLoan = $0 })
+    }
+
+    private var ukPension: Binding<Decimal> {
+        Binding(get: { tax.ukPensionPercent ?? 5 }, set: { tax.ukPensionPercent = $0 })
+    }
+
+    private var usFiling: Binding<USFilingStatus> {
+        Binding(get: { tax.usFilingStatus ?? .single }, set: { tax.usFilingStatus = $0 })
+    }
+
+    private var usRetirement: Binding<Decimal> {
+        Binding(get: { tax.usRetirementPercent ?? 0 }, set: { tax.usRetirementPercent = $0 })
     }
 }

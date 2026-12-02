@@ -46,28 +46,25 @@ struct PayView: View {
                     Text("Начислено")
                 }
                 Section {
-                    deduction("Подоходный налог", result.deductions.incomeTax, color: Color(hex: 0xE11D48),
-                              note: "шкала − \(Fmt.number(model.data.tax.creditPoints)) נקודות זיכוי − кредит за пенсию \(Fmt.money(result.deductions.pensionCredit))",
-                              fact: "tax_brackets")
-                    deduction("Битуах Леуми", result.deductions.bituachLeumi, color: Palette.ot1, note: "две ставки: до порога и выше", fact: "bl_health")
-                    deduction("Налог на здоровье", result.deductions.health, color: Palette.ot1, note: nil, fact: "bl_health")
-                    if result.pensionActive {
-                        deduction("Пенсия", result.deductions.pensionEmployee, color: Palette.base,
-                                  note: "от базы \(Fmt.money(result.pensionBase))", fact: "pension")
+                    ForEach(result.taxLines) { line in
+                        deduction(line.title, line.amount, color: Palette.deduction(line.id), note: line.note, fact: line.factID)
                     }
-                    if result.deductions.keren > 0 {
-                        deduction("Керен иштальмут", result.deductions.keren, color: Palette.base, note: nil, fact: nil)
+                    if result.taxLines.isEmpty {
+                        Text("Удержаний нет").foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Удержано")
                 } footer: {
-                    if !result.pensionActive {
+                    if result.country == .israel && !result.pensionActive {
                         Text("Пенсия в этом месяце ещё не удерживается: без прежнего фонда она начинается с 7-го месяца работы.")
                     }
                 }
-                Section("Работодатель дополнительно") {
-                    row("Пенсия работодателя", result.employer.pension)
-                    row("Выходное пособие (פיצויים)", result.employer.severance)
+                if !result.employerLines.isEmpty {
+                    Section("Работодатель дополнительно") {
+                        ForEach(result.employerLines) { line in
+                            row(line.title, line.amount)
+                        }
+                    }
                 }
                 Section {
                     ShareLink(item: MonthReportFile(month: month, data: model.data, result: result),
@@ -97,16 +94,12 @@ struct PayView: View {
             Text(Fmt.money(result.net))
                 .font(.system(size: 36, weight: .bold).monospacedDigit())
                 .accessibilityIdentifier("monthNet")
-            Text("брутто \(Fmt.money(result.gross)) · удержано \(Fmt.money(result.deductions.total))")
+            Text("брутто \(Fmt.money(result.gross)) · удержано \(Fmt.money(result.gross - result.net))")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             GeometryReader { geo in
-                let parts: [(Decimal, Color)] = [
-                    (result.net, Palette.positive),
-                    (result.deductions.incomeTax, Color(hex: 0xE11D48)),
-                    (result.deductions.bituachLeumi + result.deductions.health, Palette.ot1),
-                    (result.deductions.pensionEmployee + result.deductions.keren, Palette.base)
-                ]
+                let parts: [(Decimal, Color)] = [(result.net, Palette.positive)]
+                    + result.taxLines.map { ($0.amount, Palette.deduction($0.id)) }
                 let total = max(NSDecimalNumber(decimal: result.gross).doubleValue, 1)
                 HStack(spacing: 2) {
                     ForEach(0..<parts.count, id: \.self) { index in
