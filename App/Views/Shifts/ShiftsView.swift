@@ -108,6 +108,8 @@ struct ShiftRow: View {
         let status = ShiftProjection.status(shift, among: among, rules: rules, now: now, calendar: calendar)
         let minutes = status.minutes
         let paid = PaidMinutes.minuteStarts(of: shift, now: now).count
+        let overtime = [PayCategory.ot125, .ot150, .rest175, .rest200].reduce(0) { $0 + (minutes[$1] ?? 0) }
+        let shabbat = [PayCategory.rest150, .rest175, .rest200].reduce(0) { $0 + (minutes[$1] ?? 0) }
         HStack(spacing: 12) {
             VStack(spacing: 0) {
                 Text(Fmt.weekday(shift.start)).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
@@ -122,10 +124,10 @@ struct ShiftRow: View {
                     Text(Fmt.hours(paid))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    if (minutes[.ot125] ?? 0) + (minutes[.ot150] ?? 0) + (minutes[.rest175] ?? 0) + (minutes[.rest200] ?? 0) > 0 {
+                    if overtime > 0 {
                         Badge(text: "переработка", color: Palette.ot1)
                     }
-                    if (minutes[.rest150] ?? 0) + (minutes[.rest175] ?? 0) + (minutes[.rest200] ?? 0) > 0 {
+                    if shabbat > 0 {
                         Badge(text: "шабат", color: Palette.rest)
                     }
                     if status.isNight {
