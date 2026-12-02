@@ -1,0 +1,298 @@
+import SwiftUI
+import NettoCore
+
+struct TodayView: View {
+    var launchDelay: Double = 0
+    var openPay: () -> Void = {}
+
+    init(launchDelay: Double = 0, openPay: @escaping () -> Void = {}) {
+        self.launchDelay = launchDelay
+        self.openPay = openPay
+    }
+
+    @Environment(AppModel.self) private var model
+    @Environment(SigningMonitor.self) private var signing
+    @Environment(\.openURL) private var openURL
+    @State private var editingStart = false
+    @State private var newShift: Shift?
+    @State private var revealed = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(Fmt.day(Date()))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    if signing.showBanner, let days = signing.daysLeft {
+                        signingBanner(days: days)
+                    }
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        shiftCard(now: context.date)
+                    }
+                    monthCard
+                    lastShift
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Сегодня")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Text("\(model.data.job.name) · \(Fmt.money(model.data.job.hourlyRate))/ч")
+                        .font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+                }
+            }
+            .sheet(item: $newShift) { shift in
+                ShiftEditSheet(shift: shift, isNew: true)
+            }
+            .sheet(isPresented: $editingStart) {
+                StartTimeSheet()
+                    .presentationDetents([.medium])
+            }
+            .onAppear {
+                withAnimation(.easeOut(duration: 0.9).delay(launchDelay + 0.1)) { revealed = true }
+            }
+        }
+    }
+
+    // MARK: - Активная смена или старт
+
+    @ViewBuilder
+    private func shiftCard(now: Date) -> some View {
+        if let shift = model.activeShift {
+            let status = TodayStatus(shift: shift, rules: model.data.job, now: now)
+            Card {
+                VStack(spacing: 12) {
+                    HStack {
+                        Circle().fill(model.isOnBreak ? Palette.ot1 : Palette.positive).frame(width: 8, height: 8)
+                        Text(model.isOnBreak ? "Перерыв" : "Идёт смена · с \(Fmt.time(shift.start))")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(model.isOnBreak ? Palette.ot1 : Palette.positive)
+                        Spacer()
+                        Button("Изменить") { editingStart = true }
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    ShiftRing(arcs: status.arcs, reveal: revealed ? 1 : 0) {
+                        VStack(spacing: 2) {
+                            Text(Fmt.hms(seconds: status.elapsedSeconds))
+                                .font(.system(size: 30, weight: .bold).monospacedDigit())
+                                .accessibilityIdentifier("ringElapsed")
+                            Text(status.caption)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .accessibilityIdentifier("goalCaption")
+                        }
+                        .frame(maxWidth: 132)
+                    }
+                    .frame(width: 188, height: 188)
+                    HStack(spacing: 10) {
+                        stat("Заработано", Fmt.money(status.earned), color: .primary, id: "earnedNow")
+                        stat("Ставка сейчас", status.rateLabel, color: status.rateColor, id: "rateNow")
+                    }
+                    Label(status.nextEvent, systemImage: "bell")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("nextEventText")
+                    HStack(spacing: 10) {
+                        Button(model.isOnBreak ? "Вернуться" : "Перерыв") {
+                            model.toggleBreak()
+                            LiveActivityController.shared.sync(model: model)
+                        }
+                        .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
+                        .accessibilityIdentifier("breakButton")
+                        Button("Закончить") {
+                            model.endShift()
+                            LiveActivityController.shared.sync(model: model)
+                        }
+                        .buttonStyle(FilledButtonStyle(background: .accentColor))
+                        .accessibilityIdentifier("endShiftButton")
+                    }
+                }
+            }
+        } else {
+            Card {
+                VStack(spacing: 14) {
+                    Button {
+                        model.startShift()
+                        NotificationScheduler.shared.requestPermission()
+                        LiveActivityController.shared.sync(model: model)
+                    } label: {
+                        VStack(spacing: 10) {
+                            Image(systemName: "play.fill").font(.system(size: 36))
+                            Text("Начать смену").font(.headline)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(width: 176, height: 176)
+                        .background(Color.accentColor, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("startShiftButton")
+                    Text("Нажми, когда начал работать")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Button("+ Вручную") { newShift = defaultNewShift() }
+                            .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
+                        Button("Как вчера") { newShift = likeLastShift() }
+                            .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func stat(_ title: String, _ value: String, color: Color, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 19, weight: .bold).monospacedDigit())
+                .foregroundStyle(color)
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .accessibilityIdentifier(id)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    // MARK: - Месяц и последняя смена
+
+    private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
+
+    private var monthCard: some View {
+        let result = model.month(currentMonth)
+        let total = max(result.lines.compactMap(\.minutes).reduce(0, +), 1)
+        return Button(action: openPay) {
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("\(Fmt.month(currentMonth)) · \(Fmt.hours(result.paidMinutes))")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text("брутто \(Fmt.money(result.gross)) ›")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("≈ \(Fmt.money(result.net))").font(.title2.bold())
+                        Text("на руки").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    GeometryReader { geo in
+                        HStack(spacing: 2) {
+                            ForEach(result.lines.filter { ($0.minutes ?? 0) > 0 }) { line in
+                                Palette.color(line.category)
+                                    .frame(width: max(2, geo.size.width * CGFloat(line.minutes ?? 0) / CGFloat(total)))
+                            }
+                        }
+                    }
+                    .frame(height: 8)
+                    .clipShape(Capsule())
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var lastShift: some View {
+        if let shift = model.data.shifts.last(where: { $0.end != nil }), let end = shift.end {
+            let amount = ShiftProjection.earned(shift, rules: model.data.job, now: end, calendar: model.calendar)
+            Card {
+                HStack(spacing: 12) {
+                    VStack(spacing: 0) {
+                        Text(Fmt.weekday(shift.start)).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                        Text(Fmt.dayNumber(shift.start)).font(.headline)
+                    }
+                    .frame(width: 42, height: 42)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(Fmt.time(shift.start)) – \(Fmt.time(end))").font(.subheadline.weight(.semibold))
+                        Text("Последняя смена").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(Fmt.money(amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                }
+            }
+        }
+    }
+
+    // MARK: - Подпись
+
+    private func signingBanner(days: Int) -> some View {
+        Card {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.ot1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(days == 0 ? "Подпись истекает сегодня" : "Подпись истекает через \(days) дн.")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Открой AltStore и нажми Refresh All").font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("AltStore") {
+                    if let url = URL(string: "altstore://") { openURL(url) }
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+        }
+        .accessibilityIdentifier("signingBanner")
+    }
+
+    // MARK: - Новые смены
+
+    private func defaultNewShift() -> Shift {
+        let day = model.calendar.workDay(of: Date())
+        let start = day.addingTimeInterval(8 * 3600)
+        return Shift.manual(start: start, end: start.addingTimeInterval(516 * 60), breakMinutes: 0)
+    }
+
+    private func likeLastShift() -> Shift {
+        guard let last = model.data.shifts.last(where: { $0.end != nil }), let end = last.end else {
+            return defaultNewShift()
+        }
+        let cal = model.calendar.calendar
+        let lastDay = model.calendar.workDay(of: last.start)
+        let days = cal.dateComponents([.day], from: lastDay, to: model.calendar.workDay(of: Date())).day ?? 0
+        let start = cal.date(byAdding: .day, value: days, to: last.start) ?? last.start
+        let newEnd = cal.date(byAdding: .day, value: days, to: end) ?? end
+        return Shift.manual(start: start, end: newEnd, breakMinutes: last.closedBreakMinutes)
+    }
+}
+
+/// Исправить время начала идущей смены.
+struct StartTimeSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var start = Date()
+
+    init() {}
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Начало смены", selection: $start, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+            }
+            .navigationTitle("Когда начал")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") {
+                        model.setActiveStart(start)
+                        LiveActivityController.shared.sync(model: model)
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { start = model.activeShift?.start ?? Date() }
+        }
+    }
+}

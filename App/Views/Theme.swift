@@ -1,0 +1,125 @@
+import SwiftUI
+import NettoCore
+
+/// Постоянные цвета категорий часов (одинаковые во всём приложении).
+enum Palette {
+    static let base = Color(hex: 0x3B82F6)
+    static let ot1 = Color(hex: 0xF59E0B)
+    static let ot2 = Color(hex: 0xEA580C)
+    static let rest = Color(hex: 0xA855F7)
+    static let night = Color(hex: 0x334155)
+    static let travel = Color(hex: 0x14B8A6)
+    static let extra = Color(hex: 0x64748B)
+    static let positive = Color(hex: 0x16A34A)
+
+    static func color(_ category: PayCategory) -> Color {
+        switch category {
+        case .base: return base
+        case .ot125: return ot1
+        case .ot150: return ot2
+        case .rest150, .rest175, .rest200: return rest
+        case .hashlama: return base.opacity(0.55)
+        case .travel: return travel
+        case .extra: return extra
+        }
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+/// Форматирование по-русски: «1 234,56 ₪», «8:36», «вторник, 24 ноября».
+enum Fmt {
+    static let ru = Locale(identifier: "ru_RU")
+    static var currencyCode = "ILS"
+
+    static func money(_ value: Decimal) -> String {
+        value.formatted(.currency(code: currencyCode).locale(ru))
+    }
+
+    static func number(_ value: Decimal, fraction: Int = 2) -> String {
+        value.formatted(.number.precision(.fractionLength(0...fraction)).locale(ru))
+    }
+
+    static func hours(_ minutes: Int) -> String {
+        number(Decimal(minutes) / 60, fraction: 1) + " ч"
+    }
+
+    static func hm(seconds: Int) -> String {
+        let s = max(0, seconds)
+        return "\(s / 3600):" + String(format: "%02d", (s / 60) % 60)
+    }
+
+    static func hms(seconds: Int) -> String {
+        let s = max(0, seconds)
+        return "\(s / 3600):" + String(format: "%02d:%02d", (s / 60) % 60, s % 60)
+    }
+
+    static func hm(minutes: Int) -> String {
+        hm(seconds: minutes * 60)
+    }
+
+    private static func formatter(_ pattern: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = ru
+        f.timeZone = IsraelCalendar.shared.calendar.timeZone
+        f.dateFormat = pattern
+        return f
+    }
+
+    private static let timeF = formatter("HH:mm")
+    private static let dayF = formatter("EEEE, d MMMM")
+    private static let shortDayF = formatter("d MMMM")
+    private static let monthF = formatter("LLLL yyyy")
+    private static let weekdayF = formatter("EE")
+
+    static func time(_ date: Date) -> String { timeF.string(from: date) }
+    static func day(_ date: Date) -> String { dayF.string(from: date).capitalizedFirst }
+    static func shortDay(_ date: Date) -> String { shortDayF.string(from: date) }
+    static func weekday(_ date: Date) -> String { weekdayF.string(from: date).uppercased() }
+    static func dayNumber(_ date: Date) -> String {
+        String(IsraelCalendar.shared.calendar.component(.day, from: date))
+    }
+
+    static func month(_ month: YearMonth) -> String {
+        monthF.string(from: IsraelCalendar.shared.date(month.year, month.month, 1)).capitalizedFirst
+    }
+}
+
+extension String {
+    var capitalizedFirst: String {
+        prefix(1).uppercased() + dropFirst()
+    }
+}
+
+/// Крупная кнопка-«таблетка».
+struct FilledButtonStyle: ButtonStyle {
+    var background: Color
+    var foreground: Color = .white
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(foreground)
+            .background(background.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 14))
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+    }
+}
+
+/// Карточка на сгруппированном фоне.
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+    }
+}

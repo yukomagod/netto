@@ -1,0 +1,75 @@
+import SwiftUI
+import NettoCore
+
+enum AppTab: Hashable {
+    case today, shifts, pay, check, settings
+}
+
+struct RootView: View {
+    let options: LaunchOptions
+    @Environment(AppModel.self) private var model
+    @State private var tab: AppTab = .today
+    @State private var showLaunch: Bool
+
+    init(options: LaunchOptions) {
+        self.options = options
+        _showLaunch = State(initialValue: !options.skipLaunchAnimation && options.demoScenario != .liveActivity)
+    }
+
+    var body: some View {
+        ZStack {
+            if options.demoScenario == .liveActivity {
+                LockScreenPreview()
+            } else {
+                TabView(selection: $tab) {
+                    TodayView(launchDelay: showLaunch ? 1.1 : 0, openPay: { tab = .pay })
+                        .tabItem { Label("Сегодня", systemImage: "clock") }
+                        .tag(AppTab.today)
+                    ShiftsView()
+                        .tabItem { Label("Смены", systemImage: "calendar") }
+                        .tag(AppTab.shifts)
+                    PayView()
+                        .tabItem { Label("Зарплата", systemImage: "banknote") }
+                        .tag(AppTab.pay)
+                    CheckPlaceholderView()
+                        .tabItem { Label("Проверка", systemImage: "doc.text.magnifyingglass") }
+                        .tag(AppTab.check)
+                    SettingsView()
+                        .tabItem { Label("Настройки", systemImage: "slider.horizontal.3") }
+                        .tag(AppTab.settings)
+                }
+            }
+            if showLaunch {
+                LaunchView {
+                    withAnimation(.easeOut(duration: 0.25)) { showLaunch = false }
+                }
+                .transition(.opacity)
+                .zIndex(1)
+            }
+        }
+        .preferredColorScheme(options.forcedScheme)
+        .onAppear { Fmt.currencyCode = model.data.settings.currencyCode }
+    }
+}
+
+/// Раздел «Проверка» появится в следующей версии (план 3).
+struct CheckPlaceholderView: View {
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                Image(systemName: "doc.text.magnifyingglass")
+                    .font(.system(size: 48))
+                    .foregroundStyle(Palette.base)
+                Text("Проверка тлуша и отчёта часов")
+                    .font(.title3.bold())
+                Text("Скоро: загрузишь PDF или фото, Claude прочитает, а Netto сверит с расчётом и покажет, где недоплатили.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 32)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Проверка")
+        }
+    }
+}

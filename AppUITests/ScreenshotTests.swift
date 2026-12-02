@@ -15,6 +15,10 @@ final class ScreenshotTests: XCTestCase {
         return app
     }
 
+    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
     private func attachScreenshot(named name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name
@@ -24,19 +28,19 @@ final class ScreenshotTests: XCTestCase {
 
     func testLaunchAnimationLandsOnToday() {
         let app = launch("active", animation: true)
-        XCTAssertTrue(app.otherElements["launchAnimation"].waitForExistence(timeout: 3) || app.staticTexts["ringElapsed"].exists)
+        XCTAssertTrue(element(app, "launchAnimation").waitForExistence(timeout: 3) || element(app, "ringElapsed").exists)
         attachScreenshot(named: "00-launch")
-        XCTAssertTrue(app.staticTexts["ringElapsed"].waitForExistence(timeout: 4))
+        XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 4))
     }
 
     func testTodayActiveLightDark() {
         var app = launch("active", theme: "light")
-        XCTAssertTrue(app.staticTexts["ringElapsed"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["goalCaption"].exists)
+        XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "goalCaption").exists)
         attachScreenshot(named: "01-today-light")
         app.terminate()
         app = launch("active", theme: "dark")
-        XCTAssertTrue(app.staticTexts["ringElapsed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 10))
         attachScreenshot(named: "02-today-dark")
     }
 
@@ -54,37 +58,41 @@ final class ScreenshotTests: XCTestCase {
     func testPayShowsNet() {
         let app = launch("active")
         app.tabBars.buttons["Зарплата"].tap()
-        XCTAssertTrue(app.staticTexts["monthNet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 5))
         attachScreenshot(named: "03-pay")
     }
 
     func testShiftEditLivePreview() {
         let app = launch("active")
         app.tabBars.buttons["Смены"].tap()
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shiftRow-'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.tap()
-        let total = app.staticTexts["shiftTotal"]
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shiftRow-'"))
+        if !rows.firstMatch.waitForExistence(timeout: 4) {
+            app.buttons["Предыдущий месяц"].firstMatch.tap()
+        }
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        rows.firstMatch.tap()
+        let total = element(app, "shiftTotal")
         XCTAssertTrue(total.waitForExistence(timeout: 5))
         let before = total.label
-        app.buttons["endPlusButton"].tap()
-        XCTAssertNotEqual(app.staticTexts["shiftTotal"].label, before)
+        element(app, "endPlusButton").tap()
+        XCTAssertNotEqual(element(app, "shiftTotal").label, before)
         attachScreenshot(named: "04-edit")
     }
 
     func testLiveActivityPreview() {
         let app = launch("liveActivity", theme: "dark")
-        XCTAssertTrue(app.otherElements["lockScreenPreview"].waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "lockScreenPreview").waitForExistence(timeout: 10))
         attachScreenshot(named: "06-lockscreen")
     }
 
     func testLawsLinks() {
         let app = launch("active")
         app.tabBars.buttons["Настройки"].tap()
-        app.buttons["lawsRow"].tap()
-        let fact = app.otherElements["lawFact-tax_brackets"]
+        element(app, "lawsRow").tap()
+        let fact = element(app, "lawFact-tax_brackets")
         XCTAssertTrue(fact.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.links["Официальный документ"].firstMatch.exists || app.buttons["Официальный документ"].firstMatch.exists)
+        let official = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Официальный документ'")).firstMatch
+        XCTAssertTrue(official.waitForExistence(timeout: 3))
         attachScreenshot(named: "05-laws")
     }
 }
