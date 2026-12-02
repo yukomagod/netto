@@ -124,8 +124,9 @@ public enum TripPay {
     }
 }
 
-/// Км по точкам GPS. Неточные точки (хуже 50 м), «дрожание» на стоянке (шаг меньше 15 м или меньше
-/// точности самой точки) и скачки (быстрее 70 м/с ≈ 250 км/ч) не считаются.
+/// Км по точкам GPS. Не считаются: неточные точки (хуже 50 м), «дрожание» на стоянке (шаг меньше 15 м
+/// или меньше точности самой точки), скачки (быстрее 70 м/с ≈ 250 км/ч) и ходьба — медленнее 9 км/ч
+/// (заправка, магазин): тогда путь не идёт в км, а опорная точка просто сдвигается.
 public struct TripDistance: Equatable, Sendable {
     public private(set) var meters: Double
     public private(set) var last: GeoPoint?
@@ -134,6 +135,8 @@ public struct TripDistance: Equatable, Sendable {
     public static let maxAccuracy: Double = 50
     public static let minStep: Double = 15
     public static let maxSpeed: Double = 70
+    /// Медленнее — это шагом, а не на машине: 2,5 м/с = 9 км/ч.
+    public static let walkingSpeed: Double = 2.5
 
     public init(meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil) {
         self.meters = meters
@@ -145,7 +148,8 @@ public struct TripDistance: Equatable, Sendable {
         self.init(meters: trip.meters, last: trip.last, lastTime: trip.lastTime)
     }
 
-    public mutating func add(_ point: GeoPoint, accuracy: Double, at time: Date) {
+    /// `speed` — скорость от GPS в м/с (меньше 0 — неизвестна, тогда средняя скорость шага).
+    public mutating func add(_ point: GeoPoint, accuracy: Double, at time: Date, speed: Double? = nil) {
         guard accuracy >= 0, accuracy <= Self.maxAccuracy else { return }
         guard let previous = last, let previousTime = lastTime else {
             last = point
@@ -157,6 +161,13 @@ public struct TripDistance: Equatable, Sendable {
         guard step >= max(Self.minStep, accuracy) else { return }
         let seconds = time.timeIntervalSince(previousTime)
         guard seconds > 0, step / seconds <= Self.maxSpeed else { return }
+        let moving = speed.flatMap { $0 >= 0 ? $0 : nil } ?? step / seconds
+        guard moving >= Self.walkingSpeed else {
+            // Шагом по заправке: метры не идут в км, но и потом не всплывут — опорная точка уже здесь.
+            last = point
+            lastTime = time
+            return
+        }
         meters += step
         last = point
         lastTime = time

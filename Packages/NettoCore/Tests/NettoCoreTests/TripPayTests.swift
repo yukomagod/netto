@@ -257,4 +257,30 @@ final class TripPayTests: XCTestCase {
                        "https://waze.com/ul?q=Dalia%20Ravikovich%202%20Yavne&navigate=yes")
         XCTAssertEqual(TripSettings().navigator, .waze)
     }
+
+    /// Ходьба по заправке (1,3 м/с) не идёт в км; поехал дальше — км снова считаются.
+    func testWalkingAtGasStationAddsNothing() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        distance.add(GeoPoint(latitude: 32, longitude: 34.8), accuracy: 8, at: start)
+        for step in 1...6 {
+            // ≈ 20 м за 15 секунд — шагом.
+            distance.add(GeoPoint(latitude: 32 + Double(step) * 0.00018, longitude: 34.8), accuracy: 8,
+                         at: start.addingTimeInterval(Double(step) * 15), speed: 1.3)
+        }
+        XCTAssertEqual(distance.meters, 0)
+        let walkedTo = 32 + 6 * 0.00018
+        distance.add(GeoPoint(latitude: walkedTo + 0.0015, longitude: 34.8), accuracy: 8,
+                     at: start.addingTimeInterval(100), speed: 14)
+        XCTAssertEqual(distance.meters, 167, accuracy: 3, "машина поехала — шаг в 167 м считается")
+    }
+
+    /// Скорость от GPS неизвестна (меньше 0) — решает средняя скорость шага.
+    func testUnknownSpeedFallsBackToStepSpeed() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        distance.add(GeoPoint(latitude: 32, longitude: 34.8), accuracy: 8, at: start, speed: -1)
+        distance.add(GeoPoint(latitude: 32.001, longitude: 34.8), accuracy: 8, at: start.addingTimeInterval(10), speed: -1)
+        XCTAssertEqual(distance.meters, 111, accuracy: 2)
+    }
 }

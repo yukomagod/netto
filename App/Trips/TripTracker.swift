@@ -207,7 +207,7 @@ final class TripTracker {
                 startedAwayFromHome = TripPay.distance(point, home) > 1000
             }
         }
-        distance.add(point, accuracy: location.horizontalAccuracy, at: location.timestamp)
+        distance.add(point, accuracy: location.horizontalAccuracy, at: location.timestamp, speed: location.speed)
         meters = distance.meters
         lastPoint = point
         refreshHomeDistance(at: point)
