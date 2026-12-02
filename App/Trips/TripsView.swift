@@ -220,21 +220,8 @@ struct TripsView: View {
         }
     }
 
-    /// Почему сейчас столько: сколько осталось до порога, или формула, или «впиши ставку».
     private func liveHint(_ price: TripPrice) -> String {
-        switch price.kind {
-        case .noRate:
-            return L("Впиши ставку за км в настройках поездок — тогда здесь будут деньги.")
-        case .perKm where price.amount == 0 && settings.thresholdKm > 0:
-            let legs: Decimal = settings.paidLegs == .roundTrip ? 2 : 1
-            let paidSoFar = Decimal(tracker.meters) / 1000 * legs
-            let left = max(0, (settings.thresholdKm - paidSoFar) / legs)
-            return L("До порога %@ ещё %@ пути. Приедешь в место из списка — будет его цена.",
-                     Fmt.km(NSDecimalNumber(decimal: settings.thresholdKm * 1000).doubleValue),
-                     Fmt.km(NSDecimalNumber(decimal: left * 1000).doubleValue))
-        default:
-            return TripText.formula(price) + " · " + L("Приедешь в место из списка — будет его цена.")
-        }
+        TripText.liveHint(price, meters: tracker.meters, settings: settings)
     }
 
     private func openSettings() {

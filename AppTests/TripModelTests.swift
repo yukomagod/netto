@@ -109,4 +109,18 @@ final class TripModelTests: XCTestCase {
         XCTAssertTrue(TripTracker.isFresh(start.addingTimeInterval(-3), tripStart: start))
         XCTAssertTrue(TripTracker.isFresh(start.addingTimeInterval(30), tripStart: start))
     }
+
+    /// Плашка поездки: км, деньги по км и подсказка — до порога или формула.
+    func testTripActivityStateShowsKmMoneyAndHint() {
+        let settings = TripSettings(ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75)
+        let early = TripText.activityState(meters: 19_000, settings: settings)
+        XCTAssertEqual(early.kmText, Fmt.km(19_000))
+        XCTAssertEqual(early.moneyText, Fmt.money(0))
+        XCTAssertTrue(early.hint.contains(Fmt.km(56_000)), early.hint)
+        let far = TripText.activityState(meters: 100_000, settings: settings)
+        XCTAssertEqual(far.moneyText, Fmt.money(Decimal(string: "8.5")!))
+        XCTAssertTrue(far.hint.contains("(100 − 75) × 0,34"), far.hint)
+        let noRate = TripText.activityState(meters: 5_000, settings: TripSettings())
+        XCTAssertTrue(noRate.hint.contains("ставку"), noRate.hint)
+    }
 }

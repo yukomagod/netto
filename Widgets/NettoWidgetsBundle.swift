@@ -6,6 +6,59 @@ import WidgetKit
 struct NettoWidgetsBundle: WidgetBundle {
     var body: some Widget {
         ShiftLiveActivity()
+        TripLiveActivity()
+    }
+}
+
+/// Плашка поездки: км, время, деньги по км и «Закончить поездку».
+struct TripLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TripActivityAttributes.self) { context in
+            TripLockScreenView(attributes: context.attributes, state: context.state)
+                .activityBackgroundTint(Color.black.opacity(0.78))
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            L10n.apply(code: context.attributes.language)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label(L("Поездка"), systemImage: "car.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.blue)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.moneyText)
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.blue)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(context.state.kmText)
+                        .font(.title2.weight(.bold).monospacedDigit())
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 6) {
+                        Text(timerInterval: context.attributes.start...Date.distantFuture, countsDown: false)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                        Button(intent: FinishTripIntent()) {
+                            Text(L("Закончить поездку")).frame(maxWidth: .infinity)
+                        }
+                        .tint(.blue)
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: "car.fill").foregroundStyle(.blue)
+            } compactTrailing: {
+                Text(context.state.kmText)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.blue)
+                    .frame(maxWidth: 64)
+            } minimal: {
+                Image(systemName: "car.fill").foregroundStyle(.blue)
+            }
+        }
     }
 }
 

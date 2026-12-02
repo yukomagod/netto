@@ -76,7 +76,11 @@ final class TripTracker {
         startPoint = active.startPoint
         lastPoint = active.last
         run()
+        TripActivityController.start(at: active.start,
+                                     state: TripText.activityState(meters: active.meters, settings: tripSettings))
     }
+
+    private var tripSettings: TripSettings { model?.data.tripSettings ?? TripSettings() }
 
     func begin(now: Date = Date()) {
         guard state != .running else { return }
@@ -97,6 +101,7 @@ final class TripTracker {
         startedAwayFromHome = false
         store.save(ActiveTrip(start: now))
         run()
+        TripActivityController.start(at: now, state: TripText.activityState(meters: 0, settings: tripSettings))
     }
 
     /// Закончить: поездка записывается (место — по последней точке), геопозиция выключается.
@@ -170,6 +175,8 @@ final class TripTracker {
             lastSaved = Date()
             store.save(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
                                   lastTime: distance.lastTime, startPoint: startPoint))
+            let state = TripText.activityState(meters: distance.meters, settings: tripSettings)
+            Task { await TripActivityController.update(state) }
         }
     }
 
@@ -183,5 +190,6 @@ final class TripTracker {
         meters = 0
         startedAwayFromHome = false
         store.save(nil)
+        Task { await TripActivityController.end() }
     }
 }

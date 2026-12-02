@@ -25,7 +25,14 @@ struct LockScreenPreview: View {
                         .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 26))
                         .padding(.horizontal, 12)
                 }
-                Spacer().frame(height: 120)
+                TripLockScreenView(
+                    attributes: TripActivityAttributes(start: Date().addingTimeInterval(-1005),
+                                                       language: model.data.settings.language.rawValue),
+                    state: TripText.activityState(meters: 19_000, settings: TripSettings(
+                        ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75)))
+                    .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 26))
+                    .padding(.horizontal, 12)
+                Spacer().frame(height: 60)
             }
             .padding(.top, 70)
         }
