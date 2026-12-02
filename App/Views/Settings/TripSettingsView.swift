@@ -36,6 +36,15 @@ struct TripSettingsView: View {
             } footer: {
                 Text(L("«От дома по дороге» — км маршрута на машине от дома до места, где закончил поездку (как в Apple Картах): объезды, заезды и место «Старт» не важны. «По пути GPS» — сколько на самом деле проехал."))
             }
+            Section {
+                Picker(L("Навигатор"), selection: $settings.navigator) {
+                    ForEach(TripNavigator.allCases, id: \.self) { navigator in
+                        Text(navigator.appTitle).tag(navigator)
+                    }
+                }
+            } footer: {
+                Text(L("«Поехать» в прикидке начнёт поездку и откроет дорогу в этом навигаторе. Остановки — заправку и т. п. — добавляй в нём: деньги от них не меняются, км от дома Netto считает сам."))
+            }
             placesSection
             Section {
                 LabeledContent(L("Ставка за км, %@", symbol)) {

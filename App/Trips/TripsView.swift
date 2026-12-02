@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import UIKit
 import NettoCore
@@ -90,11 +91,15 @@ struct TripsView: View {
     @State private var estimate: Estimate?
     @State private var estimateError: String?
     @State private var estimating = false
+    @State private var search = PlaceSearch()
+    @Environment(\.openURL) private var openURL
     /// Месяц в списке поездок; nil — текущий.
     @State private var shownMonth: YearMonth?
 
     struct Estimate: Equatable {
         var title: String
+        /// Куда ехать — для кнопки «Поехать» (у места без адреса на карте точки нет).
+        var point: GeoPoint?
         /// Адрес, который нашли Apple Карты (может быть на иврите), — мелко под тем, что вписал человек.
         var found: String?
         var meters: Double?
@@ -264,12 +269,33 @@ struct TripsView: View {
                     .textInputAutocapitalization(.words)
                     .submitLabel(.search)
                     .onSubmit { Task { await runEstimate() } }
+                    .onChange(of: destination) { _, text in
+                        if text.tripTrimmed != estimate?.title { estimate = nil }
+                        search.update(text)
+                    }
                     .accessibilityIdentifier("tripDestinationField")
                 if estimating {
                     ProgressView()
                 } else {
                     Button(L("Посчитать")) { Task { await runEstimate() } }
                         .disabled(destination.tripTrimmed.isEmpty)
+                }
+            }
+            if estimate == nil, !estimating, !destination.tripTrimmed.isEmpty {
+                ForEach(Array(search.results.prefix(5)), id: \.self) { item in
+                    Button {
+                        Task { await pick(item) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).foregroundStyle(.primary)
+                            if !item.subtitle.isEmpty {
+                                Text(item.subtitle).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
             if let estimate {
@@ -293,11 +319,39 @@ struct TripsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Text(TripText.formula(estimate.price)).font(.caption).foregroundStyle(.secondary)
+                    if estimate.point != nil {
+                        HStack(spacing: 10) {
+                            Button {
+                                go(to: estimate, with: settings.navigator)
+                            } label: {
+                                Label(L("Поехать: %@", settings.navigator.appTitle),
+                                      systemImage: "arrow.triangle.turn.up.right.circle.fill")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("tripGoButton")
+                            Menu {
+                                ForEach(TripNavigator.allCases, id: \.self) { navigator in
+                                    Button(navigator.appTitle) { go(to: estimate, with: navigator) }
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").font(.title2)
+                            }
+                            .accessibilityLabel(L("Другой навигатор"))
+                        }
+                        .padding(.top, 6)
+                    }
                 }
                 .accessibilityIdentifier("tripEstimate")
             }
             if let estimateError {
-                Text(estimateError).font(.footnote).foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(estimateError).font(.footnote).foregroundStyle(.red)
+                    Button(L("Искать в %@", settings.navigator.appTitle)) {
+                        openURL(settings.navigator.searchURL(destination.tripTrimmed))
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
         } header: {
             Text(L("Прикидка заранее"))
@@ -306,8 +360,30 @@ struct TripsView: View {
         }
     }
 
+    /// Подсказка из поиска выбрана: её точка — сразу в прикидку.
     @MainActor
-    private func runEstimate() async {
+    private func pick(_ item: MKLocalSearchCompletion) async {
+        estimating = true
+        let found = try? await search.resolve(item)
+        estimating = false
+        destination = item.title
+        search.clear()
+        await runEstimate(resolved: found)
+    }
+
+    /// «Поехать»: поездка начинается (если ещё не идёт), а дорога открывается в навигаторе.
+    /// Остановки — заправку и т. п. — добавляют уже там; км от дома Netto считает сам.
+    private func go(to estimate: Estimate, with navigator: TripNavigator) {
+        guard let point = estimate.point else { return }
+        if tracker.state != .running {
+            finishedID = nil
+            tracker.begin()
+        }
+        openURL(navigator.directionsURL(to: point))
+    }
+
+    @MainActor
+    private func runEstimate(resolved: FoundPlace? = nil) async {
         let text = destination.tripTrimmed
         guard !text.isEmpty, !estimating else { return }
         estimating = true
@@ -327,7 +403,10 @@ struct TripsView: View {
         do {
             let target: GeoPoint
             let title: String
-            if let named, let point = named.point {
+            if let resolved {
+                target = resolved.point
+                title = resolved.title
+            } else if let named, let point = named.point {
                 target = point
                 title = named.name
             } else {
@@ -338,7 +417,7 @@ struct TripsView: View {
             let place = named ?? TripPay.place(at: target, in: settings.places)
             let route = try await PlaceFinder.route(from: home, to: target)
             // Заголовок — то, что вписал человек (или место из списка); найденный адрес — мелко под ним.
-            estimate = Estimate(title: place?.name ?? text, found: place == nil ? title : nil,
+            estimate = Estimate(title: place?.name ?? text, point: target, found: place == nil ? title : nil,
                                 meters: route.meters, seconds: route.seconds,
                                 price: TripPay.price(km: Decimal(route.meters) / 1000, place: place, toHome: false, settings: settings))
         } catch {

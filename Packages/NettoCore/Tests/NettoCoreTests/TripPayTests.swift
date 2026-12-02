@@ -243,4 +243,18 @@ final class TripPayTests: XCTestCase {
         settings.distanceMode = .fromHome
         XCTAssertEqual(TripPay.price(of: trip, settings: settings).amount, Decimal(string: "8.5"))
     }
+
+    /// «Поехать» открывает дорогу в Waze (по умолчанию), Google Maps или Apple Картах; поиск — по вписанному тексту.
+    func testNavigatorLinks() {
+        let point = GeoPoint(latitude: 31.8928, longitude: 34.7406)
+        XCTAssertEqual(TripNavigator.waze.directionsURL(to: point).absoluteString,
+                       "https://waze.com/ul?ll=31.8928,34.7406&navigate=yes")
+        XCTAssertEqual(TripNavigator.googleMaps.directionsURL(to: point).absoluteString,
+                       "https://www.google.com/maps/dir/?api=1&destination=31.8928,34.7406&travelmode=driving")
+        XCTAssertEqual(TripNavigator.appleMaps.directionsURL(to: point).absoluteString,
+                       "https://maps.apple.com/?daddr=31.8928,34.7406&dirflg=d")
+        XCTAssertEqual(TripNavigator.waze.searchURL("Dalia Ravikovich 2 Yavne").absoluteString,
+                       "https://waze.com/ul?q=Dalia%20Ravikovich%202%20Yavne&navigate=yes")
+        XCTAssertEqual(TripSettings().navigator, .waze)
+    }
 }

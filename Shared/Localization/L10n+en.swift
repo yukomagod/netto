@@ -639,6 +639,12 @@ extension L10n {
         "от дома по дороге": "from home by road",
         "по пути GPS": "GPS path",
         "«От дома по дороге» — км маршрута на машине от дома до места, где закончил поездку (как в Apple Картах): объезды, заезды и место «Старт» не важны. «По пути GPS» — сколько на самом деле проехал.": "\"From home by road\" is the driving route from home to where the trip ended (as in Apple Maps): detours, stops and where you pressed Start don't matter. \"GPS path\" is how far you actually drove.",
-        "≈ %@ от дома · ≈ %@ в пути": "≈ %@ from home · ≈ %@ on the road"
+        "≈ %@ от дома · ≈ %@ в пути": "≈ %@ from home · ≈ %@ on the road",
+        "Поехать: %@": "Go: %@",
+        "Другой навигатор": "Another navigation app",
+        "Искать в %@": "Search in %@",
+        "Навигатор": "Navigation app",
+        "Apple Карты": "Apple Maps",
+        "«Поехать» в прикидке начнёт поездку и откроет дорогу в этом навигаторе. Остановки — заправку и т. п. — добавляй в нём: деньги от них не меняются, км от дома Netto считает сам.": "\"Go\" in the estimate starts the trip and opens the route in this app. Add stops such as a gas station there: they don't change the money, Netto counts the km from home itself."
     ]
 }

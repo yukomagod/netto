@@ -75,10 +75,12 @@ public struct TripSettings: Codable, Equatable, Sendable {
     public var paidLegs: TripPaidLegs
     /// Км от дома по дороге (по умолчанию) или по пути GPS.
     public var distanceMode: TripDistanceMode
+    /// Где открыть дорогу по кнопке «Поехать»; в Израиле по умолчанию Waze.
+    public var navigator: TripNavigator
 
     public init(homeAddress: String = "", home: GeoPoint? = nil, places: [TripPlace] = [], ratePerKm: Decimal = 0,
                 thresholdKm: Decimal = 0, thresholdMode: ThresholdMode = .aboveOnly, paidLegs: TripPaidLegs = .oneWay,
-                distanceMode: TripDistanceMode = .fromHome) {
+                distanceMode: TripDistanceMode = .fromHome, navigator: TripNavigator = .waze) {
         self.homeAddress = homeAddress
         self.home = home
         self.places = places
@@ -87,10 +89,11 @@ public struct TripSettings: Codable, Equatable, Sendable {
         self.thresholdMode = thresholdMode
         self.paidLegs = paidLegs
         self.distanceMode = distanceMode
+        self.navigator = navigator
     }
 
     private enum CodingKeys: String, CodingKey {
-        case homeAddress, home, places, ratePerKm, thresholdKm, thresholdMode, paidLegs, distanceMode
+        case homeAddress, home, places, ratePerKm, thresholdKm, thresholdMode, paidLegs, distanceMode, navigator
     }
 
     /// Чего нет в файле — по умолчанию: так файлы следующих версий тоже читаются.
@@ -104,6 +107,7 @@ public struct TripSettings: Codable, Equatable, Sendable {
         thresholdMode = (try? c.decodeIfPresent(ThresholdMode.self, forKey: .thresholdMode)) ?? .aboveOnly
         paidLegs = (try? c.decodeIfPresent(TripPaidLegs.self, forKey: .paidLegs)) ?? .oneWay
         distanceMode = (try? c.decodeIfPresent(TripDistanceMode.self, forKey: .distanceMode)) ?? .fromHome
+        navigator = (try? c.decodeIfPresent(TripNavigator.self, forKey: .navigator)) ?? .waze
     }
 
     /// Поездки настроены: есть ставка или хоть одно место.
