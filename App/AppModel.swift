@@ -140,6 +140,13 @@ final class AppModel {
         scheduleSave()
     }
 
+    /// Приветственный экран пройден: запомнить ставку и больше его не показывать.
+    func completeOnboarding(hourlyRate: Decimal) {
+        data.job.hourlyRate = hourlyRate
+        data.settings.onboardingDone = true
+        flush()
+    }
+
     // MARK: - Сохранение
 
     /// Немедленно записать на диск (при уходе в фон и в тестах).

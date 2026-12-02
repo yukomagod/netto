@@ -6,10 +6,15 @@ enum DemoScenario: String {
     case active
     case idle
     case liveActivity
+    /// Первое открытие: пустые данные, приветственный экран.
+    case fresh
 }
 
 enum DemoData {
     static func make(_ scenario: DemoScenario, now: Date, calendar: IsraelCalendar = .shared) -> AppData {
+        if scenario == .fresh {
+            return AppData(job: JobRules(hourlyRate: Decimal(string: "35.40")!))
+        }
         var job = JobRules(name: "Склад", hourlyRate: 45)
         job.travel = .perWorkDay(20)
         var data = AppData(job: job)

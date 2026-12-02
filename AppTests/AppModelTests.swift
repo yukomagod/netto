@@ -92,4 +92,17 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.data.shifts[0].end, c.date(2026, 8, 3, 17, 0))
         XCTAssertEqual(m.data.shifts[0].updatedAt, c.date(2026, 11, 20))
     }
+
+    @MainActor
+    func testCompleteOnboardingIsRemembered() {
+        let clock = FixedClock(c.date(2026, 12, 2, 9, 0))
+        let first = model(clock)
+        XCTAssertFalse(first.data.settings.onboardingDone)
+        first.completeOnboarding(hourlyRate: 50)
+        XCTAssertTrue(first.data.settings.onboardingDone)
+        XCTAssertEqual(first.data.job.hourlyRate, 50)
+        let relaunched = model(clock)
+        XCTAssertTrue(relaunched.data.settings.onboardingDone)
+        XCTAssertEqual(relaunched.data.job.hourlyRate, 50)
+    }
 }

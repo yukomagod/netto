@@ -20,6 +20,9 @@ struct RootView: View {
         ZStack {
             if options.demoScenario == .liveActivity {
                 LockScreenPreview()
+            } else if !model.data.settings.onboardingDone {
+                WelcomeView()
+                    .transition(.opacity)
             } else {
                 TabView(selection: $tab) {
                     TodayView(launchDelay: showLaunch ? 1.1 : 0, openPay: { tab = .pay })
@@ -39,7 +42,7 @@ struct RootView: View {
                         .tag(AppTab.settings)
                 }
             }
-            if showLaunch {
+            if showLaunch && model.data.settings.onboardingDone {
                 LaunchView {
                     withAnimation(.easeOut(duration: 0.25)) { showLaunch = false }
                 }

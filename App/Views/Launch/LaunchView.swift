@@ -17,33 +17,12 @@ struct LaunchView: View {
     @State private var closed = 0
     @State private var finished = false
 
-    private let segments: [(from: CGFloat, to: CGFloat, color: Color, delay: Double, duration: Double)] = [
-        (0, 0.6, Palette.base, 0, 0.45),
-        (0.6, 0.85, Palette.ot1, 0.38, 0.25),
-        (0.85, 1, Palette.ot2, 0.58, 0.2)
-    ]
-
     var body: some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
             VStack(spacing: 18) {
-                ZStack {
-                    Circle()
-                        .stroke(Color(.systemGray5), lineWidth: 14)
-                    ForEach(0..<segments.count, id: \.self) { index in
-                        let segment = segments[index]
-                        Circle()
-                            .trim(from: segment.from, to: drawn ? segment.to : segment.from)
-                            .stroke(segment.color, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(.easeOut(duration: segment.duration).delay(segment.delay), value: drawn)
-                    }
-                    Text("₪")
-                        .font(.system(size: 56, weight: .bold, design: .rounded))
-                        .scaleEffect(showMark ? 1 : 0.6)
-                        .opacity(showMark ? 1 : 0)
-                }
-                .frame(width: 150, height: 150)
+                NettoMark(drawn: drawn, showMark: showMark)
+                    .frame(width: 150, height: 150)
                 VStack(spacing: 2) {
                     Text("Netto")
                         .font(.system(size: 34, weight: .bold))

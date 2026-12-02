@@ -95,4 +95,14 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(official.waitForExistence(timeout: 3))
         attachScreenshot(named: "05-laws")
     }
+
+    func testWelcomeOnFirstLaunch() {
+        let app = launch("fresh", animation: true)
+        XCTAssertTrue(element(app, "welcomeScreen").waitForExistence(timeout: 5))
+        sleep(2)
+        attachScreenshot(named: "07-welcome")
+        element(app, "welcomeStartButton").tap()
+        XCTAssertTrue(app.buttons["startShiftButton"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "08-first-today")
+    }
 }
