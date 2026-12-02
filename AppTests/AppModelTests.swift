@@ -186,6 +186,24 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(m.activeShift)
     }
 
+    /// Карточка месяца: полный расчёт раз в минуту, секунды — долей идущей минуты; новые данные — сразу.
+    @MainActor
+    func testMonthCardCacheTicksAndSeesNewData() throws {
+        let clock = FixedClock(c.date(2026, 11, 12, 9, 0))
+        let m = model(clock)
+        try m.startShift()
+        clock.now = c.date(2026, 11, 12, 11, 0)
+        let month = YearMonth(year: 2026, month: 11)
+        let cache = MonthCardCache()
+        let atMinute = cache.live(model: m, month: month, now: clock.now)
+        let halfway = cache.live(model: m, month: month, now: clock.now.addingTimeInterval(30))
+        XCTAssertEqual(halfway.result, atMinute.result, "в пределах минуты месяц не пересчитывается")
+        XCTAssertGreaterThan(halfway.live.gross, atMinute.live.gross, "но брутто растёт с долей минуты")
+        try m.save(Shift.manual(start: c.date(2026, 11, 10, 8, 0), end: c.date(2026, 11, 10, 16, 0), breakMinutes: 0))
+        let withNew = cache.live(model: m, month: month, now: clock.now.addingTimeInterval(40))
+        XCTAssertGreaterThan(withNew.result.gross, halfway.result.gross, "новая смена — сразу, не через минуту")
+    }
+
     @MainActor
     func testStartRefusedInsideRecordedShift() throws {
         let m = model(FixedClock(c.date(2026, 11, 12, 9, 0)))

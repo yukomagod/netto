@@ -18,6 +18,8 @@ struct TodayView: View {
     @State private var editingStart = false
     @State private var newShift: Shift?
     @State private var revealed = false
+    /// Месяц для карточки: полный расчёт — раз в минуту, каждую секунду — только доля минуты.
+    @State private var monthCache = MonthCardCache()
     @State private var startError: String?
 
     var body: some View {
@@ -200,9 +202,7 @@ struct TodayView: View {
     private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
 
     private func monthCard(now: Date) -> some View {
-        let result = model.month(currentMonth)
-        let minute = runningMinute(now: now)
-        let live = result.live(minuteMoney: minute.money, minuteShare: minute.share)
+        let (result, live) = monthCache.live(model: model, month: currentMonth, now: now)
         let total = max(result.lines.compactMap(\.minutes).reduce(0, +), 1)
         return Button(action: openPay) {
             Card {
@@ -236,17 +236,6 @@ struct TodayView: View {
             }
         }
         .buttonStyle(.plain)
-    }
-
-    /// Идущая минута идущей смены: какая её доля прошла (0…1) и сколько за неё заработано — чтобы месяц тикал
-    /// вместе с «Заработано». На перерыве и при «по минутам, как считает зарплата» — ничего.
-    private func runningMinute(now: Date) -> (money: Decimal, share: Decimal) {
-        guard model.data.settings.earningsDisplay == .perSecond, let shift = model.activeShift, !model.isOnBreak
-        else { return (0, 0) }
-        let status = ShiftProjection.status(shift, among: model.data.shifts, rules: model.data.job, now: now,
-                                            calendar: model.calendar, display: .perSecond)
-        let seconds = max(0, now.timeIntervalSince(shift.start)).truncatingRemainder(dividingBy: 60)
-        return (max(0, status.live - status.earned), Decimal(seconds / 60))
     }
 
     @ViewBuilder
