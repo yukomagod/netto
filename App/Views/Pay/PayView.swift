@@ -5,6 +5,9 @@ import NettoCore
 struct PayView: View {
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
+    /// Отчёт, открытый в просмотре внутри Netto.
+    @State private var preview: ReportPreviewItem?
+    @State private var reportError: String?
 
     init() {}
 
@@ -67,17 +70,22 @@ struct PayView: View {
                     }
                 }
                 Section {
-                    ShareLink(item: MonthReportFile(month: month, data: model.data, result: result),
-                              preview: SharePreview(L("Отчёт Netto · %@", Fmt.month(month)), image: Image(systemName: "doc.richtext"))) {
+                    // Сначала посмотреть внутри Netto, «Экспорт» — уже из просмотра.
+                    Button {
+                        openReport(.pdf, result: result)
+                    } label: {
                         Label(L("Отчёт PDF"), systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("exportPDF")
-                    ShareLink(item: MonthCSVFile(month: month, result: result, trips: model.data.trips,
-                                                 tripSettings: model.data.tripSettings),
-                              preview: SharePreview(L("Таблица Netto · %@", Fmt.month(month)), image: Image(systemName: "tablecells"))) {
+                    Button {
+                        openReport(.csv, result: result)
+                    } label: {
                         Label(L("Таблица CSV"), systemImage: "tablecells")
                     }
                     .accessibilityIdentifier("exportCSV")
+                    if let reportError {
+                        Text(reportError).font(.footnote).foregroundStyle(.red)
+                    }
                 } header: {
                     Text(L("Отчёт за месяц"))
                 } footer: {
@@ -86,6 +94,28 @@ struct PayView: View {
             }
             .navigationTitle(L("Зарплата"))
             .navigationDestination(for: String.self) { id in LawsView(focus: id) }
+            .sheet(item: $preview) { item in
+                ReportPreviewSheet(item: item)
+            }
+        }
+    }
+
+    /// Сделать файл отчёта за выбранный месяц и открыть его в просмотре.
+    @MainActor
+    private func openReport(_ kind: ReportPreviewItem.Kind, result: MonthResult) {
+        do {
+            switch kind {
+            case .pdf:
+                let url = try MonthReportPDF.make(month: month, data: model.data, result: result)
+                preview = ReportPreviewItem(kind: .pdf, url: url, title: L("Отчёт Netto · %@", Fmt.month(month)))
+            case .csv:
+                let url = try MonthReportCSV.write(month: month, result: result, trips: model.data.trips,
+                                                   settings: model.data.tripSettings)
+                preview = ReportPreviewItem(kind: .csv, url: url, title: L("Таблица Netto · %@", Fmt.month(month)))
+            }
+            reportError = nil
+        } catch {
+            reportError = L("Не получилось сделать отчёт: %@", error.localizedDescription)
         }
     }
 

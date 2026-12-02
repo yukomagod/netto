@@ -618,6 +618,8 @@ extension L10n {
         "поездок: ": "trips: ",
         "Поездки: места и цены": "Trips: places and prices",
         "по поездкам": "by trips",
-        "Точная геопозиция выключена — км не считаются. Включи: Настройки iPhone → Netto → Геопозиция → «Точно».": "Precise Location is off, so km are not counted. Turn it on: iPhone Settings → Netto → Location → Precise Location."
+        "Точная геопозиция выключена — км не считаются. Включи: Настройки iPhone → Netto → Геопозиция → «Точно».": "Precise Location is off, so km are not counted. Turn it on: iPhone Settings → Netto → Location → Precise Location.",
+        "Экспорт": "Export",
+        "Не получилось сделать отчёт: %@": "Couldn't make the report: %@"
     ]
 }

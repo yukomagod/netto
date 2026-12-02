@@ -1,0 +1,161 @@
+import PDFKit
+import SwiftUI
+
+/// Что открыть в просмотре: отчёт PDF или таблицу CSV.
+struct ReportPreviewItem: Identifiable {
+    enum Kind {
+        case pdf, csv
+    }
+
+    let id = UUID()
+    let kind: Kind
+    let url: URL
+    let title: String
+}
+
+/// Отчёт внутри Netto: сначала посмотреть, потом «Экспорт» (сохранить в Файлы, отправить).
+struct ReportPreviewSheet: View {
+    let item: ReportPreviewItem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch item.kind {
+                case .pdf:
+                    PDFPreview(url: item.url)
+                        .ignoresSafeArea(edges: .bottom)
+                case .csv:
+                    CSVTable(rows: ReportTable.rows(fromFile: item.url))
+                }
+            }
+            .navigationTitle(item.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Готово")) { dismiss() }
+                        .accessibilityIdentifier("reportDone")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    ShareLink(item: item.url) {
+                        Label(L("Экспорт"), systemImage: "square.and.arrow.up")
+                    }
+                    .accessibilityIdentifier("reportExport")
+                }
+            }
+        }
+    }
+}
+
+/// PDF во всю ширину, страницы листаются вниз.
+struct PDFPreview: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.backgroundColor = .secondarySystemBackground
+        view.document = PDFDocument(url: url)
+        view.accessibilityIdentifier = "reportPDF"
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {
+        if view.document?.documentURL != url {
+            view.document = PDFDocument(url: url)
+        }
+    }
+}
+
+/// Таблица CSV как таблица: первая колонка влево, числа вправо; пустая строка — разделитель между таблицами.
+struct CSVTable: View {
+    let rows: [[String]]
+
+    var body: some View {
+        ScrollView([.vertical, .horizontal]) {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+                ForEach(rows.indices, id: \.self) { index in
+                    let row = rows[index]
+                    if row.allSatisfy(\.isEmpty) {
+                        Divider().gridCellUnsizedAxes(.horizontal)
+                    } else {
+                        GridRow {
+                            ForEach(row.indices, id: \.self) { column in
+                                Text(row[column])
+                                    .font(isHeader(index) ? .footnote.weight(.semibold) : .footnote)
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                    .gridColumnAlignment(column == 0 ? .leading : .trailing)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+        .accessibilityIdentifier("reportCSV")
+    }
+
+    /// Заголовок — первая строка и строка сразу после пустой (начало таблицы поездок).
+    private func isHeader(_ index: Int) -> Bool {
+        index == 0 || rows[index - 1].allSatisfy(\.isEmpty)
+    }
+}
+
+/// Разбор таблицы CSV Netto: «;» между полями, поле с «;», кавычками или переносом — в кавычках
+/// (кавычка внутри — двойная), метка BOM в начале пропускается.
+enum ReportTable {
+    static func rows(fromFile url: URL) -> [[String]] {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return rows(from: text)
+    }
+
+    static func rows(from text: String) -> [[String]] {
+        let chars = Array(text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text)
+        var rows: [[String]] = []
+        var row: [String] = []
+        var field = ""
+        var quoted = false
+        var i = 0
+        while i < chars.count {
+            let c = chars[i]
+            if quoted {
+                if c == "\"" {
+                    if i + 1 < chars.count, chars[i + 1] == "\"" {
+                        field.append("\"")
+                        i += 1
+                    } else {
+                        quoted = false
+                    }
+                } else {
+                    field.append(c)
+                }
+            } else {
+                switch c {
+                case "\"":
+                    quoted = true
+                case ";":
+                    row.append(field)
+                    field = ""
+                case "\n", "\r\n":
+                    row.append(field)
+                    rows.append(row)
+                    row = []
+                    field = ""
+                case "\r":
+                    break
+                default:
+                    field.append(c)
+                }
+            }
+            i += 1
+        }
+        if !field.isEmpty || !row.isEmpty {
+            row.append(field)
+            rows.append(row)
+        }
+        return rows
+    }
+}

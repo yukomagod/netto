@@ -321,4 +321,24 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element(app, "addPlaceButton").waitForExistence(timeout: 5))
         attachScreenshot(named: "32-trip-settings")
     }
+
+    /// Отчёт открывается внутри Netto (PDF и таблица), «Экспорт» — из просмотра.
+    func testReportOpensInApp() {
+        let app = launch("active", extra: [])
+        openTab(app, 2)
+        let pdf = element(app, "exportPDF")
+        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        for _ in 0..<8 where !(pdf.exists && pdf.frame.maxY < tabBarTop - 8) { app.swipeUp() }
+        XCTAssertTrue(pdf.exists)
+        pdf.tap()
+        XCTAssertTrue(element(app, "reportPDF").waitForExistence(timeout: 10), "PDF открыт в приложении")
+        XCTAssertTrue(element(app, "reportExport").exists)
+        attachScreenshot(named: "33-report-pdf")
+        element(app, "reportDone").tap()
+        let csv = element(app, "exportCSV")
+        XCTAssertTrue(csv.waitForExistence(timeout: 5))
+        csv.tap()
+        XCTAssertTrue(element(app, "reportCSV").waitForExistence(timeout: 10), "таблица открыта в приложении")
+        attachScreenshot(named: "34-report-csv")
+    }
 }

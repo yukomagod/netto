@@ -82,4 +82,25 @@ final class ReportTests: XCTestCase {
         let text = MonthReportCSV.text(result: result, trips: data.trips, settings: data.tripSettings)
         XCTAssertFalse(text.contains("Поездка;Место"), text)
     }
+
+    /// Просмотр CSV в приложении: «;», поля в кавычках (с «;» и двойной кавычкой внутри), BOM, пустая строка.
+    func testCSVTableParsesQuotesAndBOM() {
+        let text = "\u{FEFF}Строка;Сумма\nБазовая;100\n\nПоездка;Место\n2 дек.;\"Склад; ворота 3\"\n"
+        XCTAssertEqual(ReportTable.rows(from: text),
+                       [["Строка", "Сумма"], ["Базовая", "100"], [""], ["Поездка", "Место"], ["2 дек.", "Склад; ворота 3"]])
+        XCTAssertEqual(ReportTable.rows(from: "\"a \"\"b\"\"\";c"), [["a \"b\"", "c"]])
+    }
+
+    /// Настоящая таблица месяца читается обратно: каждая строка CSV — строка просмотра.
+    func testCSVPreviewReadsMonthTable() throws {
+        let c = IsraelCalendar.shared
+        var data = AppData(job: JobRules(hourlyRate: 40))
+        data.shifts = [Shift(start: c.date(2026, 12, 3, 9, 0), end: c.date(2026, 12, 3, 17, 0))]
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 12), data: data,
+                                               now: c.date(2026, 12, 20, 12, 0))
+        let url = try MonthReportCSV.write(month: YearMonth(year: 2026, month: 12), result: result)
+        let rows = ReportTable.rows(fromFile: url)
+        XCTAssertEqual(rows.first, ["Строка", "Часы", "Ставка", "Процент", "Сумма"])
+        XCTAssertEqual(rows.count, MonthReportCSV.text(result: result).components(separatedBy: "\n").count)
+    }
 }
