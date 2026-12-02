@@ -36,7 +36,7 @@ final class LiveActivityController {
             return
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let state = Self.state(for: shift, model: model)
+        let state = LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: Date())
         if let activity = current, let startedAt, Date().timeIntervalSince(startedAt) < Self.restartAge {
             await activity.update(ActivityContent(state: state, staleDate: LiveActivityPlan.staleDate(activityStartedAt: startedAt)))
         } else {
@@ -47,14 +47,8 @@ final class LiveActivityController {
     /// «Продлить»: свежая плашка вместо старой.
     func restart(model: AppModel) async {
         guard let shift = model.activeShift, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        await replace(model: model, state: Self.state(for: shift, model: model))
-    }
-
-    /// Плашка сейчас: время, ставки, цель — и деньги на этот момент (смена и «на руки» за месяц).
-    static func state(for shift: Shift, model: AppModel, now: Date = Date()) -> ShiftActivityAttributes.ContentState {
-        LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: now,
-                                      calendar: model.calendar,
-                                      monthNet: model.month(model.calendar.yearMonth(now)).net)
+        await replace(model: model,
+                      state: LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: Date()))
     }
 
     /// При открытии приложения: обновить, а старую плашку (больше 3 ч) заменить свежей.

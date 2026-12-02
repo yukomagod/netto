@@ -3,10 +3,8 @@ import NettoCore
 
 /// Что показать на плашке для смены и когда её продлевать.
 enum LiveActivityPlan {
-    /// `monthNet` — «на руки» за месяц сейчас (для плашки; считает вызывающий: ему нужны все данные).
     static func contentState(for shift: Shift, among shifts: [Shift], rules: JobRules, now: Date,
-                             calendar: IsraelCalendar = .shared,
-                             monthNet: Decimal? = nil) -> ShiftActivityAttributes.ContentState {
+                             calendar: IsraelCalendar = .shared) -> ShiftActivityAttributes.ContentState {
         let closedBreaks = shift.breaks.reduce(0.0) { total, item in
             guard let end = item.end else { return total }
             return total + end.timeIntervalSince(item.start)
@@ -30,8 +28,7 @@ enum LiveActivityPlan {
             displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: goalEarned,
             rateLabel: L("%@ · %@/ч", Fmt.percent(percent, night: night),
                          Fmt.rate(rules.hourlyRate * (percent + (night ?? 0)) / 100)),
-            nextRateText: next,
-            earned: status.earned, monthNet: monthNet, countedAt: now)
+            nextRateText: next)
     }
 
     /// С 7 ч 30 мин плашка помечается устаревшей и показывает «Продлить».

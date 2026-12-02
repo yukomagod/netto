@@ -20,7 +20,7 @@ struct LockScreenPreview: View {
                                                             currencyCode: model.data.settings.currencyCode,
                                                             language: model.data.settings.language.rawValue,
                                                             timeZone: model.calendar.calendar.timeZone.identifier),
-                        state: LiveActivityController.state(for: shift, model: model),
+                        state: LiveActivityPlan.contentState(for: shift, among: model.data.shifts, rules: model.data.job, now: Date()),
                         isStale: false)
                         .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 26))
                         .padding(.horizontal, 12)

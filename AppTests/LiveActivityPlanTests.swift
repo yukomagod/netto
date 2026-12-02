@@ -48,24 +48,4 @@ final class LiveActivityPlanTests: XCTestCase {
         XCTAssertEqual(LiveActivityPlan.refreshReminderDate(activityStartedAt: c.date(2026, 11, 12, 8, 0)),
                        c.date(2026, 11, 12, 15, 45))
     }
-
-    /// На плашке — заработано за смену и «на руки» за месяц на момент пересчёта (iOS сама считает только время).
-    func testPlateShowsMoneyAtCountTime() {
-        let start = c.date(2026, 11, 12, 8, 0)
-        let shift = Shift(start: start, end: nil, source: .timer, updatedAt: start)
-        let now = c.date(2026, 11, 12, 10, 0)
-        let state = LiveActivityPlan.contentState(for: shift, among: [shift], rules: JobRules(hourlyRate: 60), now: now,
-                                                  monthNet: 1234)
-        XCTAssertEqual(state.earned, 120)
-        XCTAssertEqual(state.monthNet, 1234)
-        XCTAssertEqual(state.countedAt, now)
-    }
-
-    /// Плашка старой версии (без денег) читается новой: деньги просто не показываются.
-    func testOldPlateStateDecodes() throws {
-        let old = #"{"displayStart":0,"rateLabel":"100% · 45 ₪/ч"}"#
-        let state = try JSONDecoder().decode(ShiftActivityAttributes.ContentState.self, from: Data(old.utf8))
-        XCTAssertNil(state.earned)
-        XCTAssertNil(state.monthNet)
-    }
 }

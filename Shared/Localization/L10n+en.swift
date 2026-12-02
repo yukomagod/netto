@@ -340,8 +340,6 @@ extension L10n {
         "на руки": "net",
         "Последняя смена": "Last shift",
         "Подпись истекает сегодня": "Signing expires today",
-        "на %@": "as of %@",
-        "месяц ≈%@": "month ≈%@",
         "Подпись истекает завтра": "Signing expires tomorrow",
         "Подпись истекает через %@ дн.": "Signing expires in %@ days",
         "Открой AltStore и нажми Refresh All": "Open AltStore and tap Refresh All",

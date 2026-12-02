@@ -55,9 +55,7 @@ targets:
         NSFaceIDUsageDescription: "Face ID открывает Netto: зарплату и смены видишь только ты."
         # Км поездки по GPS, пока она идёт (в фоне — с синим значком), и «Я сейчас дома».
         NSLocationWhenInUseUsageDescription: "Netto считает километры поездки, пока она идёт, и находит адрес дома. Точки маршрута никуда не отправляются."
-        # location — км поездки; fetch — iOS будит Netto обновить деньги на плашке смены.
-        UIBackgroundModes: [location, fetch]
-        BGTaskSchedulerPermittedIdentifiers: [com.yukomagod.netto.plate]
+        UIBackgroundModes: [location]
         # Приблизительная геопозиция — iOS спросит точную на время поездки (ключ «trip»).
         NSLocationTemporaryUsageDescriptionDictionary:
           trip: "Точная геопозиция нужна, чтобы считать километры поездки."

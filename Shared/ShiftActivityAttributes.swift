@@ -18,11 +18,6 @@ struct ShiftActivityAttributes: ActivityAttributes {
         var rateLabel: String
         /// Следующая ставка: «125% с 16:36».
         var nextRateText: String?
-        /// Деньги iOS на плашке сама не считает (только время): заработано за смену и «на руки» за месяц
-        /// на момент `countedAt` — Netto пересчитывает их при каждом обновлении плашки.
-        var earned: Decimal? = nil
-        var monthNet: Decimal? = nil
-        var countedAt: Date? = nil
     }
 
     var jobName: String
