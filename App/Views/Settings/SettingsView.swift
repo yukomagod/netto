@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var tax = TaxProfile()
     @State private var settings = AppSettings()
     @State private var loaded = false
+    @State private var confirmLaw = false
 
     init() {}
 
@@ -25,8 +26,46 @@ struct SettingsView: View {
                     .accessibilityIdentifier("lawsRow")
                 }
 
+                Section("Оформление") {
+                    Picker("Тема", selection: $settings.appearance) {
+                        ForEach(Appearance.allCases, id: \.self) { appearance in
+                            Text(appearance.title).tag(appearance)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Цвет и значок")
+                        HStack(spacing: 8) {
+                            ForEach(AccentChoice.allCases, id: \.self) { choice in
+                                Button {
+                                    settings.accent = choice
+                                    AppIconSwitcher.apply(choice)
+                                } label: {
+                                    Circle()
+                                        .fill(choice.color)
+                                        .frame(width: 28, height: 28)
+                                        .overlay(Circle().strokeBorder(Color.primary, lineWidth: settings.accent == choice ? 3 : 0))
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel(choice.title)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section {
+                    Button("Всё как по закону") { confirmLaw = true }
+                        .accessibilityIdentifier("resetToLawButton")
+                } header: {
+                    Text("Быстрая настройка")
+                } footer: {
+                    Text("Всё можно менять самому. Эта кнопка вернёт правила расчёта по закону Израиля 2026; ставка, должность, цель и налоговые пункты останутся твоими.")
+                }
+
                 Section("Работа") {
                     TextField("Название", text: $job.name)
+                    TextField("Должность", text: positionText)
+                        .accessibilityIdentifier("positionField")
                     LabeledContent("Ставка в час, ₪") {
                         TextField("45", value: $job.hourlyRate, format: .number)
                             .keyboardType(.decimalPad)
@@ -80,7 +119,7 @@ struct SettingsView: View {
                     Text("Часы в это время — 150%, переработка в них — 175% и 200%.")
                 }
 
-                Section("Цель на день") {
+                Section {
                     Picker("Цель", selection: goalKind) {
                         Text("часы").tag(0)
                         Text("₪").tag(1)
@@ -89,11 +128,14 @@ struct SettingsView: View {
                     if goalKind.wrappedValue == 0 {
                         Stepper("\(Fmt.hm(minutes: goalMinutes.wrappedValue)) ч",
                                 onIncrement: {
-                                    goalMinutes.wrappedValue = StepGrid.up(goalMinutes.wrappedValue, step: 30, stops: [516], range: 30...1440)
+                                    goalMinutes.wrappedValue = StepGrid.up(goalMinutes.wrappedValue, step: 15, range: 15...1440)
                                 },
                                 onDecrement: {
-                                    goalMinutes.wrappedValue = StepGrid.down(goalMinutes.wrappedValue, step: 30, stops: [516], range: 30...1440)
+                                    goalMinutes.wrappedValue = StepGrid.down(goalMinutes.wrappedValue, step: 15, range: 15...1440)
                                 })
+                        if goalMinutes.wrappedValue != GoalEditing.lawMinutes {
+                            Button("Как по закону — 8:36") { goalMinutes.wrappedValue = GoalEditing.lawMinutes }
+                        }
                     } else {
                         LabeledContent("Сумма, ₪") {
                             TextField("400", value: goalMoney, format: .number)
@@ -101,6 +143,10 @@ struct SettingsView: View {
                                 .multilineTextAlignment(.trailing)
                         }
                     }
+                } header: {
+                    Text("Цель на день")
+                } footer: {
+                    Text("Цель твоя и сохраняется: для часов и для суммы — каждая своя.")
                 }
 
                 Section {
@@ -159,6 +205,15 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Настройки")
+            .confirmationDialog("Вернуть правила по закону?", isPresented: $confirmLaw, titleVisibility: .visible) {
+                Button("Вернуть по закону") {
+                    job = job.resettingRulesToLaw()
+                    tax.pensionEmployeePercent = 6
+                }
+                Button("Отмена", role: .cancel) {}
+            } message: {
+                Text("Переработки, шабат, ночные смены, недельная норма, השלמה, проезд и пенсия 6% — как по закону.")
+            }
             .onAppear {
                 guard !loaded else { return }
                 job = model.data.job
@@ -233,19 +288,23 @@ struct SettingsView: View {
     private var goalKind: Binding<Int> {
         Binding(
             get: { if case .money = job.dailyGoal { return 1 }; return 0 },
-            set: { kind in job.dailyGoal = kind == 0 ? .hours(minutes: 516) : .money(400) })
+            set: { kind in GoalEditing.useMoney(kind == 1, job: &job, settings: &settings) })
     }
 
     private var goalMinutes: Binding<Int> {
         Binding(
-            get: { if case let .hours(minutes) = job.dailyGoal { return minutes }; return 516 },
-            set: { job.dailyGoal = .hours(minutes: $0) })
+            get: { if case let .hours(minutes) = job.dailyGoal { return minutes }; return GoalEditing.lawMinutes },
+            set: { GoalEditing.set(minutes: $0, job: &job, settings: &settings) })
     }
 
     private var goalMoney: Binding<Decimal> {
         Binding(
-            get: { if case let .money(value) = job.dailyGoal { return value }; return 400 },
-            set: { job.dailyGoal = .money($0) })
+            get: { if case let .money(value) = job.dailyGoal { return value }; return GoalEditing.defaultMoney },
+            set: { GoalEditing.set(money: $0, job: &job, settings: &settings) })
+    }
+
+    private var positionText: Binding<String> {
+        Binding(get: { job.position ?? "" }, set: { job.position = $0.isEmpty ? nil : $0 })
     }
 
     private var reminderOn: Binding<Bool> {

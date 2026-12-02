@@ -25,6 +25,59 @@ enum Palette {
     }
 }
 
+extension AccentChoice {
+    var hex: UInt32 {
+        switch self {
+        case .blue: return 0x3B82F6
+        case .green: return 0x16A34A
+        case .purple: return 0x8B5CF6
+        case .orange: return 0xF97316
+        case .pink: return 0xEC4899
+        case .teal: return 0x14B8A6
+        case .red: return 0xEF4444
+        case .graphite: return 0x64748B
+        }
+    }
+
+    var color: Color { Color(hex: hex) }
+
+    var title: String {
+        switch self {
+        case .blue: return "Синий"
+        case .green: return "Зелёный"
+        case .purple: return "Фиолетовый"
+        case .orange: return "Оранжевый"
+        case .pink: return "Розовый"
+        case .teal: return "Бирюзовый"
+        case .red: return "Красный"
+        case .graphite: return "Графит"
+        }
+    }
+
+    /// Значок на экране «Домой» в цвет акцента. Синий — основной значок.
+    var iconName: String? {
+        self == .blue ? nil : "AppIcon-" + rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+    }
+}
+
+extension Appearance {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .system: return "Как в iPhone"
+        case .light: return "Светлая"
+        case .dark: return "Тёмная"
+        }
+    }
+}
+
 extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255,

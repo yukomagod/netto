@@ -64,6 +64,25 @@ public enum EarningsDisplay: String, Codable, CaseIterable, Sendable {
     case perMinute
 }
 
+/// Тема оформления.
+public enum Appearance: String, Codable, CaseIterable, Sendable {
+    case system
+    case light
+    case dark
+}
+
+/// Цвет акцента интерфейса (кнопки, переключатели, ссылки).
+public enum AccentChoice: String, Codable, CaseIterable, Sendable {
+    case blue
+    case green
+    case purple
+    case orange
+    case pink
+    case teal
+    case red
+    case graphite
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var currencyCode: String
     public var onboardingDone: Bool
@@ -71,17 +90,28 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var longShiftReminderHours: Int?
     /// Счётчик «Заработано» на экране «Сегодня».
     public var earningsDisplay: EarningsDisplay
+    public var appearance: Appearance
+    public var accent: AccentChoice
+    /// Последние цели в часах и в деньгах: при переключении «часы ↔ сумма» возвращается своя, а не по закону.
+    public var lastGoalMinutes: Int?
+    public var lastGoalMoney: Decimal?
 
     public init(currencyCode: String = "ILS", onboardingDone: Bool = false, longShiftReminderHours: Int? = nil,
-                earningsDisplay: EarningsDisplay = .perSecond) {
+                earningsDisplay: EarningsDisplay = .perSecond, appearance: Appearance = .system,
+                accent: AccentChoice = .blue, lastGoalMinutes: Int? = nil, lastGoalMoney: Decimal? = nil) {
         self.currencyCode = currencyCode
         self.onboardingDone = onboardingDone
         self.longShiftReminderHours = longShiftReminderHours
         self.earningsDisplay = earningsDisplay
+        self.appearance = appearance
+        self.accent = accent
+        self.lastGoalMinutes = lastGoalMinutes
+        self.lastGoalMoney = lastGoalMoney
     }
 
     private enum CodingKeys: String, CodingKey {
-        case currencyCode, onboardingDone, longShiftReminderHours, earningsDisplay
+        case currencyCode, onboardingDone, longShiftReminderHours, earningsDisplay, appearance, accent
+        case lastGoalMinutes, lastGoalMoney
     }
 
     /// Файлы прошлых версий без новых полей читаются со значениями по умолчанию.
@@ -91,6 +121,10 @@ public struct AppSettings: Codable, Equatable, Sendable {
         onboardingDone = try container.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? false
         longShiftReminderHours = try container.decodeIfPresent(Int.self, forKey: .longShiftReminderHours)
         earningsDisplay = (try? container.decodeIfPresent(EarningsDisplay.self, forKey: .earningsDisplay)) ?? .perSecond
+        appearance = (try? container.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? .system
+        accent = (try? container.decodeIfPresent(AccentChoice.self, forKey: .accent)) ?? .blue
+        lastGoalMinutes = try? container.decodeIfPresent(Int.self, forKey: .lastGoalMinutes)
+        lastGoalMoney = try? container.decodeIfPresent(Decimal.self, forKey: .lastGoalMoney)
     }
 }
 

@@ -46,6 +46,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yukomagod.netto
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Остальные наборы значков (AppIcon-Green и т.д.) — для смены значка под цвет оформления.
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
 
   NettoWidgets:
     type: app-extension

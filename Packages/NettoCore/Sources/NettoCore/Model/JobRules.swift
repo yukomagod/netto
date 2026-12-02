@@ -66,6 +66,8 @@ public struct JobRules: Codable, Equatable, Sendable {
     public var employmentStart: Date?
     public var hadPensionFundBefore: Bool
     public var dailyGoal: DailyGoal
+    /// Должность (תפקיד), как в тлуше или договоре. Необязательная — старые файлы читаются без неё.
+    public var position: String?
 
     public init(name: String = "Работа",
                 hourlyRate: Decimal,
@@ -93,5 +95,21 @@ public struct JobRules: Codable, Equatable, Sendable {
         self.employmentStart = employmentStart
         self.hadPensionFundBefore = hadPensionFundBefore
         self.dailyGoal = dailyGoal
+    }
+
+    /// «Как по закону»: правила расчёта — по закону Израиля 2026, а личное (название, должность, ставка,
+    /// дата начала, пенсионный фонд, цель дня) остаётся как было.
+    public func resettingRulesToLaw() -> JobRules {
+        let law = JobRules(hourlyRate: hourlyRate)
+        var result = self
+        result.restWindow = law.restWindow
+        result.holidaysAsRest = law.holidaysAsRest
+        result.nightRule = law.nightRule
+        result.weeklyOvertime = law.weeklyOvertime
+        result.hashlamaMinMinutes = law.hashlamaMinMinutes
+        result.travel = law.travel
+        result.overtimeTiers = law.overtimeTiers
+        result.percents = law.percents
+        return result
     }
 }

@@ -125,7 +125,9 @@ private struct ReportPage: View {
                 Text("Netto").font(.system(size: 22, weight: .bold))
                 Text("отчёт за \(Fmt.month(month).lowercased())").font(.system(size: 16))
                 Spacer()
-                Text("\(data.job.name) · \(Fmt.rate(data.job.hourlyRate))/ч").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(([data.job.name, data.job.position].compactMap { $0 } + ["\(Fmt.rate(data.job.hourlyRate))/ч"]).joined(separator: " · "))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
             if isFirst {
                 HStack(spacing: 10) {

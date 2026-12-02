@@ -50,7 +50,9 @@ struct RootView: View {
                 .zIndex(1)
             }
         }
-        .preferredColorScheme(options.forcedScheme)
+        .preferredColorScheme(options.forcedScheme ?? model.data.settings.appearance.colorScheme)
+        .tint(model.data.settings.accent.color)
+        .accentColor(model.data.settings.accent.color)
         .environment(\.locale, Fmt.ru)
         .environment(\.timeZone, IsraelCalendar.shared.calendar.timeZone)
         .environment(\.calendar, IsraelCalendar.shared.calendar)

@@ -24,3 +24,4 @@ screenshots/
 TestResults.xcresult/
 .superpowers/
 App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+App/Assets.xcassets/AppIcon-*.appiconset/

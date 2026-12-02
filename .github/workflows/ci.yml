@@ -44,7 +44,7 @@ jobs:
           brew install xcodegen
           command -v xcbeautify || brew install xcbeautify
       - name: App icon
-        run: swift tools/ci/make_icon.swift App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+        run: swift tools/ci/make_icon.swift App/Assets.xcassets
       - name: Generate project
         run: xcodegen generate
       - name: App tests and screenshots
