@@ -154,7 +154,7 @@ final class ScreenshotTests: XCTestCase {
     func testLanguagesOnToday() {
         var app = XCUIApplication()
         for (language, name) in [("en", "14-today-en"), ("uk", "15-today-uk"), ("ruIsrael", "16-today-ruIsrael")] {
-            app.terminate()
+            // launch() сам закрывает прежний запуск; лишнее terminate() на медленном CI падало «Failed to terminate».
             app = launch("active", extra: ["-demoLanguage", language])
             XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 10))
             attachScreenshot(named: name)
