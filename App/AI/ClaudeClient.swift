@@ -20,7 +20,7 @@ enum DocumentKind: String, Identifiable {
     case contract
 
     var id: String { rawValue }
-    var title: String { self == .payslip ? "тлуш" : "договор" }
+    var title: String { self == .payslip ? L("тлуш") : L("договор") }
 }
 
 /// Ошибки чтения документа — каждая с понятным текстом и тем, что делать.
@@ -39,17 +39,17 @@ enum ClaudeError: Error, Equatable {
 
     var message: String {
         switch self {
-        case .noKey: return "Нет ключа Claude. Добавь его в Настройках, раздел «Ключ Claude»."
-        case .invalidKey: return "Ключ не подошёл. Проверь его на console.anthropic.com и вставь заново."
-        case .billing: return "На балансе Claude закончились деньги. Пополни его на console.anthropic.com."
-        case .rateLimited: return "Слишком много запросов. Подожди минуту и попробуй снова."
-        case .overloaded: return "Claude сейчас перегружен. Попробуй через пару минут."
-        case .network: return "Нет связи с интернетом. Проверь сеть и попробуй снова."
-        case .refused: return "Claude не стал читать этот документ. Попробуй другое фото или PDF."
-        case .unreadable: return "Не получилось прочитать документ. Сфотографируй ровнее, целиком и при хорошем свете."
-        case .wrongDocument: return "Это не похоже на нужный документ. Проверь, что выбран тлуш или договор."
-        case .tooLarge: return "Файл слишком большой. Пришли PDF поменьше или фото."
-        case let .server(code): return "Ошибка на стороне Claude (\(code)). Попробуй позже."
+        case .noKey: return L("Нет ключа Claude. Добавь его в Настройках, раздел «Ключ Claude».")
+        case .invalidKey: return L("Ключ не подошёл. Проверь его на console.anthropic.com и вставь заново.")
+        case .billing: return L("На балансе Claude закончились деньги. Пополни его на console.anthropic.com.")
+        case .rateLimited: return L("Слишком много запросов. Подожди минуту и попробуй снова.")
+        case .overloaded: return L("Claude сейчас перегружен. Попробуй через пару минут.")
+        case .network: return L("Нет связи с интернетом. Проверь сеть и попробуй снова.")
+        case .refused: return L("Claude не стал читать этот документ. Попробуй другое фото или PDF.")
+        case .unreadable: return L("Не получилось прочитать документ. Сфотографируй ровнее, целиком и при хорошем свете.")
+        case .wrongDocument: return L("Это не похоже на нужный документ. Проверь, что выбран тлуш или договор.")
+        case .tooLarge: return L("Файл слишком большой. Пришли PDF поменьше или фото.")
+        case let .server(code): return L("Ошибка на стороне Claude (%@). Попробуй позже.", code)
         }
     }
 }
@@ -195,6 +195,15 @@ enum ClaudeClient {
     (ID numbers, bank accounts, addresses, phone numbers) anywhere in the answer.
     """
 
+    /// Язык заметок Claude — язык приложения (по-английски, так проще модели).
+    static var notesLanguage: String {
+        switch L10n.language {
+        case .ru, .ruIsrael: return "Russian"
+        case .en: return "English"
+        case .uk: return "Ukrainian"
+        }
+    }
+
     static func instruction(_ kind: DocumentKind) -> String {
         switch kind {
         case .payslip:
@@ -210,7 +219,7 @@ enum ClaudeClient {
             - employment_start: the start of work (תחילת עבודה).
             - travel_per_day: if both the travel amount (נסיעות) and the working days (ימי עבודה) are shown, amount ÷ days, two decimals.
             - travel_per_month, overtime_tiers, rest_percent, daily_hours: null.
-            - notes: up to 5 short notes in Russian about anything unusual or unreadable.
+            - notes: up to 5 short notes in \(notesLanguage) about anything unusual or unreadable.
             document_kind: "payslip", or "other" if this is not a payslip.
             """
         case .contract:
@@ -224,7 +233,7 @@ enum ClaudeClient {
             - travel_per_day or travel_per_month: travel reimbursement if stated.
             - pension_employee_percent, keren_employee_percent: employee contribution percents if stated.
             - period, credit_points: null.
-            - notes: up to 5 short notes in Russian about important terms (trial period, notice, bonuses).
+            - notes: up to 5 short notes in \(notesLanguage) about important terms (trial period, notice, bonuses).
             document_kind: "contract", or "other" if this is not an employment contract.
             """
         }
@@ -236,14 +245,16 @@ enum ClaudeClient {
     and never guess. Never copy personal identifiers (ID numbers, bank accounts, addresses, phone numbers).
     """
 
-    static let shiftsInstruction = """
+    static var shiftsInstruction: String {
+    """
     List every worked shift as {date, start, end, break_minutes, note}:
     - date: the day the shift started, YYYY-MM-DD.
     - start and end: local clock time HH:MM, 24-hour. If the shift ends after midnight, end is earlier than start.
     - break_minutes: the unpaid break in minutes if shown, otherwise null.
-    - note: a short Russian note only if the row has one (sick day, vacation, holiday), otherwise null.
-    Skip days without work (absences, totals, headers). Put problems (unreadable rows, missing years) into notes in Russian.
+    - note: a short \(notesLanguage) note only if the row has one (sick day, vacation, holiday), otherwise null.
+    Skip days without work (absences, totals, headers). Put problems (unreadable rows, missing years) into notes in \(notesLanguage).
     """
+    }
 
     static var shiftsSchema: [String: Any] {
         let shift: [String: Any] = [

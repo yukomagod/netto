@@ -27,7 +27,7 @@ struct LawsView: View {
         ScrollViewReader { proxy in
             List {
                 Section {
-                    Picker("Страна", selection: Binding(get: { shown }, set: { country = $0 })) {
+                    Picker(L("Страна"), selection: Binding(get: { shown }, set: { country = $0 })) {
                         ForEach(Country.allCases, id: \.self) { item in
                             Text(item.flag).tag(item)
                         }
@@ -35,13 +35,13 @@ struct LawsView: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("lawsCountryPicker")
                     Text(shown == model.data.job.jurisdiction
-                         ? "\(shown.title): правила и ставки, по которым считает Netto. У каждого — официальный документ."
-                         : "\(shown.title): почитать. Считает Netto по законам страны из настроек.")
+                         ? L("%@: правила и ставки, по которым считает Netto. У каждого — официальный документ.", shown.title)
+                         : L("%@: почитать. Считает Netto по законам страны из настроек.", shown.title))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 if facts.isEmpty {
-                    Section { Text("Скоро: законы этой страны.").foregroundStyle(.secondary) }
+                    Section { Text(L("Скоро: законы этой страны.")).foregroundStyle(.secondary) }
                 }
                 ForEach(LegalTopic.allCases, id: \.self) { topic in
                     let items = facts.filter { $0.topic == topic }
@@ -54,7 +54,7 @@ struct LawsView: View {
                     }
                 }
             }
-            .navigationTitle("Законы и ставки")
+            .navigationTitle(L("Законы и ставки"))
             .navigationBarTitleDisplayMode(.inline)
             .task {
                 // Список должен успеть построиться, иначе прокрутка к правилу не срабатывает.
@@ -68,18 +68,18 @@ struct LawsView: View {
     private func title(_ topic: LegalTopic) -> String {
         let israel = shown == .israel
         switch topic {
-        case .incomeTax: return israel ? "Подоходный налог" : "Налоги"
-        case .bituachLeumi: return israel ? "Битуах Леуми и здоровье" : "Социальные взносы"
-        case .pension: return "Пенсия"
-        case .minimumWage: return "Минимальная зарплата"
-        case .travel: return "Проезд"
-        case .hours: return "Часы и переработки"
-        case .night: return israel ? "Ночные смены" : "Ночные часы"
-        case .restDays: return israel ? "Шабат" : "Выходные"
-        case .holidays: return "Праздники"
-        case .havraa: return "Дмей авраа"
-        case .sick: return "Больничные"
-        case .vacation: return "Отпуск"
+        case .incomeTax: return israel ? L("Подоходный налог") : L("Налоги")
+        case .bituachLeumi: return israel ? L("Битуах Леуми и здоровье") : L("Социальные взносы")
+        case .pension: return L("Пенсия")
+        case .minimumWage: return L("Минимальная зарплата")
+        case .travel: return L("Проезд")
+        case .hours: return L("Часы и переработки")
+        case .night: return israel ? L("Ночные смены") : L("Ночные часы")
+        case .restDays: return israel ? L("Шабат") : L("Выходные")
+        case .holidays: return L("Праздники")
+        case .havraa: return L("Дмей авраа")
+        case .sick: return L("Больничные")
+        case .vacation: return L("Отпуск")
         }
     }
 }
@@ -90,23 +90,23 @@ struct FactRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(fact.title).font(.headline)
+                Text(fact.localizedTitle).font(.headline)
                 if !fact.verified {
-                    Badge(text: "не подтверждено", color: Palette.ot1)
+                    Badge(text: L("не подтверждено"), color: Palette.ot1)
                 }
             }
-            Text(fact.value).font(.subheadline)
-            Text(fact.effective).font(.caption).foregroundStyle(.secondary)
+            Text(fact.localizedValue).font(.subheadline)
+            Text(fact.localizedEffective).font(.caption).foregroundStyle(.secondary)
             ForEach(fact.sources, id: \.url) { source in
                 VStack(alignment: .leading, spacing: 1) {
                     Link(destination: source.url) {
-                        Label(source.official ? "Официальный документ" : "Простым языком",
+                        Label(source.official ? L("Официальный документ") : L("Простым языком"),
                               systemImage: source.official ? "building.columns" : "text.book.closed")
                             .font(.subheadline.weight(.semibold))
                     }
                     // Две ссылки в одной строке списка: без этого стиля нажатие открывает обе.
                     .buttonStyle(.borderless)
-                    Text(source.title)
+                    Text(source.localizedTitle)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

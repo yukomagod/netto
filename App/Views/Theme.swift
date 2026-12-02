@@ -54,14 +54,14 @@ extension AccentChoice {
 
     var title: String {
         switch self {
-        case .blue: return "Синий"
-        case .green: return "Зелёный"
-        case .purple: return "Фиолетовый"
-        case .orange: return "Оранжевый"
-        case .pink: return "Розовый"
-        case .teal: return "Бирюзовый"
-        case .red: return "Красный"
-        case .graphite: return "Графит"
+        case .blue: return L("Синий")
+        case .green: return L("Зелёный")
+        case .purple: return L("Фиолетовый")
+        case .orange: return L("Оранжевый")
+        case .pink: return L("Розовый")
+        case .teal: return L("Бирюзовый")
+        case .red: return L("Красный")
+        case .graphite: return L("Графит")
         }
     }
 
@@ -82,9 +82,9 @@ extension Appearance {
 
     var title: String {
         switch self {
-        case .system: return "Как в iPhone"
-        case .light: return "Светлая"
-        case .dark: return "Тёмная"
+        case .system: return L("Как в iPhone")
+        case .light: return L("Светлая")
+        case .dark: return L("Тёмная")
         }
     }
 }
@@ -99,19 +99,32 @@ extension Color {
 
 /// Форматирование по-русски: «1 234,56 ₪», «8:36», «вторник, 24 ноября».
 enum Fmt {
-    static let ru = Locale(identifier: "ru_RU")
+    /// Локаль форматов следует языку приложения: ru и ruIsrael — ru_RU, en — en_US, uk — uk_UA.
+    static var locale = Locale(identifier: "ru_RU")
     static var currencyCode = "ILS"
 
+    /// Язык приложения → локаль чисел, дат и названий месяцев. Вызывается при запуске и при смене языка.
+    static func apply(language: AppLanguage) {
+        switch language {
+        case .ru, .ruIsrael: locale = Locale(identifier: "ru_RU")
+        case .en: locale = Locale(identifier: "en_US")
+        case .uk: locale = Locale(identifier: "uk_UA")
+        }
+        for f in [timeF, dayF, shortDayF, fullDayF, monthF, weekdayF] {
+            f.locale = locale
+        }
+    }
+
     static func money(_ value: Decimal) -> String {
-        value.formatted(.currency(code: currencyCode).locale(ru))
+        value.formatted(.currency(code: currencyCode).locale(locale))
     }
 
     static func number(_ value: Decimal, fraction: Int = 2) -> String {
-        value.formatted(.number.precision(.fractionLength(0...fraction)).locale(ru))
+        value.formatted(.number.precision(.fractionLength(0...fraction)).locale(locale))
     }
 
     static func hours(_ minutes: Int) -> String {
-        number(Decimal(minutes) / 60, fraction: 2) + " ч"
+        number(Decimal(minutes) / 60, fraction: 2) + L(" ч")
     }
 
     /// Ставка: целая — без копеек («45 ₪»), иначе всегда две цифры («35,40 ₪», «56,25 ₪»).
@@ -120,7 +133,7 @@ enum Fmt {
         var whole = Decimal()
         NSDecimalRound(&whole, &input, 0, .plain)
         let digits = whole == value ? 0 : 2
-        return value.formatted(.currency(code: currencyCode).precision(.fractionLength(digits)).locale(ru))
+        return value.formatted(.currency(code: currencyCode).precision(.fractionLength(digits)).locale(locale))
     }
 
     static func hm(seconds: Int) -> String {
@@ -139,7 +152,7 @@ enum Fmt {
 
     private static func formatter(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
-        f.locale = ru
+        f.locale = locale
         // Время Израиля везде: и в расчёте, и на экране, и в пикерах (см. RootView).
         f.timeZone = IsraelCalendar.shared.calendar.timeZone
         f.dateFormat = pattern

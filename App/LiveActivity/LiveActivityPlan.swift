@@ -18,11 +18,11 @@ enum LiveActivityPlan {
             : nil
         let percent = status.current.flatMap { DaySplitter.percent($0, rules: rules) } ?? rules.percents.base
         let next = status.nextChange.flatMap { change in
-            DaySplitter.percent(change.category, rules: rules).map { "\(Fmt.number($0))% с \(Fmt.time(change.at))" }
+            DaySplitter.percent(change.category, rules: rules).map { L("%@% с %@", Fmt.number($0), Fmt.time(change.at)) }
         }
         return ShiftActivityAttributes.ContentState(
             displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: goalEarned,
-            rateLabel: "\(Fmt.number(percent))% · \(Fmt.rate(rules.hourlyRate * percent / 100))/ч",
+            rateLabel: L("%@% · %@/ч", Fmt.number(percent), Fmt.rate(rules.hourlyRate * percent / 100)),
             nextRateText: next)
     }
 

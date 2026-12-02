@@ -8,29 +8,29 @@ struct ShiftLockScreenView: View {
     let state: ShiftActivityAttributes.ContentState
     let isStale: Bool
 
-    private static let ru = Locale(identifier: "ru_RU")
     private static let israel = TimeZone(identifier: "Asia/Jerusalem") ?? .current
 
     private func time(_ date: Date) -> String {
         let f = DateFormatter()
-        f.locale = Self.ru
+        f.locale = L10n.locale
         f.timeZone = Self.israel
         f.dateFormat = "HH:mm"
         return f.string(from: date)
     }
 
     private func money(_ value: Decimal) -> String {
-        value.formatted(.currency(code: attributes.currencyCode).precision(.fractionLength(0)).locale(Self.ru))
+        value.formatted(.currency(code: attributes.currencyCode).precision(.fractionLength(0)).locale(L10n.locale))
     }
 
     var body: some View {
+        let _ = L10n.apply(code: attributes.language)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "clock.fill")
                     .font(.caption.weight(.bold))
                     .frame(width: 26, height: 26)
                     .background(Color.blue, in: RoundedRectangle(cornerRadius: 7))
-                Text("Смена · \(attributes.jobName)")
+                Text(L("Смена · %@", attributes.jobName))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Spacer()
@@ -45,7 +45,7 @@ struct ShiftLockScreenView: View {
                     .minimumScaleFactor(0.6)
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text("ставка").font(.caption2).foregroundStyle(.secondary)
+                    Text(L("ставка")).font(.caption2).foregroundStyle(.secondary)
                     Text(state.rateLabel)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(.green)
@@ -67,14 +67,14 @@ struct ShiftLockScreenView: View {
             }
             HStack(spacing: 8) {
                 Button(intent: ToggleBreakIntent()) {
-                    Text(state.pausedAt == nil ? "Перерыв" : "Вернуться")
+                    Text(state.pausedAt == nil ? L("Перерыв") : L("Вернуться"))
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .tint(.gray)
                 Button(intent: EndShiftIntent()) {
-                    Text("Закончить")
+                    Text(L("Закончить"))
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
@@ -87,7 +87,7 @@ struct ShiftLockScreenView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.orange)
-                    .accessibilityLabel("Продлить таймер")
+                    .accessibilityLabel(L("Продлить таймер"))
                 }
             }
         }
@@ -114,7 +114,7 @@ struct ShiftLockScreenView: View {
     }
 
     private func goalText(_ goal: Date) -> String {
-        var text = "цель в \(time(goal))"
+        var text = L("цель в %@", time(goal))
         if let earned = state.goalEarned {
             text += " · ≈\(money(earned))"
         }
@@ -122,8 +122,8 @@ struct ShiftLockScreenView: View {
     }
 
     private var statusText: String {
-        if isStale { return "продли ⟳" }
-        return state.pausedAt == nil ? "идёт" : "перерыв"
+        if isStale { return L("продли ⟳") }
+        return state.pausedAt == nil ? L("идёт") : L("перерыв")
     }
 
     private var statusColor: Color {

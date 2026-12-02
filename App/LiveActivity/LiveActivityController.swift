@@ -60,7 +60,8 @@ final class LiveActivityController {
     private func replace(model: AppModel, state: ShiftActivityAttributes.ContentState) async {
         let old = Activity<ShiftActivityAttributes>.activities
         let now = Date()
-        let attributes = ShiftActivityAttributes(jobName: model.data.job.name, currencyCode: model.data.settings.currencyCode)
+        let attributes = ShiftActivityAttributes(jobName: model.data.job.name, currencyCode: model.data.settings.currencyCode,
+                                                    language: model.data.settings.language.rawValue)
         do {
             let fresh = try Activity.request(
                 attributes: attributes,
@@ -92,8 +93,8 @@ final class LiveActivityController {
     private func scheduleLongShiftReminder(model: AppModel) {
         if let date = model.longShiftReminderDate {
             NotificationScheduler.shared.schedule(id: NotificationScheduler.longShiftID, at: date,
-                                                  title: "Ты ещё на смене?",
-                                                  body: "Смена идёт уже долго. Если закончил — останови таймер в Netto.")
+                                                  title: L("Ты ещё на смене?"),
+                                                  body: L("Смена идёт уже долго. Если закончил — останови таймер в Netto."))
         } else {
             NotificationScheduler.shared.cancel(NotificationScheduler.longShiftID)
         }

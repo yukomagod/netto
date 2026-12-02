@@ -26,12 +26,12 @@ struct WelcomeView: View {
     }
 
     private let features: [Feature] = [
-        Feature(icon: "timer", color: Palette.base, title: "Смена в одно нажатие",
-                text: "Живой таймер на экране блокировки и в Dynamic Island"),
-        Feature(icon: "shekelsign.circle", color: Palette.positive, title: "Зарплата по закону Израиля",
-                text: "Переработки, шабат, налоги и пенсия — по ставкам 2026, каждая цифра с формулой"),
-        Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: "Проверка тлуша",
-                text: "Скоро: нейросеть сверит тлуш и отчёт часов с расчётом и найдёт недоплату")
+        Feature(icon: "timer", color: Palette.base, title: L("Смена в одно нажатие"),
+                text: L("Живой таймер на экране блокировки и в Dynamic Island")),
+        Feature(icon: "shekelsign.circle", color: Palette.positive, title: L("Зарплата по закону Израиля"),
+                text: L("Переработки, шабат, налоги и пенсия — по ставкам 2026, каждая цифра с формулой")),
+        Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: L("Проверка тлуша"),
+                text: L("Скоро: нейросеть сверит тлуш и отчёт часов с расчётом и найдёт недоплату"))
     ]
 
     private var minimumWage: Decimal {
@@ -45,10 +45,10 @@ struct WelcomeView: View {
                     .frame(width: 132, height: 132)
                     .padding(.top, 24)
                 VStack(spacing: 6) {
-                    Text("Добро пожаловать в Netto")
+                    Text(L("Добро пожаловать в Netto"))
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
-                    Text("Сколько на руки — и честно ли")
+                    Text(L("Сколько на руки — и честно ли"))
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
@@ -78,7 +78,7 @@ struct WelcomeView: View {
                 VStack(spacing: 12) {
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Где работаешь? Валюта выберет законы").font(.headline)
+                            Text(L("Где работаешь? Валюта выберет законы")).font(.headline)
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                                 ForEach(Country.allCases, id: \.self) { item in
                                     Button {
@@ -99,8 +99,8 @@ struct WelcomeView: View {
                                 }
                             }
                             if country == .usa {
-                                Picker("Штат", selection: $state) {
-                                    Text("Другой — только федеральные").tag(USState?.none)
+                                Picker(L("Штат"), selection: $state) {
+                                    Text(L("Другой — только федеральные")).tag(USState?.none)
                                     ForEach(USState.allCases, id: \.self) { item in
                                         Text(item.title).tag(Optional(item))
                                     }
@@ -113,10 +113,10 @@ struct WelcomeView: View {
                     }
                     Card {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Сколько тебе платят в час?").font(.headline)
+                            Text(L("Сколько тебе платят в час?")).font(.headline)
                             HStack {
                                 Button { rate = max(1, wholeStep(rate, by: -1)) } label: { Image(systemName: "minus.circle.fill") }
-                                    .accessibilityLabel("Меньше")
+                                    .accessibilityLabel(L("Меньше"))
                                 Spacer()
                                 TextField("35,40", value: $rate, format: .number.precision(.fractionLength(0...2)))
                                     .keyboardType(.decimalPad)
@@ -127,23 +127,23 @@ struct WelcomeView: View {
                                 Text(country.symbol).font(.system(size: 28, weight: .bold)).foregroundStyle(.secondary)
                                 Spacer()
                                 Button { rate = wholeStep(rate, by: 1) } label: { Image(systemName: "plus.circle.fill") }
-                                    .accessibilityLabel("Больше")
+                                    .accessibilityLabel(L("Больше"))
                             }
                             .font(.system(size: 34))
                             .buttonStyle(.borderless)
-                            Text("Нажми на сумму, чтобы ввести точно, например 47,50.")
+                            Text(L("Нажми на сумму, чтобы ввести точно, например 47,50."))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             if country == .israel {
                                 Text(rate < minimumWage
-                                     ? "Это ниже минимальной ставки (\(Fmt.rate(minimumWage))). Netto подсветит это при проверке тлуша."
-                                     : "Минимальная ставка сейчас — \(Fmt.rate(minimumWage)) в час.")
+                                     ? L("Это ниже минимальной ставки (%@). Netto подсветит это при проверке тлуша.", Fmt.rate(minimumWage))
+                                     : L("Минимальная ставка сейчас — %@ в час.", Fmt.rate(minimumWage)))
                                     .font(.footnote)
                                     .foregroundStyle(rate < minimumWage ? Color.red : Color.secondary)
                             }
                         }
                     }
-                    Button("Начать") {
+                    Button(L("Начать")) {
                         welcomed += 1
                         withAnimation(.easeInOut(duration: 0.45)) {
                             model.completeOnboarding(hourlyRate: rate, country: country, state: country == .usa ? state : nil)
@@ -151,7 +151,7 @@ struct WelcomeView: View {
                     }
                     .buttonStyle(FilledButtonStyle(background: .accentColor))
                     .accessibilityIdentifier("welcomeStartButton")
-                    Text("Остальное поставлю по закону — поменяешь в настройках.")
+                    Text(L("Остальное поставлю по закону — поменяешь в настройках."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

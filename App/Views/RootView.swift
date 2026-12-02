@@ -33,19 +33,19 @@ struct RootView: View {
             } else {
                 TabView(selection: $tab) {
                     TodayView(launchDelay: showLaunch ? 1.1 : 0, openPay: { tab = .pay })
-                        .tabItem { Label("Сегодня", systemImage: "clock") }
+                        .tabItem { Label(L("Сегодня"), systemImage: "clock") }
                         .tag(AppTab.today)
                     ShiftsView()
-                        .tabItem { Label("Смены", systemImage: "calendar") }
+                        .tabItem { Label(L("Смены"), systemImage: "calendar") }
                         .tag(AppTab.shifts)
                     PayView()
-                        .tabItem { Label("Зарплата", systemImage: "banknote") }
+                        .tabItem { Label(L("Зарплата"), systemImage: "banknote") }
                         .tag(AppTab.pay)
                     CheckPlaceholderView()
-                        .tabItem { Label("Проверка", systemImage: "doc.text.magnifyingglass") }
+                        .tabItem { Label(L("Проверка"), systemImage: "doc.text.magnifyingglass") }
                         .tag(AppTab.check)
                     SettingsView()
-                        .tabItem { Label("Настройки", systemImage: "slider.horizontal.3") }
+                        .tabItem { Label(L("Настройки"), systemImage: "slider.horizontal.3") }
                         .tag(AppTab.settings)
                 }
             }
@@ -57,10 +57,11 @@ struct RootView: View {
                 .zIndex(1)
             }
         }
+        .id(model.data.settings.language)
         .preferredColorScheme(options.forcedScheme ?? model.data.settings.appearance.colorScheme)
         .tint(model.data.settings.accent.color)
         .accentColor(model.data.settings.accent.color)
-        .environment(\.locale, Fmt.ru)
+        .environment(\.locale, Fmt.locale)
         .environment(\.timeZone, IsraelCalendar.shared.calendar.timeZone)
         .environment(\.calendar, IsraelCalendar.shared.calendar)
         .onOpenURL { url in
@@ -71,7 +72,7 @@ struct RootView: View {
             IncomingFileSheet(payload: file.payload)
         }
         .alert("Netto", isPresented: storageAlert) {
-            Button("Понятно", role: .cancel) {}
+            Button(L("Понятно"), role: .cancel) {}
         } message: {
             Text(model.storageProblem ?? "")
         }
@@ -95,16 +96,16 @@ struct CheckPlaceholderView: View {
                 Image(systemName: "doc.text.magnifyingglass")
                     .font(.system(size: 48))
                     .foregroundStyle(Palette.base)
-                Text("Проверка тлуша и отчёта часов")
+                Text(L("Проверка тлуша и отчёта часов"))
                     .font(.title3.bold())
-                Text("Скоро: загрузишь PDF или фото, Claude прочитает, а Netto сверит с расчётом и покажет, где недоплатили.")
+                Text(L("Скоро: загрузишь PDF или фото, Claude прочитает, а Netto сверит с расчётом и покажет, где недоплатили."))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 32)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Проверка")
+            .navigationTitle(L("Проверка"))
         }
     }
 }

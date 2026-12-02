@@ -30,13 +30,15 @@ final class AppModel {
         switch store.read() {
         case let .loaded(saved):
             data = saved
+            L10n.language = saved.settings.language
+            Fmt.apply(language: saved.settings.language)
         case .empty:
             data = fresh
         case .unreadable:
             // Не затираем: нечитаемые файлы уходят в отдельную папку, их можно будет восстановить.
             data = fresh
             _ = try? store.quarantine()
-            storageProblem = "Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку."
+            storageProblem = L("Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку.")
         }
         applyCountry()
     }
@@ -46,6 +48,8 @@ final class AppModel {
         IsraelCalendar.use(data.job.jurisdiction, state: data.job.usState)
         Fmt.refreshTimeZone()
         Fmt.currencyCode = data.settings.currencyCode
+        L10n.language = data.settings.language
+        Fmt.apply(language: data.settings.language)
     }
 
     // MARK: - Активная смена
@@ -174,6 +178,8 @@ final class AppModel {
     func update(settings: AppSettings) {
         data.settings = settings
         Fmt.currencyCode = settings.currencyCode
+        L10n.language = settings.language
+        Fmt.apply(language: settings.language)
         scheduleSave()
     }
 
@@ -196,7 +202,7 @@ final class AppModel {
         do {
             try store.save(data)
         } catch {
-            storageProblem = "Не получилось сохранить изменения: \(error.localizedDescription)"
+            storageProblem = L("Не получилось сохранить изменения: %@", error.localizedDescription)
         }
     }
 

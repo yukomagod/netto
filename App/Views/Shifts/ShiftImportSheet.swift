@@ -34,14 +34,14 @@ struct ShiftImportSheet: View {
             Form {
                 if let result {
                     Section { Text(result) }
-                    Section { Button("Готово") { dismiss() } }
+                    Section { Button(L("Готово")) { dismiss() } }
                 } else if !found.isEmpty {
                     preview
                 } else if reading {
                     Section {
                         HStack(spacing: 12) {
                             ProgressView()
-                            Text("Claude читает файл… Обычно это 20–60 секунд.")
+                            Text(L("Claude читает файл… Обычно это 20–60 секунд."))
                         }
                     }
                 } else if let pending, !model.data.settings.aiPrivacyAccepted {
@@ -53,10 +53,10 @@ struct ShiftImportSheet: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle("Смены из другого приложения")
+            .navigationTitle(L("Смены из другого приложения"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image, .commaSeparatedText, .plainText, .text]) { result in
                 guard case let .success(url) = result else { return }
@@ -84,29 +84,29 @@ struct ShiftImportSheet: View {
             Button {
                 showFiles = true
             } label: {
-                Label("Файл: CSV, PDF или фото", systemImage: "doc")
+                Label(L("Файл: CSV, PDF или фото"), systemImage: "doc")
             }
             PhotosPicker(selection: $photo, matching: .images) {
-                Label("Скриншот другого приложения", systemImage: "photo")
+                Label(L("Скриншот другого приложения"), systemImage: "photo")
             }
         } header: {
-            Text("Откуда взять смены")
+            Text(L("Откуда взять смены"))
         } footer: {
-            Text("Таблицу (CSV) Netto разберёт сам и бесплатно. PDF, фото и скриншоты прочитает Claude по твоему ключу — примерно $0.1–0.2. Ещё можно в любом приложении нажать «Поделиться» → Netto.")
+            Text(L("Таблицу (CSV) Netto разберёт сам и бесплатно. PDF, фото и скриншоты прочитает Claude по твоему ключу — примерно $0.1–0.2. Ещё можно в любом приложении нажать «Поделиться» → Netto."))
         }
     }
 
     private func privacy(_ payload: DocumentPayload) -> some View {
         Section {
-            Text("Файл уйдёт в Claude (компания Anthropic) по твоему ключу, только чтобы прочитать смены. Netto больше никуда его не отправляет и копию не хранит.")
-            Button("Понятно, отправить") {
+            Text(L("Файл уйдёт в Claude (компания Anthropic) по твоему ключу, только чтобы прочитать смены. Netto больше никуда его не отправляет и копию не хранит."))
+            Button(L("Понятно, отправить")) {
                 var settings = model.data.settings
                 settings.aiPrivacyAccepted = true
                 model.update(settings: settings)
                 send(payload)
             }
         } header: {
-            Text("Перед отправкой")
+            Text(L("Перед отправкой"))
         }
     }
 
@@ -128,17 +128,17 @@ struct ShiftImportSheet: View {
                 .disabled(rowStatus == .invalid || rowStatus == .duplicate)
             }
         } header: {
-            Text("Нашлось смен: \(found.count)")
+            Text(L("Нашлось смен: %@", found.count))
         } footer: {
-            Text("Повторы и пересечения с твоими сменами не отмечены — так часы не посчитаются дважды.")
+            Text(L("Повторы и пересечения с твоими сменами не отмечены — так часы не посчитаются дважды."))
         }
         if !notes.isEmpty {
-            Section("Заметки") {
+            Section(L("Заметки")) {
                 ForEach(notes, id: \.self) { Text($0).font(.footnote) }
             }
         }
         Section {
-            Button("Добавить смен: \(selected.count)") { apply() }
+            Button(L("Добавить смен: %@", selected.count)) { apply() }
                 .disabled(selected.isEmpty)
                 .accessibilityIdentifier("applyShiftImportButton")
         }
@@ -168,7 +168,7 @@ struct ShiftImportSheet: View {
             do {
                 let answer = try await ClaudeClient.readShifts(payload, key: KeychainStore.load())
                 if answer.shifts.isEmpty {
-                    error = "Смен в файле не нашлось." + (answer.notes.isEmpty ? "" : " " + answer.notes.joined(separator: " "))
+                    error = L("Смен в файле не нашлось.") + (answer.notes.isEmpty ? "" : " " + answer.notes.joined(separator: " "))
                 } else {
                     show(answer.shifts, notes: answer.notes)
                 }
@@ -206,12 +206,12 @@ struct ShiftImportSheet: View {
 
     private func caption(_ status: RowStatus, _ row: ImportedShift) -> String? {
         switch status {
-        case .invalid: return "Не разобрать дату или время"
-        case .duplicate: return "Уже есть"
-        case .overlap: return "Пересекается с твоей сменой"
+        case .invalid: return L("Не разобрать дату или время")
+        case .duplicate: return L("Уже есть")
+        case .overlap: return L("Пересекается с твоей сменой")
         case .new:
             var parts: [String] = []
-            if let pause = row.breakMinutes, pause > 0 { parts.append("перерыв \(pause) мин") }
+            if let pause = row.breakMinutes, pause > 0 { parts.append(L("перерыв %@ мин", pause)) }
             if let note = row.note, !note.isEmpty { parts.append(note) }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
@@ -233,7 +233,7 @@ struct ShiftImportSheet: View {
             }
         }
         LiveActivityController.shared.syncSoon(model: model)
-        result = "Добавлено смен: \(added)." + (skipped > 0 ? " Пропущено: \(skipped) — они пересекаются с другими." : "")
+        result = L("Добавлено смен: %@.", added) + (skipped > 0 ? L(" Пропущено: %@ — они пересекаются с другими.", skipped) : "")
     }
 
     private func loadPhoto(_ item: PhotosPickerItem?) async {
@@ -267,19 +267,19 @@ struct IncomingFileSheet: View {
             List {
                 Section {
                     Button { choice = .shifts } label: {
-                        Label("Смены: экспорт другого приложения или отчёт часов", systemImage: "calendar.badge.plus")
+                        Label(L("Смены: экспорт другого приложения или отчёт часов"), systemImage: "calendar.badge.plus")
                     }
                     Button { choice = .payslip } label: {
-                        Label("Тлуш — заполнить настройки", systemImage: "doc.text.viewfinder")
+                        Label(L("Тлуш — заполнить настройки"), systemImage: "doc.text.viewfinder")
                     }
                     Button { choice = .contract } label: {
-                        Label("Договор — заполнить настройки", systemImage: "signature")
+                        Label(L("Договор — заполнить настройки"), systemImage: "signature")
                     }
                 } header: {
-                    Text("Что это за файл?")
+                    Text(L("Что это за файл?"))
                 }
             }
-            .navigationTitle("Открыть в Netto")
+            .navigationTitle(L("Открыть в Netto"))
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $choice) { picked in
                 switch picked {

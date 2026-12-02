@@ -1,0 +1,93 @@
+import XCTest
+import NettoCore
+@testable import Netto
+
+final class LocalizationTests: XCTestCase {
+    override func tearDown() {
+        L10n.language = .ru
+        super.tearDown()
+    }
+
+    func testRussianReturnsTheKey() {
+        L10n.language = .ru
+        XCTAssertEqual(L("Подоходный налог"), "Подоходный налог")
+        XCTAssertEqual(L("Смен: %@", 3), "Смен: 3")
+    }
+
+    func testEnglishTranslates() {
+        L10n.language = .en
+        XCTAssertEqual(L("Сегодня"), "Today")
+        XCTAssertEqual(L("Подоходный налог"), "Income tax")
+        XCTAssertEqual(L("Законы и ставки"), "Laws and rates")
+    }
+
+    func testUkrainianTranslates() {
+        L10n.language = .uk
+        XCTAssertEqual(L("Сегодня"), "Сьогодні")
+        XCTAssertEqual(L("Подоходный налог"), "Податок на доходи")
+        XCTAssertEqual(L("Настройки"), "Налаштування")
+    }
+
+    func testIsraeliRussianOverridesAndFallsBack() {
+        L10n.language = .ruIsrael
+        XCTAssertEqual(L("Подоходный налог"), "Мас ахнаса")
+        XCTAssertEqual(L("Отпуск"), "Хуфша")
+        XCTAssertEqual(L("Сегодня"), "Сегодня")
+    }
+
+    func testUnknownKeyFallsBackToRussian() {
+        L10n.language = .en
+        XCTAssertEqual(L("Такой фразы нет в таблице"), "Такой фразы нет в таблице")
+    }
+
+    func testFormatFillsPlaceholders() {
+        L10n.language = .en
+        XCTAssertEqual(L("Смен: %@", 3), "Shifts: 3")
+        XCTAssertEqual(L("В %@ ставка станет %@%", "16:36", "125"), "At 16:36 the rate becomes 125%")
+        L10n.language = .uk
+        XCTAssertEqual(L("Смен: %@", "2"), "Змін: 2")
+    }
+
+    func testFormatSupportsNumberedPlaceholders() {
+        XCTAssertEqual(L10n.format("%2$@ and %1$@", ["a", "b"]), "b and a")
+        XCTAssertEqual(L10n.format("100%", []), "100%")
+    }
+
+    func testNoTableValueIsEmpty() {
+        for (name, table) in [("en", L10n.en), ("uk", L10n.uk), ("ruIsrael", L10n.ruIsrael)] {
+            for (key, value) in table {
+                XCTAssertFalse(value.trimmingCharacters(in: .whitespaces).isEmpty, "\(name): empty value for \(key)")
+            }
+        }
+    }
+
+    func testPlaceholdersMatchTheKey() {
+        for (name, table) in [("en", L10n.en), ("uk", L10n.uk), ("ruIsrael", L10n.ruIsrael)] {
+            for (key, value) in table {
+                XCTAssertEqual(key.components(separatedBy: "%@").count, value.components(separatedBy: "%@").count,
+                               "\(name): placeholders differ for \(key)")
+            }
+        }
+    }
+
+    func testCoreTextTranslatesTitlesAndNotes() {
+        L10n.language = .en
+        XCTAssertEqual(CoreText.payTitle(.base, percent: 100), "Regular hours")
+        XCTAssertEqual(CoreText.payTitle(.ot125, percent: 125), "Overtime 125%")
+        XCTAssertEqual(CoreText.text("Налог на здоровье"), "Health tax")
+        XCTAssertEqual(CoreText.text("код 1257L, Шотландия"), "code 1257L, Scotland")
+        XCTAssertEqual(CoreText.text("single"), "single")
+    }
+
+    func testIsraeliRussianPayTitle() {
+        L10n.language = .ruIsrael
+        XCTAssertEqual(CoreText.payTitle(.ot125, percent: 125), "Шаот носафот 125%")
+    }
+
+    func testLanguageCodeApplies() {
+        L10n.apply(code: "uk")
+        XCTAssertEqual(L10n.language, .uk)
+        L10n.apply(code: nil)
+        XCTAssertEqual(L10n.language, .ru)
+    }
+}

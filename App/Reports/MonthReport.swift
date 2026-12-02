@@ -41,7 +41,7 @@ enum MonthReportPDF {
                                   pageNumber: index + 1, pageTotal: chunks.count, calendar: calendar)
                 .frame(width: pageSize.width, height: pageSize.height)
                 .environment(\.colorScheme, .light)
-                .environment(\.locale, Fmt.ru)
+                .environment(\.locale, Fmt.locale)
             let renderer = ImageRenderer(content: page)
             renderer.render { _, draw in
                 pdf.beginPDFPage(nil)
@@ -57,18 +57,18 @@ enum MonthReportPDF {
 /// CSV для таблиц (разделитель «;» — так открывает Excel с русской локалью).
 enum MonthReportCSV {
     static func text(result: MonthResult) -> String {
-        var lines = ["Строка;Часы;Ставка;Процент;Сумма"]
+        var lines = [L("Строка;Часы;Ставка;Процент;Сумма")]
         for line in result.lines {
             let hours = line.minutes.map { Fmt.number(Decimal($0) / 60) } ?? ""
             let rate = line.rate.map { Fmt.number($0) } ?? ""
             let percent = line.percent.map { Fmt.number($0) } ?? ""
-            lines.append("\(line.title);\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
+            lines.append("\(line.localizedTitle);\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
         }
-        lines.append("Брутто;;;;\(Fmt.number(result.gross))")
+        lines.append(L("Брутто;;;;%@", Fmt.number(result.gross)))
         for tax in result.taxLines {
-            lines.append("\(tax.title);;;;\(Fmt.number(tax.amount))")
+            lines.append("\(tax.localizedTitle);;;;\(Fmt.number(tax.amount))")
         }
-        lines.append("На руки;;;;\(Fmt.number(result.net))")
+        lines.append(L("На руки;;;;%@", Fmt.number(result.net)))
         return lines.joined(separator: "\n")
     }
 
@@ -122,40 +122,40 @@ private struct ReportPage: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Netto").font(.system(size: 22, weight: .bold))
-                Text("отчёт за \(Fmt.month(month).lowercased())").font(.system(size: 16))
+                Text(L("отчёт за %@", Fmt.month(month).lowercased())).font(.system(size: 16))
                 Spacer()
-                Text(([data.job.name, data.job.position].compactMap { $0 } + ["\(Fmt.rate(data.job.hourlyRate))/ч"]).joined(separator: " · "))
+                Text(([data.job.name, data.job.position].compactMap { $0 } + [L("%@/ч", Fmt.rate(data.job.hourlyRate))]).joined(separator: " · "))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
             if isFirst {
                 HStack(spacing: 10) {
-                    summary("Часы", Fmt.hours(result.paidMinutes))
-                    summary("Брутто", Fmt.money(result.gross))
-                    summary("Удержано", Fmt.money(result.gross - result.net))
-                    summary("На руки", Fmt.money(result.net))
+                    summary(L("Часы"), Fmt.hours(result.paidMinutes))
+                    summary(L("Брутто"), Fmt.money(result.gross))
+                    summary(L("Удержано"), Fmt.money(result.gross - result.net))
+                    summary(L("На руки"), Fmt.money(result.net))
                 }
-                table(title: "Начислено", rows: result.lines.map { line in
-                    (line.title, line.minutes.map { Fmt.hours($0) } ?? "", Fmt.money(line.amount))
-                } + [("Брутто", "", Fmt.money(result.gross))])
-                table(title: "Удержано", rows: result.taxLines.map { ($0.title, "", Fmt.money($0.amount)) }
-                      + result.employerLines.map { ("Работодатель: \($0.title.lowercasedFirst)", "", Fmt.money($0.amount)) })
+                table(title: L("Начислено"), rows: result.lines.map { line in
+                    (line.localizedTitle, line.minutes.map { Fmt.hours($0) } ?? "", Fmt.money(line.amount))
+                } + [(L("Брутто"), "", Fmt.money(result.gross))])
+                table(title: L("Удержано"), rows: result.taxLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) }
+                      + result.employerLines.map { (L("Работодатель: %@", $0.localizedTitle.lowercasedFirst), "", Fmt.money($0.amount)) })
             }
-            Text("Смены").font(.system(size: 13, weight: .semibold))
+            Text(L("Смены")).font(.system(size: 13, weight: .semibold))
             VStack(spacing: 0) {
                 ForEach(shifts) { shift in
                     shiftRow(shift)
                     Divider()
                 }
                 if shifts.isEmpty {
-                    Text("Смен в этом месяце нет.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(L("Смен в этом месяце нет.")).font(.system(size: 11)).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
             HStack {
-                Text("Оценка Netto по правилам и ставкам \(String(result.paramsYear)) года. Источники — раздел «Законы и ставки».")
+                Text(L("Оценка Netto по правилам и ставкам %@ года. Источники — раздел «Законы и ставки».", String(result.paramsYear)))
                 Spacer()
-                Text("стр. \(pageNumber) из \(pageTotal)")
+                Text(L("стр. %@ из %@", pageNumber, pageTotal))
             }
             .font(.system(size: 9))
             .foregroundStyle(.secondary)
@@ -197,7 +197,7 @@ private struct ReportPage: View {
         return HStack {
             Text("\(Fmt.weekday(shift.start)) \(Fmt.shortDay(shift.start))").frame(width: 90, alignment: .leading)
             Text("\(Fmt.time(shift.start))–\(Fmt.time(end))").frame(width: 90, alignment: .leading)
-            Text(shift.closedBreakMinutes > 0 ? "перерыв \(shift.closedBreakMinutes) мин" : "").foregroundStyle(.secondary)
+            Text(shift.closedBreakMinutes > 0 ? L("перерыв %@ мин", shift.closedBreakMinutes) : "").foregroundStyle(.secondary)
             Spacer()
             Text(Fmt.hours(minutes)).frame(width: 60, alignment: .trailing)
             Text(Fmt.money(amount)).frame(width: 80, alignment: .trailing)

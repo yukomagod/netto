@@ -41,7 +41,7 @@ struct DocumentImportSheet: View {
                     Section {
                         HStack(spacing: 12) {
                             ProgressView()
-                            Text("Claude читает \(kind.title)… Обычно это 20–60 секунд.")
+                            Text(L("Claude читает %@… Обычно это 20–60 секунд.", kind.title))
                         }
                     }
                 } else if let pending, !settings.aiPrivacyAccepted {
@@ -53,10 +53,10 @@ struct DocumentImportSheet: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle(kind == .payslip ? "Из тлуша" : "Из договора")
+            .navigationTitle(kind == .payslip ? L("Из тлуша") : L("Из договора"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image]) { result in
                 guard case let .success(url) = result else { return }
@@ -82,31 +82,31 @@ struct DocumentImportSheet: View {
     private var sources: some View {
         Section {
             PhotosPicker(selection: $photo, matching: .images) {
-                Label("Выбрать фото", systemImage: "photo")
+                Label(L("Выбрать фото"), systemImage: "photo")
             }
             Button {
                 showFiles = true
             } label: {
-                Label("Выбрать файл (PDF или фото)", systemImage: "doc")
+                Label(L("Выбрать файл (PDF или фото)"), systemImage: "doc")
             }
         } header: {
-            Text(kind == .payslip ? "Тлуш за любой месяц" : "Договор с работодателем")
+            Text(kind == .payslip ? L("Тлуш за любой месяц") : L("Договор с работодателем"))
         } footer: {
             Text(KeychainStore.load() == nil
-                 ? "Сначала добавь ключ Claude в Настройках — без него документ не прочитать."
-                 : "Claude прочитает документ, а ты выберешь, что перенести в настройки. Стоит примерно $0.1–0.2.")
+                 ? L("Сначала добавь ключ Claude в Настройках — без него документ не прочитать.")
+                 : L("Claude прочитает документ, а ты выберешь, что перенести в настройки. Стоит примерно $0.1–0.2."))
         }
     }
 
     private func privacy(_ payload: DocumentPayload) -> some View {
         Section {
-            Text("Документ уйдёт в Claude (компания Anthropic) по твоему ключу, только чтобы его прочитать. Netto больше никуда его не отправляет и копию не хранит.")
-            Button("Понятно, отправить") {
+            Text(L("Документ уйдёт в Claude (компания Anthropic) по твоему ключу, только чтобы его прочитать. Netto больше никуда его не отправляет и копию не хранит."))
+            Button(L("Понятно, отправить")) {
                 settings.aiPrivacyAccepted = true
                 send(payload)
             }
         } header: {
-            Text("Перед отправкой")
+            Text(L("Перед отправкой"))
         }
     }
 
@@ -115,7 +115,7 @@ struct DocumentImportSheet: View {
         let fields = found.fields(job: job, tax: tax, calendar: calendar)
         Section {
             if fields.isEmpty {
-                Text("Всё, что есть в документе, уже совпадает с твоими настройками.")
+                Text(L("Всё, что есть в документе, уже совпадает с твоими настройками."))
             }
             ForEach(fields, id: \.self) { field in
                 let row = describe(field, found)
@@ -129,17 +129,17 @@ struct DocumentImportSheet: View {
                 }
             }
         } header: {
-            Text("Нашлось в документе")
+            Text(L("Нашлось в документе"))
         } footer: {
-            Text("Перенесётся только отмеченное. Потом всё можно поменять вручную.")
+            Text(L("Перенесётся только отмеченное. Потом всё можно поменять вручную."))
         }
         if !found.notes.isEmpty {
-            Section("Заметки Claude") {
+            Section(L("Заметки Claude")) {
                 ForEach(found.notes, id: \.self) { Text($0).font(.footnote) }
             }
         }
         Section {
-            Button("Применить") {
+            Button(L("Применить")) {
                 var newJob = job
                 var newTax = tax
                 found.apply(selected, job: &newJob, tax: &newTax, calendar: calendar)
@@ -199,47 +199,47 @@ struct DocumentImportSheet: View {
         func percent(_ value: Decimal?) -> String { value.map { "\(Fmt.number($0))%" } ?? "—" }
         switch field {
         case .employer:
-            return ("Название работы", job.name, found.employer ?? "—")
+            return (L("Название работы"), job.name, found.employer ?? "—")
         case .position:
-            return ("Должность", job.position ?? "—", found.position ?? "—")
+            return (L("Должность"), job.position ?? "—", found.position ?? "—")
         case .hourlyRate:
-            return ("Ставка в час", Fmt.rate(job.hourlyRate), found.hourlyRate.map { Fmt.rate($0) } ?? "—")
+            return (L("Ставка в час"), Fmt.rate(job.hourlyRate), found.hourlyRate.map { Fmt.rate($0) } ?? "—")
         case .creditPoints:
-            return ("Налоговые пункты (נקודות זיכוי)", Fmt.number(tax.creditPoints),
+            return (L("Налоговые пункты (נקודות זיכוי)"), Fmt.number(tax.creditPoints),
                     found.creditPoints.map { Fmt.number($0) } ?? "—")
         case .pension:
-            return ("Пенсия работника", percent(tax.pensionEmployeePercent), percent(found.pensionEmployeePercent))
+            return (L("Пенсия работника"), percent(tax.pensionEmployeePercent), percent(found.pensionEmployeePercent))
         case .keren:
-            return ("Керен иштальмут", percent(tax.kerenEmployeePercent), percent(found.kerenEmployeePercent))
+            return (L("Керен иштальмут"), percent(tax.kerenEmployeePercent), percent(found.kerenEmployeePercent))
         case .employmentStart:
-            return ("Начало работы", job.employmentStart.map { Fmt.fullDay($0) } ?? "—",
+            return (L("Начало работы"), job.employmentStart.map { Fmt.fullDay($0) } ?? "—",
                     found.startDate(calendar: calendar).map { Fmt.fullDay($0) } ?? "—")
         case .travel:
-            return ("Проезд", travelText(job.travel), found.travelRule.map(travelText) ?? "—")
+            return (L("Проезд"), travelText(job.travel), found.travelRule.map(travelText) ?? "—")
         case .overtimeTiers:
-            return ("Переработка", tiersText(job.overtimeTiers), found.tiers.map(tiersText) ?? "—")
+            return (L("Переработка"), tiersText(job.overtimeTiers), found.tiers.map(tiersText) ?? "—")
         case .restPercent:
-            return ("Шабат и праздники", percent(job.percents.rest), percent(found.restPercent))
+            return (L("Шабат и праздники"), percent(job.percents.rest), percent(found.restPercent))
         case .dailyGoal:
-            return ("Цель на день", goalText(job.dailyGoal), found.goal.map(goalText) ?? "—")
+            return (L("Цель на день"), goalText(job.dailyGoal), found.goal.map(goalText) ?? "—")
         }
     }
 
     private func travelText(_ rule: TravelRule) -> String {
         switch rule {
-        case .none: return "нет"
-        case let .perWorkDay(value): return "\(Fmt.money(value)) за день"
-        case let .perMonth(value): return "\(Fmt.money(value)) за месяц"
+        case .none: return L("нет")
+        case let .perWorkDay(value): return L("%@ за день", Fmt.money(value))
+        case let .perMonth(value): return L("%@ за месяц", Fmt.money(value))
         }
     }
 
     private func tiersText(_ tiers: [OvertimeTier]) -> String {
-        tiers.map { "\(Fmt.number($0.percent))% после \(Fmt.hm(minutes: $0.afterMinutes))" }.joined(separator: ", ")
+        tiers.map { L("%@% после %@", Fmt.number($0.percent), Fmt.hm(minutes: $0.afterMinutes)) }.joined(separator: ", ")
     }
 
     private func goalText(_ goal: DailyGoal) -> String {
         switch goal {
-        case let .hours(minutes): return "\(Fmt.hm(minutes: minutes)) ч"
+        case let .hours(minutes): return L("%@ ч", Fmt.hm(minutes: minutes))
         case let .money(value): return Fmt.money(value)
         }
     }

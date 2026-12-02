@@ -47,10 +47,10 @@ struct TodayView: View {
                 .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Сегодня")
+            .navigationTitle(L("Сегодня"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Text("\(model.data.job.name) · \(Fmt.rate(model.data.job.hourlyRate))/ч")
+                    Text(L("%@ · %@/ч", model.data.job.name, Fmt.rate(model.data.job.hourlyRate)))
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -64,8 +64,8 @@ struct TodayView: View {
                 StartTimeSheet()
                     .presentationDetents([.medium])
             }
-            .alert("Смена уже записана", isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })) {
-                Button("Понятно", role: .cancel) {}
+            .alert(L("Смена уже записана"), isPresented: Binding(get: { startError != nil }, set: { if !$0 { startError = nil } })) {
+                Button(L("Понятно"), role: .cancel) {}
             } message: {
                 Text(startError ?? "")
             }
@@ -86,11 +86,11 @@ struct TodayView: View {
                 VStack(spacing: 12) {
                     HStack {
                         Circle().fill(model.isOnBreak ? Palette.ot1 : Palette.positive).frame(width: 8, height: 8)
-                        Text(model.isOnBreak ? "Перерыв" : "Идёт смена · с \(Fmt.time(shift.start))")
+                        Text(model.isOnBreak ? L("Перерыв") : L("Идёт смена · с %@", Fmt.time(shift.start)))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(model.isOnBreak ? Palette.ot1 : Palette.positive)
                         Spacer()
-                        Button("Изменить") { editingStart = true }
+                        Button(L("Изменить")) { editingStart = true }
                             .font(.subheadline.weight(.semibold))
                     }
                     ShiftRing(arcs: status.arcs, reveal: revealed ? 1 : 0) {
@@ -108,8 +108,8 @@ struct TodayView: View {
                     }
                     .frame(width: 188, height: 188)
                     HStack(spacing: 10) {
-                        stat("Заработано", Fmt.money(status.earned), color: .primary, id: "earnedNow")
-                        stat("Ставка сейчас", status.rateLabel, color: status.rateColor, id: "rateNow")
+                        stat(L("Заработано"), Fmt.money(status.earned), color: .primary, id: "earnedNow")
+                        stat(L("Ставка сейчас"), status.rateLabel, color: status.rateColor, id: "rateNow")
                     }
                     Label(status.nextEvent, systemImage: "bell")
                         .font(.footnote)
@@ -117,13 +117,13 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("nextEventText")
                     HStack(spacing: 10) {
-                        Button(model.isOnBreak ? "Вернуться" : "Перерыв") {
+                        Button(model.isOnBreak ? L("Вернуться") : L("Перерыв")) {
                             model.toggleBreak()
                             LiveActivityController.shared.syncSoon(model: model)
                         }
                         .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
                         .accessibilityIdentifier("breakButton")
-                        Button("Закончить") {
+                        Button(L("Закончить")) {
                             model.endShift()
                             LiveActivityController.shared.syncSoon(model: model)
                         }
@@ -139,7 +139,7 @@ struct TodayView: View {
                         do {
                             try model.startShift()
                         } catch {
-                            startError = "Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены»."
+                            startError = L("Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены».")
                             return
                         }
                         Task {
@@ -150,7 +150,7 @@ struct TodayView: View {
                     } label: {
                         VStack(spacing: 10) {
                             Image(systemName: "play.fill").font(.system(size: 36))
-                            Text("Начать смену").font(.headline)
+                            Text(L("Начать смену")).font(.headline)
                         }
                         .foregroundStyle(.white)
                         .frame(width: 176, height: 176)
@@ -158,13 +158,13 @@ struct TodayView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("startShiftButton")
-                    Text("Нажми, когда начал работать")
+                    Text(L("Нажми, когда начал работать"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 10) {
-                        Button("+ Вручную") { newShift = defaultNewShift() }
+                        Button(L("+ Вручную")) { newShift = defaultNewShift() }
                             .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
-                        Button("Как вчера") { newShift = likeLastShift() }
+                        Button(L("Как вчера")) { newShift = likeLastShift() }
                             .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
                     }
                 }
@@ -204,13 +204,13 @@ struct TodayView: View {
                         Text("\(Fmt.month(currentMonth)) · \(Fmt.hours(result.paidMinutes))")
                             .font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text("брутто \(Fmt.money(result.gross)) ›")
+                        Text(L("брутто %@ ›", Fmt.money(result.gross)))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("≈ \(Fmt.money(result.net))").font(.title2.bold())
-                        Text("на руки").font(.footnote).foregroundStyle(.secondary)
+                        Text(L("на руки")).font(.footnote).foregroundStyle(.secondary)
                     }
                     GeometryReader { geo in
                         HStack(spacing: 2) {
@@ -243,7 +243,7 @@ struct TodayView: View {
                     .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(Fmt.time(shift.start)) – \(Fmt.time(end))").font(.subheadline.weight(.semibold))
-                        Text("Последняя смена").font(.footnote).foregroundStyle(.secondary)
+                        Text(L("Последняя смена")).font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Text(Fmt.money(amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
@@ -259,9 +259,9 @@ struct TodayView: View {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.ot1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(days == 0 ? "Подпись истекает сегодня" : "Подпись истекает через \(days) дн.")
+                    Text(days == 0 ? L("Подпись истекает сегодня") : L("Подпись истекает через %@ дн.", days))
                         .font(.subheadline.weight(.semibold))
-                    Text("Открой AltStore и нажми Refresh All").font(.footnote).foregroundStyle(.secondary)
+                    Text(L("Открой AltStore и нажми Refresh All")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("AltStore") {
@@ -306,23 +306,23 @@ struct StartTimeSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                DatePicker("Начало смены", selection: $start, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+                DatePicker(L("Начало смены"), selection: $start, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
             }
-            .navigationTitle("Когда начал")
+            .navigationTitle(L("Когда начал"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Готово") {
+                    Button(L("Готово")) {
                         do {
                             try model.setActiveStart(start)
                             LiveActivityController.shared.syncSoon(model: model)
                             dismiss()
                         } catch {
-                            self.error = "В это время уже есть другая смена — часы посчитались бы дважды."
+                            self.error = L("В это время уже есть другая смена — часы посчитались бы дважды.")
                         }
                     }
                 }

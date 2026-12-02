@@ -32,8 +32,8 @@ final class NotificationScheduler {
     }
 
     func scheduleRefreshReminder(at date: Date) {
-        schedule(id: Self.refreshID, at: date, title: "Открой Netto",
-                 body: "Чтобы таймер смены остался на экране блокировки, открой приложение или нажми «Продлить».")
+        schedule(id: Self.refreshID, at: date, title: L("Открой Netto"),
+                 body: L("Чтобы таймер смены остался на экране блокировки, открой приложение или нажми «Продлить»."))
     }
 
     func cancelRefreshReminder() {
@@ -41,7 +41,7 @@ final class NotificationScheduler {
     }
 
     func scheduleSigningReminder(expiry: Date) {
-        schedule(id: Self.signingID, at: expiry.addingTimeInterval(-86_400), title: "Подпись Netto истекает завтра",
-                 body: "Открой AltStore и нажми Refresh All, если ПК с AltServer давно не включался.")
+        schedule(id: Self.signingID, at: expiry.addingTimeInterval(-86_400), title: L("Подпись Netto истекает завтра"),
+                 body: L("Открой AltStore и нажми Refresh All, если ПК с AltServer давно не включался."))
     }
 }

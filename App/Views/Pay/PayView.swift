@@ -16,19 +16,19 @@ struct PayView: View {
                     HStack {
                         Button { month = month.adding(months: -1) } label: { Image(systemName: "chevron.left") }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Предыдущий месяц")
+                            .accessibilityLabel(L("Предыдущий месяц"))
                         Spacer()
                         Text(Fmt.month(month)).font(.headline)
                         Spacer()
                         Button { month = month.adding(months: 1) } label: { Image(systemName: "chevron.right") }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Следующий месяц")
+                            .accessibilityLabel(L("Следующий месяц"))
                     }
                     hero(result)
                 }
                 if result.paramsAreFallback {
                     Section {
-                        Label("Ставки \(String(month.year)) ещё не опубликованы — считаем по \(String(result.paramsYear))",
+                        Label(L("Ставки %@ ещё не опубликованы — считаем по %@", String(month.year), String(result.paramsYear)),
                               systemImage: "info.circle")
                             .font(.footnote)
                     }
@@ -38,63 +38,63 @@ struct PayView: View {
                         PayLineRow(line: line)
                     }
                     HStack {
-                        Text("Брутто").font(.headline)
+                        Text(L("Брутто")).font(.headline)
                         Spacer()
                         Text(Fmt.money(result.gross)).font(.headline).monospacedDigit()
                     }
                 } header: {
-                    Text("Начислено")
+                    Text(L("Начислено"))
                 }
                 Section {
                     ForEach(result.taxLines) { line in
-                        deduction(line.title, line.amount, color: Palette.deduction(line.id), note: line.note, fact: line.factID)
+                        deduction(line.localizedTitle, line.amount, color: Palette.deduction(line.id), note: line.localizedNote, fact: line.factID)
                     }
                     if result.taxLines.isEmpty {
-                        Text("Удержаний нет").foregroundStyle(.secondary)
+                        Text(L("Удержаний нет")).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("Удержано")
+                    Text(L("Удержано"))
                 } footer: {
                     if result.country == .israel && !result.pensionActive {
-                        Text("Пенсия в этом месяце ещё не удерживается: без прежнего фонда она начинается с 7-го месяца работы.")
+                        Text(L("Пенсия в этом месяце ещё не удерживается: без прежнего фонда она начинается с 7-го месяца работы."))
                     }
                 }
                 if !result.employerLines.isEmpty {
-                    Section("Работодатель дополнительно") {
+                    Section(L("Работодатель дополнительно")) {
                         ForEach(result.employerLines) { line in
-                            row(line.title, line.amount)
+                            row(line.localizedTitle, line.amount)
                         }
                     }
                 }
                 Section {
                     ShareLink(item: MonthReportFile(month: month, data: model.data, result: result),
-                              preview: SharePreview("Отчёт Netto · \(Fmt.month(month))", image: Image(systemName: "doc.richtext"))) {
-                        Label("Отчёт PDF", systemImage: "doc.richtext")
+                              preview: SharePreview(L("Отчёт Netto · %@", Fmt.month(month)), image: Image(systemName: "doc.richtext"))) {
+                        Label(L("Отчёт PDF"), systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("exportPDF")
                     ShareLink(item: MonthCSVFile(month: month, result: result),
-                              preview: SharePreview("Таблица Netto · \(Fmt.month(month))", image: Image(systemName: "tablecells"))) {
-                        Label("Таблица CSV", systemImage: "tablecells")
+                              preview: SharePreview(L("Таблица Netto · %@", Fmt.month(month)), image: Image(systemName: "tablecells"))) {
+                        Label(L("Таблица CSV"), systemImage: "tablecells")
                     }
                     .accessibilityIdentifier("exportCSV")
                 } header: {
-                    Text("Отчёт за месяц")
+                    Text(L("Отчёт за месяц"))
                 } footer: {
-                    Text("PDF: итоги, начисления, удержания и все смены. Это оценка по правилам и ставкам из раздела «Законы и ставки».")
+                    Text(L("PDF: итоги, начисления, удержания и все смены. Это оценка по правилам и ставкам из раздела «Законы и ставки»."))
                 }
             }
-            .navigationTitle("Зарплата")
+            .navigationTitle(L("Зарплата"))
             .navigationDestination(for: String.self) { id in LawsView(focus: id) }
         }
     }
 
     private func hero(_ result: MonthResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("На руки, оценка").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            Text(L("На руки, оценка")).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             Text(Fmt.money(result.net))
                 .font(.system(size: 36, weight: .bold).monospacedDigit())
                 .accessibilityIdentifier("monthNet")
-            Text("брутто \(Fmt.money(result.gross)) · удержано \(Fmt.money(result.gross - result.net))")
+            Text(L("брутто %@ · удержано %@", Fmt.money(result.gross), Fmt.money(result.gross - result.net)))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             GeometryReader { geo in
@@ -123,7 +123,7 @@ struct PayView: View {
                 Text(title).font(.subheadline.weight(.semibold))
                 if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
                 if let fact {
-                    NavigationLink(value: fact) { Text("Правило →").font(.caption.weight(.semibold)) }
+                    NavigationLink(value: fact) { Text(L("Правило →")).font(.caption.weight(.semibold)) }
                 }
             }
             Spacer()
@@ -152,17 +152,17 @@ struct PayLineRow: View {
     var body: some View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(line.formula).font(.footnote.monospacedDigit())
-                Text("Смен: \(line.shiftIDs.count)").font(.caption).foregroundStyle(.secondary)
+                Text(line.localizedFormula).font(.footnote.monospacedDigit())
+                Text(L("Смен: %@", line.shiftIDs.count)).font(.caption).foregroundStyle(.secondary)
                 if let fact = line.factID {
-                    NavigationLink(value: fact) { Text("Правило →").font(.caption.weight(.semibold)) }
+                    NavigationLink(value: fact) { Text(L("Правило →")).font(.caption.weight(.semibold)) }
                 }
             }
         } label: {
             HStack(spacing: 10) {
                 Circle().fill(Palette.color(line.category)).frame(width: 10, height: 10)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(line.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(line.localizedTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                     if let minutes = line.minutes {
                         Text(Fmt.hours(minutes)).font(.caption).foregroundStyle(.secondary)
                     }

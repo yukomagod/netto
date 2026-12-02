@@ -36,17 +36,17 @@ struct ShiftsView: View {
                     HStack {
                         Button { month = month.adding(months: -1) } label: { Image(systemName: "chevron.left") }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Предыдущий месяц")
+                            .accessibilityLabel(L("Предыдущий месяц"))
                         Spacer()
                         Text(Fmt.month(month)).font(.headline)
                         Spacer()
                         Button { month = month.adding(months: 1) } label: { Image(systemName: "chevron.right") }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel("Следующий месяц")
+                            .accessibilityLabel(L("Следующий месяц"))
                     }
                 }
                 if let active = model.activeShift, model.calendar.yearMonth(active.start) == month {
-                    Section("Сейчас") {
+                    Section(L("Сейчас")) {
                         Button { editing = EditRequest(shift: active, isNew: false) } label: {
                             ShiftRow(shift: active, among: model.data.shifts, rules: model.data.job, calendar: model.calendar)
                         }
@@ -55,7 +55,7 @@ struct ShiftsView: View {
                 }
                 if groups.isEmpty {
                     Section {
-                        Text("Смен в этом месяце нет. Нажми «+», чтобы добавить.")
+                        Text(L("Смен в этом месяце нет. Нажми «+», чтобы добавить."))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -68,27 +68,27 @@ struct ShiftsView: View {
                             .accessibilityIdentifier("shiftRow-\(shift.id.uuidString)")
                             .swipeActions {
                                 Button(role: .destructive) { model.delete(shift.id) } label: {
-                                    Label("Удалить", systemImage: "trash")
+                                    Label(L("Удалить"), systemImage: "trash")
                                 }
                             }
                         }
                     }
                 }
             }
-            .navigationTitle("Смены")
+            .navigationTitle(L("Смены"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { editing = EditRequest(shift: newShift(), isNew: true) } label: {
-                            Label("Добавить смену", systemImage: "plus")
+                            Label(L("Добавить смену"), systemImage: "plus")
                         }
                         Button { importing = true } label: {
-                            Label("Импорт из другого приложения", systemImage: "square.and.arrow.down")
+                            Label(L("Импорт из другого приложения"), systemImage: "square.and.arrow.down")
                         }
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .accessibilityLabel("Добавить смену")
+                    .accessibilityLabel(L("Добавить смену"))
                 }
             }
             .sheet(item: $editing) { request in
@@ -129,20 +129,20 @@ struct ShiftRow: View {
             .frame(width: 40, height: 40)
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(Fmt.time(shift.start)) – \(shift.end.map(Fmt.time) ?? "сейчас")")
+                Text("\(Fmt.time(shift.start)) – \(shift.end.map(Fmt.time) ?? L("сейчас"))")
                     .font(.subheadline.weight(.semibold))
                 HStack(spacing: 6) {
                     Text(Fmt.hours(paid))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if overtime > 0 {
-                        Badge(text: "переработка", color: Palette.ot1)
+                        Badge(text: L("переработка"), color: Palette.ot1)
                     }
                     if shabbat > 0 {
-                        Badge(text: "шабат", color: Palette.rest)
+                        Badge(text: L("шабат"), color: Palette.rest)
                     }
                     if status.isNight {
-                        Badge(text: "ночь", color: Palette.night)
+                        Badge(text: L("ночь"), color: Palette.night)
                     }
                 }
                 .lineLimit(1)

@@ -26,7 +26,7 @@ struct LaunchView: View {
                 VStack(spacing: 2) {
                     Text("Netto")
                         .font(.system(size: 34, weight: .bold))
-                    Text("сколько на руки — и честно ли")
+                    Text(L("сколько на руки — и честно ли"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

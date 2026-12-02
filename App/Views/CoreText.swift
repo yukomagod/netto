@@ -1,0 +1,95 @@
+import Foundation
+import NettoCore
+
+/// Тексты из ядра (NettoCore) написаны по-русски. Здесь они переводятся при показе:
+/// заголовки и правила — через таблицы, строки с числами — через шаблоны с %@.
+enum CoreText {
+    /// Шаблон строки ядра: регулярное выражение с группами и ключ перевода с теми же местами под %@.
+    private struct Pattern {
+        let regex: NSRegularExpression
+        let key: String
+    }
+
+    private static func pattern(_ regex: String, _ key: String) -> Pattern {
+        Pattern(regex: try! NSRegularExpression(pattern: "^" + regex + "$"), key: key)
+    }
+
+    private static let patterns: [Pattern] = [
+        pattern(#"шкала − (.+) נקודות זיכוי − кредит за пенсию (.+) ₪"#, "шкала − %@ נקודות זיכוי − кредит за пенсию %@ ₪"),
+        pattern(#"от базы (.+) ₪"#, "от базы %@ ₪"),
+        pattern(#"код (.+), Шотландия"#, "код %@, Шотландия"),
+        pattern(#"код (.+)"#, "код %@"),
+        pattern(#"с учётом льготы (.+) ₴"#, "с учётом льготы %@ ₴"),
+        pattern(#"таблицы IRS 2026, W-4: (.+)"#, "таблицы IRS 2026, W-4: %@"),
+        pattern(#"Пенсия (.+)%"#, "Пенсия %@%")
+    ]
+
+    /// Перевод строки ядра: точное совпадение в таблице, иначе шаблон с числами, иначе как есть.
+    static func text(_ source: String) -> String {
+        if L10n.language == .ru { return source }
+        if let found = L10n.translation(source) { return found }
+        let range = NSRange(source.startIndex..., in: source)
+        for item in patterns {
+            guard let match = item.regex.firstMatch(in: source, range: range) else { continue }
+            var captured: [String] = []
+            for index in 1..<match.numberOfRanges {
+                guard let part = Range(match.range(at: index), in: source) else { continue }
+                captured.append(number(String(source[part])))
+            }
+            return L10n.format(L10n.text(item.key), captured)
+        }
+        return source
+    }
+
+    /// Десятичная запятая ядра → точка в английском.
+    private static func number(_ value: String) -> String {
+        guard L10n.language == .en else { return value }
+        return value.replacingOccurrences(of: #"(\d),(\d{1,2})(?!\d)"#, with: "$1.$2", options: .regularExpression)
+    }
+
+    /// Название начисления: из категории и процента, чтобы не переводить готовую строку.
+    static func payTitle(_ category: PayCategory, percent: Decimal) -> String {
+        let p = Fmt.number(percent)
+        switch category {
+        case .base: return L("Обычные часы")
+        case .ot125, .ot150: return L("Переработка %@%", p)
+        case .rest150: return L("Шабат и праздники %@%", p)
+        case .rest175, .rest200: return L("Переработка в шабат %@%", p)
+        case .nightBonus: return L("Ночная надбавка %@%", p)
+        case .hashlama: return L("Доплата до минимума (השלמה)")
+        case .travel: return L("Проезд")
+        case .extra: return L("Доплата")
+        }
+    }
+}
+
+extension PayLine {
+    /// Разовая доплата называется так, как её ввёл пользователь.
+    var localizedTitle: String {
+        category == .extra ? title : CoreText.payTitle(category, percent: percent ?? 0)
+    }
+
+    /// В формуле цифры не меняются, переводятся только единицы.
+    var localizedFormula: String {
+        if L10n.language == .ru { return formula }
+        var text = formula
+        text = text.replacingOccurrences(of: " ч × ", with: " " + L("ч") + " × ")
+        text = text.replacingOccurrences(of: " дн. × ", with: " " + L("дн.") + " × ")
+        return CoreText.text(text)
+    }
+}
+
+extension DeductionLine {
+    var localizedTitle: String { CoreText.text(title) }
+    var localizedNote: String? { note.map { CoreText.text($0) } }
+}
+
+extension LegalFact {
+    var localizedTitle: String { CoreText.text(title) }
+    var localizedValue: String { CoreText.text(value) }
+    var localizedEffective: String { CoreText.text(effective) }
+}
+
+extension SourceRef {
+    var localizedTitle: String { CoreText.text(title) }
+}

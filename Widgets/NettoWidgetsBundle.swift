@@ -17,9 +17,10 @@ struct ShiftLiveActivity: Widget {
                 .activityBackgroundTint(Color.black.opacity(0.78))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            DynamicIsland {
+            L10n.apply(code: context.attributes.language)
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Смена", systemImage: "clock.fill")
+                    Label(L("Смена"), systemImage: "clock.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.green)
                 }
@@ -38,11 +39,11 @@ struct ShiftLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 8) {
                         Button(intent: ToggleBreakIntent()) {
-                            Text(context.state.pausedAt == nil ? "Перерыв" : "Вернуться").frame(maxWidth: .infinity)
+                            Text(context.state.pausedAt == nil ? L("Перерыв") : L("Вернуться")).frame(maxWidth: .infinity)
                         }
                         .tint(.gray)
                         Button(intent: EndShiftIntent()) {
-                            Text("Закончить").frame(maxWidth: .infinity)
+                            Text(L("Закончить")).frame(maxWidth: .infinity)
                         }
                         .tint(.blue)
                     }

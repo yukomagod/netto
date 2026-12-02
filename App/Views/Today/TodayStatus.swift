@@ -57,10 +57,10 @@ struct TodayStatus {
         self.arcs = arcs
 
         if let goalAt, goalAt > now {
-            caption = "до цели " + Fmt.hm(seconds: Int(goalAt.timeIntervalSince(now)))
+            caption = L("до цели ") + Fmt.hm(seconds: Int(goalAt.timeIntervalSince(now)))
         } else {
             let over = max(0, paid - goalMinutes)
-            caption = "Цель выполнена · +" + Fmt.hm(minutes: over)
+            caption = L("Цель выполнена · +") + Fmt.hm(minutes: over)
         }
 
         func percent(_ category: PayCategory) -> Decimal {
@@ -71,24 +71,24 @@ struct TodayStatus {
             rateLabel = "\(Fmt.number(p))% · \(Fmt.rate(rules.hourlyRate * p / 100))"
             rateColor = Palette.color(current)
         } else {
-            rateLabel = "перерыв"
+            rateLabel = L("перерыв")
             rateColor = .secondary
         }
 
         if status.current == nil {
-            nextEvent = "Перерыв: время не оплачивается"
+            nextEvent = L("Перерыв: время не оплачивается")
         } else if let change = status.nextChange {
             let p = Fmt.number(percent(change.category))
             switch change.category {
             case .rest150:
-                nextEvent = "В \(Fmt.time(change.at)) начнётся шабат — ставка \(p)%"
+                nextEvent = L("В %@ начнётся шабат — ставка %@%", Fmt.time(change.at), p)
             default:
-                nextEvent = "В \(Fmt.time(change.at)) ставка станет \(p)%"
+                nextEvent = L("В %@ ставка станет %@%", Fmt.time(change.at), p)
             }
         } else if let current = status.current, current != .base {
-            nextEvent = "Ставка \(Fmt.number(percent(current)))% до конца смены"
+            nextEvent = L("Ставка %@% до конца смены", Fmt.number(percent(current)))
         } else {
-            nextEvent = "Ставка не изменится до конца смены"
+            nextEvent = L("Ставка не изменится до конца смены")
         }
     }
 }
