@@ -4,9 +4,8 @@ import XCTest
 final class DaySplitterTests: XCTestCase {
     let c = IsraelCalendar.shared
 
-    private func rules(_ week: WeekType = .fiveDay, hashlama: Int = 0) -> JobRules {
+    private func rules(hashlama: Int = 0) -> JobRules {
         var r = JobRules(hourlyRate: 45)
-        r.weekType = week
         r.hashlamaMinMinutes = hashlama
         return r
     }
@@ -58,9 +57,16 @@ final class DaySplitterTests: XCTestCase {
         XCTAssertEqual(days[4].minutes, [.base: 456, .ot125: 60])
     }
 
-    func testSixDayFriday() {
-        let days = daily([shift(2026, 11, 13, 8, 0, to: 13, 16, 0)], rules(.sixDay))
+    func testCustomOvertimeThreshold() {
+        var r = rules()
+        r.overtimeTiers = [OvertimeTier(afterMinutes: 420, percent: 125), OvertimeTier(afterMinutes: 540, percent: 150)]
+        let days = daily([shift(2026, 11, 13, 8, 0, to: 13, 16, 0)], r)
         XCTAssertEqual(days[0].minutes, [.base: 420, .ot125: 60])
+    }
+
+    func testDefaultTiersFollowTheLaw() {
+        let r = JobRules(hourlyRate: 45)
+        XCTAssertEqual(r.overtimeTiers, [OvertimeTier(afterMinutes: 516, percent: 125), OvertimeTier(afterMinutes: 636, percent: 150)])
     }
 
     func testHashlama() {

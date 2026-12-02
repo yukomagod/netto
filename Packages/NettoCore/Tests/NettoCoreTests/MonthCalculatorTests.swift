@@ -59,6 +59,16 @@ final class MonthCalculatorTests: XCTestCase {
         XCTAssertTrue(nov.pensionActive)
     }
 
+    func testCustomOvertimePercents() {
+        var data = AppData(job: JobRules(hourlyRate: 45))
+        data.job.overtimeTiers = [OvertimeTier(afterMinutes: 516, percent: 140), OvertimeTier(afterMinutes: 636, percent: 175)]
+        data.shifts = [Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 19, 30), breakMinutes: 30)]
+        let r = MonthCalculator.calculate(month: november, data: data, now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertEqual(amount(r, .ot125), d("126.00"))
+        XCTAssertEqual(amount(r, .ot150), d("31.50"))
+        XCTAssertEqual(r.lines.first { $0.category == .ot125 }?.title, "Переработка 140%")
+    }
+
     func testNonIsraeliTax() {
         var data = baseData()
         data.tax.applyIsraeliTax = false
