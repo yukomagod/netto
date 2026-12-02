@@ -11,7 +11,8 @@ concurrency:
 
 jobs:
   core:
-    runs-on: macos-latest
+    # Intel: очередь на маки Apple Silicon у GitHub бывает часами.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +77,34 @@ jobs:
           name: logs
           path: '*.log'
           if-no-files-found: ignore
+
+  # Сборка для iPhone — своей машиной, параллельно с тестами: файл готов через ~8 минут, а не после UI-тестов.
+  ipa:
+    # Две машины сразу (Intel и Apple Silicon): какая раньше получит место в очереди — та и даст файл.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            artifact: Netto-ipa-intel
+          - os: macos-latest
+            artifact: Netto-ipa
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Tools
+        run: |
+          brew install xcodegen
+          command -v xcbeautify || brew install xcbeautify
+      - name: App icon
+        run: swift tools/ci/make_icon.swift App/Assets.xcassets
+      - name: Generate project
+        run: xcodegen generate
       - name: Build unsigned IPA
         run: |
           set -o pipefail
@@ -91,6 +120,6 @@ jobs:
           unzip -l Netto.ipa | grep -E "Payload/Netto.app/Netto$|NettoWidgets.appex/$" || (echo "IPA is missing the app binary or the widget extension" && exit 1)
       - uses: actions/upload-artifact@v4
         with:
-          name: Netto-ipa
+          name: ${{ matrix.artifact }}
           path: Netto.ipa
           retention-days: 30
