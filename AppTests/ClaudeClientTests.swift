@@ -1,0 +1,74 @@
+import UIKit
+import XCTest
+import NettoCore
+@testable import Netto
+
+/// Запрос к Claude и разбор ответа — без сети и без настоящих документов.
+final class ClaudeClientTests: XCTestCase {
+    private func object(_ data: Data) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private func firstBlock(_ body: [String: Any]) throws -> [String: Any] {
+        let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+        let content = try XCTUnwrap(messages.first?["content"] as? [[String: Any]])
+        return try XCTUnwrap(content.first)
+    }
+
+    func testPDFGoesAsDocumentWithSchema() throws {
+        let body = try object(ClaudeClient.body(.pdf(Data("%PDF-1.4".utf8)), kind: .payslip))
+        XCTAssertEqual(body["model"] as? String, "claude-opus-5-5")
+        let block = try firstBlock(body)
+        XCTAssertEqual(block["type"] as? String, "document")
+        XCTAssertEqual((block["source"] as? [String: Any])?["media_type"] as? String, "application/pdf")
+        let format = try XCTUnwrap((body["output_config"] as? [String: Any])?["format"] as? [String: Any])
+        XCTAssertEqual(format["type"] as? String, "json_schema")
+        let schema = try XCTUnwrap(format["schema"] as? [String: Any])
+        XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
+        XCTAssertTrue((schema["required"] as? [String] ?? []).contains("hourly_rate"))
+    }
+
+    func testPhotoGoesAsJPEGImage() throws {
+        let block = try firstBlock(object(ClaudeClient.body(.jpeg(Data([0xFF, 0xD8])), kind: .contract)))
+        XCTAssertEqual(block["type"] as? String, "image")
+        XCTAssertEqual((block["source"] as? [String: Any])?["media_type"] as? String, "image/jpeg")
+    }
+
+    func testRequestHeaders() throws {
+        let request = try ClaudeClient.request(.jpeg(Data([0xFF])), kind: .contract, key: "test-key")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-api-key"), "test-key")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-version"), "2026-10-21")
+    }
+
+    func testAnswerAfterThinkingIsParsed() throws {
+        let inner = #"{"document_kind":"payslip","period":"2026-10","employer":null,"position_original":null,"position_ru":"Кладовщик","hourly_rate":48.5,"credit_points":2.25,"pension_employee_percent":null,"keren_employee_percent":null,"employment_start":null,"travel_per_day":null,"travel_per_month":null,"overtime_tiers":null,"rest_percent":null,"daily_hours":null,"notes":[]}"#
+        let response: [String: Any] = [
+            "stop_reason": "end_turn",
+            "content": [["type": "thinking", "thinking": "…"], ["type": "text", "text": inner]]
+        ]
+        let found = try ClaudeClient.suggestion(from: JSONSerialization.data(withJSONObject: response))
+        XCTAssertEqual(found.creditPoints, Decimal(string: "2.25"))
+        XCTAssertEqual(found.position, "Кладовщик")
+    }
+
+    func testErrorsAreExplained() throws {
+        let refusal = try JSONSerialization.data(withJSONObject: ["stop_reason": "refusal", "content": [] as [Any]])
+        XCTAssertThrowsError(try ClaudeClient.suggestion(from: refusal)) { XCTAssertEqual($0 as? ClaudeError, .refused) }
+        XCTAssertEqual(ClaudeClient.error(status: 401), .invalidKey)
+        XCTAssertEqual(ClaudeClient.error(status: 429), .rateLimited)
+        XCTAssertEqual(ClaudeClient.error(status: 529), .overloaded)
+        XCTAssertNil(ClaudeClient.error(status: 200))
+    }
+
+    func testPhotoIsShrunk() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 4000, height: 3000), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4000, height: 3000))
+        }
+        let shrunk = try XCTUnwrap(UIImage(data: XCTUnwrap(ImagePrep.jpeg(image))))
+        XCTAssertEqual(max(shrunk.size.width * shrunk.scale, shrunk.size.height * shrunk.scale), 1600)
+    }
+}

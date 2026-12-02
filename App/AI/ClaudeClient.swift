@@ -1,0 +1,222 @@
+import Foundation
+import NettoCore
+
+/// Что прислать Claude: PDF как документ или фото как JPEG.
+enum DocumentPayload: Equatable {
+    case pdf(Data)
+    case jpeg(Data)
+
+    var size: Int {
+        switch self {
+        case let .pdf(data), let .jpeg(data): return data.count
+        }
+    }
+}
+
+enum DocumentKind: String, Identifiable {
+    case payslip
+    case contract
+
+    var id: String { rawValue }
+    var title: String { self == .payslip ? "тлуш" : "договор" }
+}
+
+/// Ошибки чтения документа — каждая с понятным текстом и тем, что делать.
+enum ClaudeError: Error, Equatable {
+    case noKey
+    case invalidKey
+    case billing
+    case rateLimited
+    case overloaded
+    case network
+    case refused
+    case unreadable
+    case wrongDocument
+    case tooLarge
+    case server(Int)
+
+    var message: String {
+        switch self {
+        case .noKey: return "Нет ключа Claude. Добавь его в Настройках, раздел «Ключ Claude»."
+        case .invalidKey: return "Ключ не подошёл. Проверь его на console.anthropic.com и вставь заново."
+        case .billing: return "На балансе Claude закончились деньги. Пополни его на console.anthropic.com."
+        case .rateLimited: return "Слишком много запросов. Подожди минуту и попробуй снова."
+        case .overloaded: return "Claude сейчас перегружен. Попробуй через пару минут."
+        case .network: return "Нет связи с интернетом. Проверь сеть и попробуй снова."
+        case .refused: return "Claude не стал читать этот документ. Попробуй другое фото или PDF."
+        case .unreadable: return "Не получилось прочитать документ. Сфотографируй ровнее, целиком и при хорошем свете."
+        case .wrongDocument: return "Это не похоже на нужный документ. Проверь, что выбран тлуш или договор."
+        case .tooLarge: return "Файл слишком большой. Пришли PDF поменьше или фото."
+        case let .server(code): return "Ошибка на стороне Claude (\(code)). Попробуй позже."
+        }
+    }
+}
+
+/// Чтение тлуша и договора через Claude Messages API (REST: официального Swift SDK нет).
+/// Ответ — строго по JSON-схеме; документ уходит только по нажатию пользователя и с его ключом.
+enum ClaudeClient {
+    static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+    static let model = "claude-opus-5-5"
+    static let apiVersion = "2026-10-21"
+    static let maxBytes = 20_000_000
+
+    static func read(_ document: DocumentPayload, kind: DocumentKind, key: String?,
+                     session: URLSession = .shared) async throws -> DocumentSuggestion {
+        guard let key, !key.isEmpty else { throw ClaudeError.noKey }
+        guard document.size <= maxBytes else { throw ClaudeError.tooLarge }
+        let request = try request(document, kind: kind, key: key)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw ClaudeError.network
+        }
+        if let failure = Self.error(status: (response as? HTTPURLResponse)?.statusCode ?? 0) {
+            throw failure
+        }
+        return try Self.suggestion(from: data)
+    }
+
+    static func request(_ document: DocumentPayload, kind: DocumentKind, key: String) throws -> URLRequest {
+        var request = URLRequest(url: endpoint, timeoutInterval: 180)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        request.setValue(apiVersion, forHTTPHeaderField: "anthropic-version")
+        request.httpBody = try body(document, kind: kind)
+        return request
+    }
+
+    static func body(_ document: DocumentPayload, kind: DocumentKind) throws -> Data {
+        let block: [String: Any]
+        switch document {
+        case let .pdf(data):
+            block = ["type": "document",
+                     "source": ["type": "base64", "media_type": "application/pdf", "data": data.base64EncodedString()]]
+        case let .jpeg(data):
+            block = ["type": "image",
+                     "source": ["type": "base64", "media_type": "image/jpeg", "data": data.base64EncodedString()]]
+        }
+        let body: [String: Any] = [
+            "model": model,
+            "max_tokens": 16000,
+            "system": systemPrompt,
+            "output_config": ["format": ["type": "json_schema", "schema": schema]],
+            "messages": [["role": "user", "content": [block, ["type": "text", "text": instruction(kind)]]]]
+        ]
+        return try JSONSerialization.data(withJSONObject: body)
+    }
+
+    /// Ответ API → прочитанные поля. Блоки размышлений пропускаются, берётся первый текстовый.
+    static func suggestion(from data: Data) throws -> DocumentSuggestion {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ClaudeError.unreadable
+        }
+        if (json["stop_reason"] as? String) == "refusal" {
+            throw ClaudeError.refused
+        }
+        let blocks = json["content"] as? [[String: Any]] ?? []
+        guard let text = blocks.first(where: { ($0["type"] as? String) == "text" })?["text"] as? String,
+              let suggestion = try? JSONDecoder().decode(DocumentSuggestion.self, from: Data(text.utf8)) else {
+            throw ClaudeError.unreadable
+        }
+        if suggestion.documentKind == "other" {
+            throw ClaudeError.wrongDocument
+        }
+        return suggestion
+    }
+
+    static func error(status: Int) -> ClaudeError? {
+        switch status {
+        case 200..<300: return nil
+        case 401, 403: return .invalidKey
+        case 402: return .billing
+        case 413: return .tooLarge
+        case 429: return .rateLimited
+        case 503, 529: return .overloaded
+        default: return .server(status)
+        }
+    }
+
+    // MARK: - Запрос
+
+    static let systemPrompt = """
+    You read Israeli payroll documents: a monthly payslip (תלוש שכר) or an employment contract \
+    (חוזה עבודה / הסכם העסקה). Extract only what is printed in the document and never guess. Use null \
+    when a value is absent, unclear or unreadable. Numbers are plain numbers without currency signs or \
+    thousands separators. Dates are YYYY-MM-DD, a month is YYYY-MM. Never copy personal identifiers \
+    (ID numbers, bank accounts, addresses, phone numbers) anywhere in the answer.
+    """
+
+    static func instruction(_ kind: DocumentKind) -> String {
+        switch kind {
+        case .payslip:
+            return """
+            This should be a payslip. Fill:
+            - period: the salary month (חודש שכר).
+            - employer: the company name (חברה).
+            - position_original and position_ru: the job title (תפקיד) as written and translated to Russian; null if empty.
+            - hourly_rate: the hourly rate (תעריף שעה).
+            - credit_points: tax credit points (נקודות זיכוי / נק' זיכוי).
+            - pension_employee_percent: the employee pension contribution percent if a pension or קופת גמל deduction is shown (deduction ÷ its base × 100, two decimals); null if there is no such deduction.
+            - keren_employee_percent: the employee קרן השתלמות percent, the same way; null if none.
+            - employment_start: the start of work (תחילת עבודה).
+            - travel_per_day: if both the travel amount (נסיעות) and the working days (ימי עבודה) are shown, amount ÷ days, two decimals.
+            - travel_per_month, overtime_tiers, rest_percent, daily_hours: null.
+            - notes: up to 5 short notes in Russian about anything unusual or unreadable.
+            document_kind: "payslip", or "other" if this is not a payslip.
+            """
+        case .contract:
+            return """
+            This should be an employment contract. Fill:
+            - employer, position_original and position_ru (title translated to Russian), employment_start.
+            - hourly_rate: the hourly wage; if only a monthly salary is given, null and say so in notes.
+            - overtime_tiers: overtime rules as a list of {after_hours: hours worked in a day after which the rate applies, percent}, e.g. 125% after 8.6 h is {"after_hours": 8.6, "percent": 125}.
+            - rest_percent: the pay percent for work on Shabbat and holidays if stated.
+            - daily_hours: contracted daily working hours if stated.
+            - travel_per_day or travel_per_month: travel reimbursement if stated.
+            - pension_employee_percent, keren_employee_percent: employee contribution percents if stated.
+            - period, credit_points: null.
+            - notes: up to 5 short notes in Russian about important terms (trial period, notice, bonuses).
+            document_kind: "contract", or "other" if this is not an employment contract.
+            """
+        }
+    }
+
+    static var schema: [String: Any] {
+        func nullable(_ type: String) -> [String: Any] {
+            ["anyOf": [["type": type], ["type": "null"]]]
+        }
+        let tier: [String: Any] = [
+            "type": "object",
+            "properties": ["after_hours": ["type": "number"], "percent": ["type": "number"]],
+            "required": ["after_hours", "percent"],
+            "additionalProperties": false
+        ]
+        let properties: [String: Any] = [
+            "document_kind": ["type": "string", "enum": ["payslip", "contract", "other"]],
+            "period": nullable("string"),
+            "employer": nullable("string"),
+            "position_original": nullable("string"),
+            "position_ru": nullable("string"),
+            "hourly_rate": nullable("number"),
+            "credit_points": nullable("number"),
+            "pension_employee_percent": nullable("number"),
+            "keren_employee_percent": nullable("number"),
+            "employment_start": nullable("string"),
+            "travel_per_day": nullable("number"),
+            "travel_per_month": nullable("number"),
+            "overtime_tiers": ["anyOf": [["type": "array", "items": tier], ["type": "null"]]],
+            "rest_percent": nullable("number"),
+            "daily_hours": nullable("number"),
+            "notes": ["type": "array", "items": ["type": "string"]]
+        ]
+        return [
+            "type": "object",
+            "properties": properties,
+            "required": properties.keys.sorted(),
+            "additionalProperties": false
+        ]
+    }
+}

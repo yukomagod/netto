@@ -11,6 +11,9 @@ struct SettingsView: View {
     @State private var settings = AppSettings()
     @State private var loaded = false
     @State private var confirmLaw = false
+    @State private var importKind: DocumentKind?
+    @State private var hasKey = false
+    @State private var newKey = ""
 
     init() {}
 
@@ -54,12 +57,51 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Всё как по закону") { confirmLaw = true }
-                        .accessibilityIdentifier("resetToLawButton")
+                    Button {
+                        importKind = .payslip
+                    } label: {
+                        Label("Заполнить из тлуша", systemImage: "doc.text.viewfinder")
+                    }
+                    .accessibilityIdentifier("importPayslipButton")
+                    Button {
+                        importKind = .contract
+                    } label: {
+                        Label("Заполнить из договора", systemImage: "signature")
+                    }
+                    .accessibilityIdentifier("importContractButton")
+                    Button {
+                        confirmLaw = true
+                    } label: {
+                        Label("Всё как по закону", systemImage: "building.columns")
+                    }
+                    .accessibilityIdentifier("resetToLawButton")
                 } header: {
                     Text("Быстрая настройка")
                 } footer: {
-                    Text("Всё можно менять самому. Эта кнопка вернёт правила расчёта по закону Израиля 2026; ставка, должность, цель и налоговые пункты останутся твоими.")
+                    Text("Всё можно менять самому. Тлуш или договор прочитает Claude, а перенести ты выберешь сам. «Как по закону» вернёт правила расчёта по закону Израиля 2026; ставка, должность, цель и налоговые пункты останутся твоими.")
+                }
+
+                Section {
+                    if hasKey {
+                        LabeledContent("Ключ", value: "сохранён")
+                        Button("Удалить ключ", role: .destructive) {
+                            KeychainStore.delete()
+                            hasKey = false
+                        }
+                    } else {
+                        SecureField("Вставь ключ (sk-ant-…)", text: $newKey)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Сохранить ключ") {
+                            hasKey = KeychainStore.save(newKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                            newKey = ""
+                        }
+                        .disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                } header: {
+                    Text("Ключ Claude")
+                } footer: {
+                    Text("Нужен, чтобы читать тлуш и договор. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; документ уходит в Claude, только когда ты сам его выберешь.")
                 }
 
                 Section("Работа") {
@@ -205,6 +247,9 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Настройки")
+            .sheet(item: $importKind) { kind in
+                DocumentImportSheet(kind: kind, job: $job, tax: $tax, settings: $settings)
+            }
             .confirmationDialog("Вернуть правила по закону?", isPresented: $confirmLaw, titleVisibility: .visible) {
                 Button("Вернуть по закону") {
                     job = job.resettingRulesToLaw()
@@ -215,6 +260,7 @@ struct SettingsView: View {
                 Text("Переработки, шабат, ночные смены, недельная норма, השלמה, проезд и пенсия 6% — как по закону.")
             }
             .onAppear {
+                hasKey = KeychainStore.load() != nil
                 guard !loaded else { return }
                 job = model.data.job
                 tax = model.data.tax

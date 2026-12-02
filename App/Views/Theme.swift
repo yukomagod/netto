@@ -138,12 +138,14 @@ enum Fmt {
     private static let timeF = formatter("HH:mm")
     private static let dayF = formatter("EEEE, d MMMM")
     private static let shortDayF = formatter("d MMMM")
+    private static let fullDayF = formatter("d MMMM yyyy")
     private static let monthF = formatter("LLLL yyyy")
     private static let weekdayF = formatter("EE")
 
     static func time(_ date: Date) -> String { timeF.string(from: date) }
     static func day(_ date: Date) -> String { dayF.string(from: date).capitalizedFirst }
     static func shortDay(_ date: Date) -> String { shortDayF.string(from: date) }
+    static func fullDay(_ date: Date) -> String { fullDayF.string(from: date) }
     static func weekday(_ date: Date) -> String { weekdayF.string(from: date).uppercased() }
     static func dayNumber(_ date: Date) -> String {
         String(IsraelCalendar.shared.calendar.component(.day, from: date))
