@@ -7,10 +7,10 @@ enum L10n {
     /// Текущий язык. Меняется в `AppModel` (приложение) и по `ShiftActivityAttributes.language` (расширение плашки).
     static var language: AppLanguage = .ru
 
-    /// Перевод ключа или nil, если для этого языка его нет (русский — всегда nil).
+    /// Перевод ключа или nil, если для этого языка его нет. Обычный русский меняет только «тлуш» на «расчётный лист».
     static func translation(_ ru: String) -> String? {
         switch language {
-        case .ru: return nil
+        case .ru: return ruPlain[ru]
         case .ruIsrael: return ruIsrael[ru]
         case .en: return en[ru]
         case .uk: return uk[ru]

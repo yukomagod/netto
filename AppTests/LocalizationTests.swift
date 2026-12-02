@@ -110,4 +110,19 @@ final class LocalizationTests: XCTestCase {
         L10n.apply(code: nil)
         XCTAssertEqual(L10n.language, .ru)
     }
+
+    /// «Тлуш» — только в израильском русском; на обычном русском — «расчётный лист».
+    func testPlainRussianSaysPayslipIsraeliSaysTlush() {
+        defer { L10n.language = .ru }
+        L10n.language = .ru
+        XCTAssertEqual(L("Заполнить из тлуша"), "Заполнить из расчётного листа")
+        XCTAssertEqual(L("Проверка тлуша"), "Проверка расчётного листа")
+        XCTAssertEqual(L("Сегодня"), "Сегодня", "остальное — как в коде")
+        L10n.language = .ruIsrael
+        XCTAssertTrue(L("Заполнить из тлуша").contains("тлуш"))
+        for (key, value) in L10n.ruPlain {
+            XCTAssertFalse(value.lowercased().contains("тлуш"), key)
+            XCTAssertEqual(key.components(separatedBy: "%@").count, value.components(separatedBy: "%@").count, key)
+        }
+    }
 }
