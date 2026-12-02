@@ -86,6 +86,8 @@ struct TripsView: View {
     @Environment(AppModel.self) private var model
     private let tracker = TripTracker.shared
     @State private var finishedID: UUID?
+    /// Старт, «Закончить», «Отменить без записи», «Поехать» — подтверждаются вторым нажатием на ту же кнопку.
+    @State private var confirm = ConfirmState()
     @State private var editing: Trip?
     @State private var destination = ""
     @State private var estimate: Estimate?
@@ -184,14 +186,21 @@ struct TripsView: View {
                             .foregroundStyle(.secondary)
                     }
                     Button {
+                        guard confirm.confirm("finish") else { return }
                         finishedID = tracker.finish()?.id
                     } label: {
-                        Label(L("Закончить поездку"), systemImage: "flag.checkered").frame(maxWidth: .infinity)
+                        Label(confirm.isArmed("finish") ? L("Точно закончить поездку?") : L("Закончить поездку"),
+                              systemImage: "flag.checkered").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(confirm.isArmed("finish") ? Palette.ot1 : nil)
                     .controlSize(.large)
                     .accessibilityIdentifier("finishTripButton")
-                    Button(L("Отменить без записи"), role: .destructive) { tracker.discard() }
+                    Button(confirm.isArmed("discard") ? L("Точно отменить без записи?") : L("Отменить без записи"),
+                           role: .destructive) {
+                        guard confirm.confirm("discard") else { return }
+                        tracker.discard()
+                    }
                         .font(.footnote)
                         .buttonStyle(.borderless)
                         .frame(maxWidth: .infinity)
@@ -203,20 +212,25 @@ struct TripsView: View {
                         Button(L("Открыть настройки")) { openSettings() }
                             .buttonStyle(.bordered)
                         Spacer()
-                        Button(L("Старт поездки")) {
+                        Button(confirm.isArmed("start") ? L("Точно начать поездку?") : L("Старт поездки")) {
+                            guard confirm.confirm("start") else { return }
                             finishedID = nil
                             tracker.begin()
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(confirm.isArmed("start") ? Palette.ot1 : nil)
                     }
                 case .idle:
                     Button {
+                        guard confirm.confirm("start") else { return }
                         finishedID = nil
                         tracker.begin()
                     } label: {
-                        Label(L("Старт поездки"), systemImage: "car.fill").frame(maxWidth: .infinity)
+                        Label(confirm.isArmed("start") ? L("Точно начать поездку?") : L("Старт поездки"),
+                              systemImage: "car.fill").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(confirm.isArmed("start") ? Palette.ot1 : nil)
                     .controlSize(.large)
                     .accessibilityIdentifier("startTripButton")
                     if settings.home == nil {
@@ -326,13 +340,15 @@ struct TripsView: View {
                     if estimate.point != nil {
                         HStack(spacing: 10) {
                             Button {
+                                guard confirm.confirm("go") else { return }
                                 go(to: estimate, with: settings.navigator)
                             } label: {
-                                Label(L("Поехать: %@", settings.navigator.appTitle),
+                                Label(confirm.isArmed("go") ? L("Точно поехать?") : L("Поехать: %@", settings.navigator.appTitle),
                                       systemImage: "arrow.triangle.turn.up.right.circle.fill")
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
+                            .tint(confirm.isArmed("go") ? Palette.ot1 : nil)
                             .accessibilityIdentifier("tripGoButton")
                             Menu {
                                 ForEach(TripNavigator.allCases, id: \.self) { navigator in

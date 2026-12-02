@@ -24,6 +24,8 @@ struct TodayView: View {
     /// редко, чтобы не занимать телефон тем, чего не видно.
     @State private var onScreen = true
     @State private var startError: String?
+    /// Начать, перерыв, вернуться, закончить — подтверждаются вторым нажатием на ту же кнопку.
+    @State private var confirm = ConfirmState()
 
     var body: some View {
         NavigationStack {
@@ -85,6 +87,7 @@ struct TodayView: View {
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
+        .sensoryFeedback(.impact(weight: .light), trigger: confirm.armed)
     }
 
     // MARK: - Активная смена или старт
@@ -129,17 +132,21 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("nextEventText")
                     HStack(spacing: 10) {
-                        Button(model.isOnBreak ? L("Вернуться") : L("Перерыв")) {
+                        Button(breakTitle) {
+                            guard confirm.confirm("break") else { return }
                             model.toggleBreak()
                             LiveActivityController.shared.syncSoon(model: model)
                         }
-                        .buttonStyle(FilledButtonStyle(background: Color(.tertiarySystemFill), foreground: .primary))
+                        .buttonStyle(FilledButtonStyle(
+                            background: confirm.isArmed("break") ? Palette.ot1 : Color(.tertiarySystemFill),
+                            foreground: confirm.isArmed("break") ? .white : .primary))
                         .accessibilityIdentifier("breakButton")
-                        Button(L("Закончить")) {
+                        Button(confirm.isArmed("end") ? L("Точно закончить?") : L("Закончить")) {
+                            guard confirm.confirm("end") else { return }
                             model.endShift()
                             LiveActivityController.shared.syncSoon(model: model)
                         }
-                        .buttonStyle(FilledButtonStyle(background: .accentColor))
+                        .buttonStyle(FilledButtonStyle(background: confirm.isArmed("end") ? Palette.ot1 : .accentColor))
                         .accessibilityIdentifier("endShiftButton")
                     }
                 }
@@ -148,6 +155,7 @@ struct TodayView: View {
             Card {
                 VStack(spacing: 14) {
                     Button {
+                        guard confirm.confirm("start") else { return }
                         do {
                             try model.startShift()
                         } catch {
@@ -161,16 +169,16 @@ struct TodayView: View {
                         }
                     } label: {
                         VStack(spacing: 10) {
-                            Image(systemName: "play.fill").font(.system(size: 36))
-                            Text(L("Начать смену")).font(.headline)
+                            Image(systemName: confirm.isArmed("start") ? "checkmark" : "play.fill").font(.system(size: 36))
+                            Text(confirm.isArmed("start") ? L("Точно начать?") : L("Начать смену")).font(.headline)
                         }
                         .foregroundStyle(.white)
                         .frame(width: startSize, height: startSize)
-                        .background(Color.accentColor, in: Circle())
+                        .background(confirm.isArmed("start") ? Palette.ot1 : Color.accentColor, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("startShiftButton")
-                    Text(L("Нажми, когда начал работать"))
+                    Text(confirm.isArmed("start") ? L("Нажми ещё раз, чтобы подтвердить") : L("Нажми, когда начал работать"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 10) {
@@ -200,6 +208,16 @@ struct TodayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    /// «Перерыв» / «Вернуться»; ждёт подтверждения — «Точно …?».
+    private var breakTitle: String {
+        switch (model.isOnBreak, confirm.isArmed("break")) {
+        case (false, false): return L("Перерыв")
+        case (false, true): return L("Точно перерыв?")
+        case (true, false): return L("Вернуться")
+        case (true, true): return L("Точно вернуться?")
+        }
     }
 
     // MARK: - Месяц и последняя смена

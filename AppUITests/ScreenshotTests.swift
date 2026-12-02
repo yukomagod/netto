@@ -49,8 +49,12 @@ final class ScreenshotTests: XCTestCase {
         let start = app.buttons["startShiftButton"]
         XCTAssertTrue(start.waitForExistence(timeout: 10))
         start.tap()
+        XCTAssertFalse(app.buttons["endShiftButton"].exists, "одно нажатие — только «Точно начать?», смена не идёт")
+        start.tap()
         let end = app.buttons["endShiftButton"]
         XCTAssertTrue(end.waitForExistence(timeout: 5))
+        end.tap()
+        XCTAssertTrue(end.exists, "одно нажатие — только «Точно закончить?»")
         end.tap()
         XCTAssertTrue(app.buttons["startShiftButton"].waitForExistence(timeout: 5))
     }
@@ -112,6 +116,7 @@ final class ScreenshotTests: XCTestCase {
         let app = launch("active")
         let pause = app.buttons["breakButton"]
         XCTAssertTrue(pause.waitForExistence(timeout: 10))
+        pause.tap()
         pause.tap()
         XCTAssertTrue(app.buttons["breakButton"].waitForExistence(timeout: 5))
         attachScreenshot(named: "09-today-break")
