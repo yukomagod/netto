@@ -210,12 +210,16 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element(app, "welcomeScreen").waitForExistence(timeout: 5))
         let ukraine = element(app, "welcomeCountry-ukraine")
         XCTAssertTrue(ukraine.waitForExistence(timeout: 5))
-        // «Начать» прижата к низу экрана и при запуске закрывает выбор страны: сначала прокрутить к нему.
-        for _ in 0..<4 where !ukraine.isHittable { element(app, "welcomeScreen").swipeUp() }
-        XCTAssertTrue(ukraine.isHittable, "выбор страны виден над кнопкой «Начать»")
+        let start = element(app, "welcomeStartButton")
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        sleep(2) // заставка приветствия доигрывает
+        // «Начать» прижата к низу экрана и при запуске закрывает выбор страны; isHittable этого не видит
+        // (нажатие уходило в «Начать»), поэтому прокрутка — пока выбор страны не окажется выше кнопки.
+        for _ in 0..<4 where ukraine.frame.maxY > start.frame.minY - 16 { app.swipeUp() }
+        XCTAssertLessThan(ukraine.frame.maxY, start.frame.minY - 16, "выбор страны виден над кнопкой «Начать»")
         ukraine.tap()
         attachScreenshot(named: "25-welcome-ukraine")
-        element(app, "welcomeStartButton").tap()
+        start.tap()
         XCTAssertTrue(app.buttons["startShiftButton"].waitForExistence(timeout: 5))
         let hryvnia = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "₴")).firstMatch
         XCTAssertTrue(hryvnia.waitForExistence(timeout: 5))
