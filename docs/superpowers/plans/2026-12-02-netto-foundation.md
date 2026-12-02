@@ -130,7 +130,7 @@ Steps:
   - `enum TravelRule` — `none`, `perWorkDay(Decimal)`, `perMonth(Decimal)`.
   - `struct OvertimePercents` — `base 100`, `ot1 125`, `ot2 150`, `rest 150`, `restOt1 175`, `restOt2 200`.
   - `struct JobRules`. Defaults:
-    - `name "Работа"`, `hourlyRate`, `weekType .fiveDay`;
+    - `name "Работа"`, `hourlyRate` (change 02.12: `weekType` and `otTier1Minutes` were replaced by `overtimeTiers: [OvertimeTier]`, default `OvertimeTier.law` = 516 min → 125 %, 636 min → 150 %);
     - `restWindow .fixed(960, 1140)`, `holidaysAsRest true`, `nightRule true`, `weeklyOvertime true`;
     - `hashlamaMinMinutes 0`, `travel .perWorkDay(22.60)`, `otTier1Minutes 120`, `percents .standard`;
     - `employmentStart: Date?`, `hadPensionFundBefore false`;
