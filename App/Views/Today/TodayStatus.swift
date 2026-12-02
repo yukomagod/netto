@@ -19,10 +19,11 @@ struct TodayStatus {
     let rateColor: Color
     let nextEvent: String
 
-    init(shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar = .shared) {
+    init(shift: Shift, rules: JobRules, now: Date, display: EarningsDisplay = .perSecond,
+         calendar: IsraelCalendar = .shared) {
         let breakSeconds = shift.breaks.reduce(0.0) { $0 + (($1.end ?? now).timeIntervalSince($1.start)) }
         elapsedSeconds = max(0, Int(now.timeIntervalSince(shift.start) - breakSeconds))
-        earned = ShiftProjection.earned(shift, rules: rules, now: now, calendar: calendar)
+        earned = ShiftProjection.earnedLive(shift, rules: rules, now: now, calendar: calendar, display: display)
 
         let split = DaySplitter.split([shift], rules: rules, now: now, calendar: calendar).first
         let minutes = split?.minutes ?? [:]

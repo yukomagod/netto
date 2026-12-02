@@ -56,16 +56,41 @@ public struct MonthExtra: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// Как показывать «Заработано» во время смены.
+public enum EarningsDisplay: String, Codable, CaseIterable, Sendable {
+    /// Каждую секунду: к полным минутам добавляется доля идущей минуты.
+    case perSecond
+    /// Только полные минуты — как считает зарплата.
+    case perMinute
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var currencyCode: String
     public var onboardingDone: Bool
     /// Напоминание «Ты ещё на смене?» через N часов; nil — выключено.
     public var longShiftReminderHours: Int?
+    /// Счётчик «Заработано» на экране «Сегодня».
+    public var earningsDisplay: EarningsDisplay
 
-    public init(currencyCode: String = "ILS", onboardingDone: Bool = false, longShiftReminderHours: Int? = nil) {
+    public init(currencyCode: String = "ILS", onboardingDone: Bool = false, longShiftReminderHours: Int? = nil,
+                earningsDisplay: EarningsDisplay = .perSecond) {
         self.currencyCode = currencyCode
         self.onboardingDone = onboardingDone
         self.longShiftReminderHours = longShiftReminderHours
+        self.earningsDisplay = earningsDisplay
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case currencyCode, onboardingDone, longShiftReminderHours, earningsDisplay
+    }
+
+    /// Файлы прошлых версий без новых полей читаются со значениями по умолчанию.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        currencyCode = try container.decodeIfPresent(String.self, forKey: .currencyCode) ?? "ILS"
+        onboardingDone = try container.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? false
+        longShiftReminderHours = try container.decodeIfPresent(Int.self, forKey: .longShiftReminderHours)
+        earningsDisplay = (try? container.decodeIfPresent(EarningsDisplay.self, forKey: .earningsDisplay)) ?? .perSecond
     }
 }
 

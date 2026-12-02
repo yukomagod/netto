@@ -70,11 +70,20 @@ struct PayView: View {
                     row("Выходное пособие (פיצויים)", result.employer.severance)
                 }
                 Section {
-                    ShareLink(item: csv(result)) {
-                        Label("Экспорт CSV", systemImage: "square.and.arrow.up")
+                    ShareLink(item: MonthReportFile(month: month, data: model.data, result: result),
+                              preview: SharePreview("Отчёт Netto · \(Fmt.month(month))", image: Image(systemName: "doc.richtext"))) {
+                        Label("Отчёт PDF", systemImage: "doc.richtext")
                     }
+                    .accessibilityIdentifier("exportPDF")
+                    ShareLink(item: MonthCSVFile(month: month, result: result),
+                              preview: SharePreview("Таблица Netto · \(Fmt.month(month))", image: Image(systemName: "tablecells"))) {
+                        Label("Таблица CSV", systemImage: "tablecells")
+                    }
+                    .accessibilityIdentifier("exportCSV")
+                } header: {
+                    Text("Отчёт за месяц")
                 } footer: {
-                    Text("Это оценка по правилам и ставкам из раздела «Законы и ставки».")
+                    Text("PDF: итоги, начисления, удержания и все смены. Это оценка по правилам и ставкам из раздела «Законы и ставки».")
                 }
             }
             .navigationTitle("Зарплата")
@@ -135,23 +144,6 @@ struct PayView: View {
             Spacer()
             Text(Fmt.money(amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
-    }
-
-    private func csv(_ result: MonthResult) -> String {
-        var lines = ["Строка;Часы;Ставка;Процент;Сумма"]
-        for line in result.lines {
-            let hours = line.minutes.map { Fmt.number(Decimal($0) / 60) } ?? ""
-            let rate = line.rate.map { Fmt.number($0) } ?? ""
-            let percent = line.percent.map { Fmt.number($0) } ?? ""
-            lines.append("\(line.title);\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
-        }
-        lines.append("Брутто;;;;\(Fmt.number(result.gross))")
-        lines.append("Подоходный налог;;;;\(Fmt.number(result.deductions.incomeTax))")
-        lines.append("Битуах Леуми;;;;\(Fmt.number(result.deductions.bituachLeumi))")
-        lines.append("Налог на здоровье;;;;\(Fmt.number(result.deductions.health))")
-        lines.append("Пенсия;;;;\(Fmt.number(result.deductions.pensionEmployee))")
-        lines.append("На руки;;;;\(Fmt.number(result.net))")
-        return lines.joined(separator: "\n")
     }
 }
 

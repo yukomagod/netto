@@ -25,11 +25,11 @@ struct ShiftEditSheet: View {
 
     private var draft: Shift {
         var shift = original
-        shift.start = start
-        shift.end = end
+        shift.start = start.flooredToMinute
+        shift.end = end?.flooredToMinute
         shift.note = note
-        if let end, breakMinutes != original.closedBreakMinutes || isNew || shift.source == .manual {
-            shift.breaks = Shift.manual(start: start, end: end, breakMinutes: breakMinutes).breaks
+        if let end = shift.end, breakMinutes != original.closedBreakMinutes || isNew || shift.source == .manual {
+            shift.breaks = Shift.manual(start: shift.start, end: end, breakMinutes: breakMinutes).breaks
         }
         return shift
     }
@@ -39,26 +39,25 @@ struct ShiftEditSheet: View {
             Form {
                 Section {
                     DatePicker("Начало", selection: $start, displayedComponents: [.date, .hourAndMinute])
-                    HStack {
-                        Text("Конец")
-                        Spacer()
-                        if let end {
-                            Button { shiftEnd(by: -15) } label: { Image(systemName: "minus.circle.fill") }
-                                .buttonStyle(.borderless)
-                                .font(.title3)
+                    if let end {
+                        DatePicker("Конец", selection: endBinding, in: start.addingTimeInterval(60)...,
+                                   displayedComponents: [.date, .hourAndMinute])
+                            .accessibilityIdentifier("endPicker")
+                        HStack(spacing: 10) {
+                            Button { shiftEnd(by: -15) } label: { Label("15 мин", systemImage: "minus") }
                                 .accessibilityLabel("Конец на 15 минут раньше")
                                 .accessibilityIdentifier("endMinusButton")
-                            Text(Fmt.time(end) + (model.calendar.workDay(of: end) != model.calendar.workDay(of: start) ? " +1" : ""))
-                                .font(.body.weight(.semibold).monospacedDigit())
-                                .frame(minWidth: 70)
-                            Button { shiftEnd(by: 15) } label: { Image(systemName: "plus.circle.fill") }
-                                .buttonStyle(.borderless)
-                                .font(.title3)
+                            Button { shiftEnd(by: 15) } label: { Label("15 мин", systemImage: "plus") }
                                 .accessibilityLabel("Конец на 15 минут позже")
                                 .accessibilityIdentifier("endPlusButton")
-                        } else {
-                            Text("идёт сейчас").foregroundStyle(.secondary)
+                            Spacer()
+                            Text("длина \(Fmt.hm(seconds: Int(end.timeIntervalSince(start)))) ч")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
                         }
+                        .buttonStyle(.bordered)
+                    } else {
+                        LabeledContent("Конец", value: "идёт сейчас")
                     }
                     Stepper("Перерыв: \(breakMinutes) мин", value: $breakMinutes, in: 0...240, step: 15)
                         .disabled(end == nil)
@@ -98,11 +97,20 @@ struct ShiftEditSheet: View {
             }
             .navigationTitle(isNew ? "Новая смена" : "Смена")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: start) { old, new in
+                // Начало перенесли за конец — сдвигаем конец, сохраняя длину смены.
+                guard let current = end, current < new.addingTimeInterval(60) else { return }
+                end = new.addingTimeInterval(max(current.timeIntervalSince(old), 60))
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Готово") { save() } }
             }
         }
+    }
+
+    private var endBinding: Binding<Date> {
+        Binding(get: { end ?? start }, set: { end = max($0, start.addingTimeInterval(60)) })
     }
 
     private func shiftEnd(by minutes: Int) {

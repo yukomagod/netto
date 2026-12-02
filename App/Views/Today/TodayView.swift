@@ -65,7 +65,8 @@ struct TodayView: View {
     @ViewBuilder
     private func shiftCard(now: Date) -> some View {
         if let shift = model.activeShift {
-            let status = TodayStatus(shift: shift, rules: model.data.job, now: now)
+            let status = TodayStatus(shift: shift, rules: model.data.job, now: now,
+                                     display: model.data.settings.earningsDisplay)
             Card {
                 VStack(spacing: 12) {
                     HStack {
@@ -157,6 +158,8 @@ struct TodayView: View {
                 .foregroundStyle(color)
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.3), value: value)
                 .accessibilityIdentifier(id)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

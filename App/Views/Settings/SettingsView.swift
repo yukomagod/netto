@@ -98,6 +98,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Показывать", selection: $settings.earningsDisplay) {
+                        Text("каждую секунду").tag(EarningsDisplay.perSecond)
+                        Text("по минутам").tag(EarningsDisplay.perMinute)
+                    }
+                    .accessibilityIdentifier("earningsDisplayPicker")
+                } header: {
+                    Text("Счётчик «Заработано»")
+                } footer: {
+                    Text("Каждую секунду — видно, как растёт сумма. В зарплату идут только полные минуты, поэтому внутри минуты счётчик может обгонять расчёт на несколько агорот. Месяц, отчёты и проверка тлуша — всегда по минутам.")
+                }
+
+                Section {
                     Toggle("Напомнить, если смена длиннее", isOn: reminderOn)
                     if let hours = settings.longShiftReminderHours {
                         Stepper("\(hours) ч", value: Binding(get: { hours }, set: { settings.longShiftReminderHours = $0 }), in: 1...36)

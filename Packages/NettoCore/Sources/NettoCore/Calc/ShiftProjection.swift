@@ -15,6 +15,20 @@ public enum ShiftProjection {
         return total
     }
 
+    /// «Заработано» для экрана. Каждую секунду — с долей идущей минуты по её ставке
+    /// (на границе минуты совпадает с `earned`); по минутам — ровно `earned`.
+    /// На перерыве и у закрытой смены не растёт.
+    public static func earnedLive(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar,
+                                  display: EarningsDisplay) -> Decimal {
+        let exact = earned(shift, rules: rules, now: now, calendar: calendar)
+        let elapsed = now.timeIntervalSince(shift.start)
+        guard display == .perSecond, shift.end == nil, elapsed > 0 else { return exact }
+        let minuteStart = shift.start.addingTimeInterval((elapsed / 60).rounded(.down) * 60)
+        let next = earned(shift, rules: rules, now: minuteStart.addingTimeInterval(60), calendar: calendar)
+        let fraction = Decimal(now.timeIntervalSince(minuteStart) / 60)
+        return Money.round2(exact + (next - exact) * fraction)
+    }
+
     /// Момент достижения цели дня (конец минуты, на которой цель набрана). nil — не набирается за 24 ч.
     public static func goalReachedAt(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar) -> Date? {
         let paid = PaidMinutes.minuteStarts(of: shift, now: now)
