@@ -52,7 +52,7 @@ final class NotificationScheduler {
         }
         if let day = times.day {
             schedule(id: Self.signingDayID, at: day, title: L("Подпись Netto истекает в %@", Self.time(expiry)),
-                     body: L("Открой AltStore и нажми Refresh All — иначе Netto перестанет открываться до переустановки."))
+                     body: L("Если ещё не продлевал: открой AltStore и нажми Refresh All — иначе Netto перестанет открываться до переустановки."))
         }
     }
 

@@ -264,7 +264,8 @@ struct TodayView: View {
             HStack(spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.ot1)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(days == 0 ? L("Подпись истекает сегодня") : L("Подпись истекает через %@ дн.", days))
+                    Text(days == 0 ? L("Подпись истекает сегодня")
+                         : days == 1 ? L("Подпись истекает завтра") : L("Подпись истекает через %@ дн.", days))
                         .font(.subheadline.weight(.semibold))
                     Text(L("Открой AltStore и нажми Refresh All")).font(.footnote).foregroundStyle(.secondary)
                 }

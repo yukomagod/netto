@@ -40,7 +40,7 @@ struct NettoApp: App {
                 if options.demoScenario == nil {
                     // Поездки, записанные без сети, — досчитать км от дома; городам — узнать названия.
                     Task {
-                        await TripTracker.shared.fillMissingHomeDistances()
+                        await TripTracker.shared.refinePending()
                         await TripTracker.shared.fillMissingCityNames()
                     }
                 }

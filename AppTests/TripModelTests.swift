@@ -123,4 +123,26 @@ final class TripModelTests: XCTestCase {
         let noRate = TripText.activityState(meters: 5_000, settings: TripSettings())
         XCTAssertTrue(noRate.hint.contains("ставку"), noRate.hint)
     }
+
+    /// Поездку записали давно (телефон выключался) — её не продолжать, а закончить там, где она прервалась.
+    @MainActor
+    func testStaleActiveTripIsNotResumed() {
+        let saved = Date(timeIntervalSince1970: 1_000_000)
+        let active = ActiveTrip(start: saved.addingTimeInterval(-1800), meters: 20_000, savedAt: saved)
+        XCTAssertFalse(TripTracker.isStale(active, now: saved.addingTimeInterval(2 * 3600)))
+        XCTAssertTrue(TripTracker.isStale(active, now: saved.addingTimeInterval(4 * 3600)))
+    }
+
+    /// Число в поле: запятая и точка, пробелы между разрядами; пусто или мусор — нет числа.
+    @MainActor
+    func testNumberFieldParsing() {
+        XCTAssertEqual(NumberField.parse("0,34"), Decimal(string: "0.34"))
+        XCTAssertEqual(NumberField.parse("0.34"), Decimal(string: "0.34"))
+        XCTAssertEqual(NumberField.parse("1 234,5"), Decimal(string: "1234.5"))
+        XCTAssertEqual(NumberField.parse("75"), 75)
+        XCTAssertNil(NumberField.parse(""))
+        XCTAssertNil(NumberField.parse(","))
+        XCTAssertNil(NumberField.parse("1,2,3"))
+        XCTAssertEqual(NumberField.rounded(Decimal(string: "54.3217")!, places: 1), Decimal(string: "54.3"))
+    }
 }

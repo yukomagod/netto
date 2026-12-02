@@ -48,15 +48,11 @@ struct TripSettingsView: View {
             placesSection
             Section {
                 LabeledContent(L("Ставка за км, %@", symbol)) {
-                    TextField("0,34", value: $settings.ratePerKm, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
+                    NumberField("0,34", value: $settings.ratePerKm)
                         .accessibilityIdentifier("ratePerKmField")
                 }
                 LabeledContent(L("Порог, км")) {
-                    TextField("75", value: $settings.thresholdKm, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
+                    NumberField("75", value: $settings.thresholdKm)
                 }
                 Picker(L("Считать"), selection: $settings.thresholdMode) {
                     Text(L("только км сверх порога")).tag(ThresholdMode.aboveOnly)
@@ -85,6 +81,10 @@ struct TripSettingsView: View {
         }
         .onChange(of: settings) { _, value in
             if loaded { model.update(tripSettings: value) }
+        }
+        .onChange(of: model.data.tripSettings) { _, value in
+            // Места могли добавить не здесь (конец поездки как место), город — узнать в фоне: не затирать их.
+            if loaded, value != settings { settings = value }
         }
     }
 
@@ -240,9 +240,7 @@ struct PlaceEditor: View {
                     Toggle(L("Своя цена"), isOn: $hasPrice)
                     if hasPrice {
                         LabeledContent(L("Цена за поездку")) {
-                            TextField("70", value: priceBinding, format: .number)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
+                            NumberField("70", value: $place.price)
                         }
                     }
                 } footer: {
@@ -273,10 +271,6 @@ struct PlaceEditor: View {
                 }
             }
         }
-    }
-
-    private var priceBinding: Binding<Decimal> {
-        Binding(get: { place.price ?? 0 }, set: { place.price = $0 })
     }
 
     @MainActor

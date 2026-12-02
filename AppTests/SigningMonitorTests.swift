@@ -50,4 +50,18 @@ final class SigningMonitorTests: XCTestCase {
         XCTAssertNil(late.eve)
         XCTAssertNil(late.day, "10:00 уже прошло — не напоминать задним числом")
     }
+
+    /// Плашка считает календарные дни: подпись кончается завтра — «завтра», хотя до конца меньше суток.
+    @MainActor
+    func testBannerCountsCalendarDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Jerusalem"))
+        let data = profile(expiring: "2026-12-09T14:13:00Z")
+        let evening = SigningMonitor(profileData: data, clock: FixedClock(iso("2026-12-08T15:00:00Z")), calendar: calendar)
+        XCTAssertEqual(evening.daysLeft, 1)
+        XCTAssertTrue(evening.showBanner)
+        let early = SigningMonitor(profileData: data, clock: FixedClock(iso("2026-12-06T20:00:00Z")), calendar: calendar)
+        XCTAssertEqual(early.daysLeft, 3)
+        XCTAssertFalse(early.showBanner, "за 3 календарных дня — ещё без плашки")
+    }
 }

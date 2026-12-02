@@ -139,9 +139,13 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     /// Км от дома — прикидка с дороги (маршрут бывает до минуты старым): уточнятся маршрутом до самого конца
     /// поездки, как только будет сеть. Поправили км руками — уже не прикидка.
     public var routePending: Bool?
+    /// Место конца поездки выбрано по кругу, а город ещё не сверен по названию у Apple Карт (нужна сеть).
+    /// Выбрали место руками — уже не надо.
+    public var cityPending: Bool?
 
     public init(id: UUID = UUID(), start: Date, end: Date, meters: Double, homeMeters: Double? = nil, placeID: UUID? = nil,
-                placeName: String? = nil, toHome: Bool = false, endPoint: GeoPoint? = nil, routePending: Bool? = nil) {
+                placeName: String? = nil, toHome: Bool = false, endPoint: GeoPoint? = nil, routePending: Bool? = nil,
+                cityPending: Bool? = nil) {
         self.id = id
         self.start = start
         self.end = end
@@ -152,6 +156,7 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
         self.toHome = toHome
         self.endPoint = endPoint
         self.routePending = routePending
+        self.cityPending = cityPending
     }
 
     public var seconds: TimeInterval { max(0, end.timeIntervalSince(start)) }
@@ -159,6 +164,11 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     /// Км от дома надо посчитать или уточнить маршрутом: их ещё нет или они прикидочные. Дороге домой не надо.
     public var needsHomeRoute: Bool {
         !toHome && endPoint != nil && (homeMeters == nil || routePending == true)
+    }
+
+    /// Поездку ещё уточнять, когда будет сеть: км от дома или город конца поездки.
+    public var needsRefine: Bool {
+        needsHomeRoute || (!toHome && endPoint != nil && cityPending == true)
     }
 
     /// Км, за которые платят: от дома по дороге (если посчитаны) или по GPS.
@@ -179,9 +189,13 @@ public struct ActiveTrip: Codable, Equatable, Sendable {
     public var slowMeters: Double?
     public var slowLast: GeoPoint?
     public var slowTime: Date?
+    /// Последняя точка GPS (а не опорная точка км) и когда поездку записали в последний раз.
+    public var lastSeen: GeoPoint?
+    public var savedAt: Date?
 
     public init(start: Date, meters: Double = 0, last: GeoPoint? = nil, lastTime: Date? = nil, startPoint: GeoPoint? = nil,
-                slowMeters: Double? = nil, slowLast: GeoPoint? = nil, slowTime: Date? = nil) {
+                slowMeters: Double? = nil, slowLast: GeoPoint? = nil, slowTime: Date? = nil,
+                lastSeen: GeoPoint? = nil, savedAt: Date? = nil) {
         self.start = start
         self.meters = meters
         self.last = last
@@ -190,6 +204,8 @@ public struct ActiveTrip: Codable, Equatable, Sendable {
         self.slowMeters = slowMeters
         self.slowLast = slowLast
         self.slowTime = slowTime
+        self.lastSeen = lastSeen
+        self.savedAt = savedAt
     }
 }
 

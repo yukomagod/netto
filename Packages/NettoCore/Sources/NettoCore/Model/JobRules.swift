@@ -137,7 +137,8 @@ public struct JobRules: Codable, Equatable, Sendable {
         result.weeklyOvertimePercent = law.weeklyOvertimePercent
         result.nightPremiumPercent = law.nightPremiumPercent
         result.hashlamaMinMinutes = law.hashlamaMinMinutes
-        result.travel = law.travel
+        // Поездки — выбор человека, а не закон: «по закону», другая страна или штат их не выключают.
+        result.travel = travel == .trips ? .trips : law.travel
         result.overtimeTiers = law.overtimeTiers
         result.percents = law.percents
         return result

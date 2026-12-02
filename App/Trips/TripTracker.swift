@@ -82,17 +82,31 @@ final class TripTracker {
         manager.accuracyAuthorization == .reducedAccuracy
     }
 
-    /// Поездка шла, когда приложение закрылось, — продолжить с накопленными км.
-    func resumeIfNeeded() {
+    /// Поездка шла, когда приложение закрылось, — продолжить с накопленными км. Прервалась давно (телефон
+    /// выключался, приложение долго было закрыто) — не продолжать: иначе она «доехала» бы туда, где ты сейчас
+    /// (например, домой за 0 ₪), а закончить там и тогда, где её записали в последний раз.
+    func resumeIfNeeded(now: Date = Date()) {
         guard state != .running, let active = store.load() else { return }
         distance = TripDistance(active)
         meters = active.meters
         start = active.start
         startPoint = active.startPoint
-        lastPoint = active.last
+        lastPoint = active.lastSeen ?? active.last
+        if Self.isStale(active, now: now) {
+            finish(now: active.savedAt ?? active.lastTime ?? active.start)
+            return
+        }
         run()
         TripActivityController.start(at: active.start,
                                      state: TripText.activityState(meters: shownMeters, settings: tripSettings))
+    }
+
+    /// Сколько поездка может простоять без записи, чтобы её ещё продолжать.
+    static let staleAfter: TimeInterval = 3 * 3600
+
+    /// Поездку записали в последний раз давно — не продолжать, а закончить там, где она прервалась.
+    static func isStale(_ active: ActiveTrip, now: Date) -> Bool {
+        now.timeIntervalSince(active.savedAt ?? active.lastTime ?? active.start) > staleAfter
     }
 
     private var tripSettings: TripSettings { model?.data.tripSettings ?? TripSettings() }
@@ -129,24 +143,26 @@ final class TripTracker {
         let settings = model.data.tripSettings
         let toHome = lastPoint.map { TripPay.isHome($0, settings: settings) } ?? false
         let place = toHome ? nil : lastPoint.flatMap { TripPay.place(at: $0, in: settings.places) }
-        // Км от дома сейчас — прикидка с дороги (маршрут до минуты старый): уточнятся маршрутом до самого конца.
+        // Км от дома сейчас — прикидка с дороги (маршрут до минуты старый): уточнятся маршрутом до самого конца;
+        // город конца — по кругу, сверится по названию у Apple Карт.
+        let pending: Bool? = toHome || lastPoint == nil ? nil : true
         let trip = Trip(start: start, end: max(now, start), meters: distance.meters,
                         homeMeters: toHome ? nil : homeMeters, placeID: place?.id,
                         placeName: place?.name, toHome: toHome, endPoint: lastPoint,
-                        routePending: toHome || lastPoint == nil ? nil : true)
+                        routePending: pending, cityPending: pending)
         model.addTrip(trip)
         stop()
-        // Точные км от дома и город конца поездки — уже после записи (сеть может быть медленной).
-        if !toHome, trip.endPoint != nil {
-            Task { await refine(trip.id, placeAtFinish: place?.id, matchCity: true) }
+        // Точные км от дома и город конца поездки — уже после записи (сеть может быть медленной); не вышло
+        // (нет сети, приложение уснуло) — уточнятся при следующем открытии.
+        if trip.needsRefine {
+            Task { await refine(trip.id) }
         }
         return trip
     }
 
-    /// Уточнить записанную поездку: км от дома — маршрутом до её конца. Сразу после «Закончить» (`matchCity`) —
-    /// ещё и место: город целиком узнаётся по названию города у Apple Карт, а не по кругу (если место
-    /// не поменяли руками). Нет сети — км уточнятся потом (`fillMissingHomeDistances`).
-    func refine(_ id: UUID, placeAtFinish: UUID? = nil, matchCity: Bool = false) async {
+    /// Уточнить записанную поездку, когда есть сеть: км от дома — маршрутом до её конца; город конца — по названию
+    /// у Apple Карт, а не по кругу (если место не выбрали руками: тогда `cityPending` уже снят).
+    func refine(_ id: UUID) async {
         guard let model, let trip = model.data.trips.first(where: { $0.id == id }), !trip.toHome,
               let end = trip.endPoint else { return }
         let settings = model.data.tripSettings
@@ -154,8 +170,9 @@ final class TripTracker {
         if trip.needsHomeRoute, let home = settings.home {
             routeMeters = try? await PlaceFinder.route(from: home, to: end).meters
         }
+        let hasCities = settings.places.contains { $0.area == .city }
         var locality: String?
-        if matchCity, settings.places.contains(where: { $0.area == .city }) {
+        if trip.cityPending == true, hasCities {
             locality = await PlaceFinder.locality(at: end)
         }
         // Пока ждали сеть, поездку могли поправить руками: правим свежую запись и только своё.
@@ -166,23 +183,26 @@ final class TripTracker {
             current.routePending = nil
             changed = true
         }
-        if let locality, current.placeID == placeAtFinish {
-            let place = TripPay.place(at: end, locality: locality, in: model.data.tripSettings.places)
-            if place?.id != current.placeID {
+        if current.cityPending == true, !hasCities || locality != nil {
+            if let locality {
+                let place = TripPay.place(at: end, locality: locality, in: model.data.tripSettings.places)
                 current.placeID = place?.id
                 current.placeName = place?.name
-                changed = true
             }
+            current.cityPending = nil
+            changed = true
         }
         if changed {
             model.updateTrip(current)
         }
     }
 
-    /// Поездки без точных км от дома (не было сети) — досчитать: при открытии экрана поездок и приложения.
-    func fillMissingHomeDistances() async {
-        guard let model, model.data.tripSettings.home != nil else { return }
-        for trip in model.data.trips.filter(\.needsHomeRoute).prefix(10) {
+    /// Поездки, которые не уточнились (не было сети), — уточнить: при открытии приложения и экрана поездок.
+    /// Сначала новые; за раз не больше пяти, чтобы не забрасывать Apple Карты запросами.
+    func refinePending() async {
+        guard let model else { return }
+        let pending = model.data.trips.filter(\.needsRefine).sorted { $0.start > $1.start }.prefix(5)
+        for trip in pending {
             await refine(trip.id)
         }
     }
@@ -223,7 +243,8 @@ final class TripTracker {
                     if let location = update.location {
                         self.handle(location)
                     } else if self.manager.authorizationStatus == .denied || self.manager.authorizationStatus == .restricted {
-                        self.stop()
+                        // Геопозицию выключили посреди поездки — записать то, что уже проехал.
+                        self.finish()
                         self.state = .denied
                         return
                     }
@@ -257,7 +278,8 @@ final class TripTracker {
             lastSaved = Date()
             store.save(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
                                   lastTime: distance.lastTime, startPoint: startPoint,
-                                  slowMeters: distance.slowMeters, slowLast: distance.slowLast, slowTime: distance.slowTime))
+                                  slowMeters: distance.slowMeters, slowLast: distance.slowLast, slowTime: distance.slowTime,
+                                  lastSeen: point, savedAt: Date()))
             let state = TripText.activityState(meters: shownMeters, settings: tripSettings)
             Task { await TripActivityController.update(state) }
         }
@@ -267,7 +289,8 @@ final class TripTracker {
     private func refreshHomeDistance(at point: GeoPoint) {
         guard countsFromHome, let home = tripSettings.home, !routing else { return }
         if TripPay.isHome(point, settings: tripSettings) {
-            homeMeters = 0
+            // У дома км от дома нет; если маршрут потом не посчитается (нет сети), пусть будет путь по GPS, а не 0.
+            homeMeters = nil
             return
         }
         let moved = lastRoutePoint.map { TripPay.distance($0, point) } ?? .infinity
@@ -275,15 +298,18 @@ final class TripTracker {
         routing = true
         lastRouteAt = Date()
         lastRoutePoint = point
+        let tripStart = start
         Task {
             defer { routing = false }
-            if let route = try? await PlaceFinder.route(from: home, to: point), state == .running {
+            // Ответ пришёл, когда идёт уже другая поездка, — это не её км.
+            if let route = try? await PlaceFinder.route(from: home, to: point), state == .running, start == tripStart {
                 homeMeters = route.meters
             }
         }
     }
 
     private func stop() {
+        let ending = start
         updates?.cancel()
         updates = nil
         session?.invalidate()
@@ -296,6 +322,7 @@ final class TripTracker {
         lastRoutePoint = nil
         lastRouteAt = .distantPast
         store.save(nil)
-        Task { await TripActivityController.end() }
+        // Только плашку этой поездки: новая могла уже начаться.
+        Task { await TripActivityController.end(startedAt: ending) }
     }
 }

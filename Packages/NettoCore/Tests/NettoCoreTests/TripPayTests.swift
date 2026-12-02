@@ -361,4 +361,24 @@ final class TripPayTests: XCTestCase {
         distance.add(GeoPoint(latitude: 32.001, longitude: 34.8), accuracy: 8, at: start.addingTimeInterval(10), speed: -1)
         XCTAssertEqual(distance.meters, 111, accuracy: 2)
     }
+
+    /// «Вернуть правила по закону», другая страна или штат не выключают поездки — они остаются вместо проезда.
+    func testLawRulesKeepTrips() {
+        var job = JobRules(hourlyRate: 50)
+        job.travel = .trips
+        XCTAssertEqual(job.adopting(.israel).travel, .trips)
+        XCTAssertEqual(job.adopting(.usa, state: .texas).travel, .trips)
+        job.travel = .perWorkDay(10)
+        XCTAssertEqual(job.adopting(.israel).travel, Country.lawRules(.israel, state: nil, hourlyRate: 50).travel)
+    }
+
+    /// Город конца поездки сверяется по названию, когда будет сеть; выбрали место руками — уже не надо.
+    func testCityPendingNeedsRefine() {
+        var trip = Trip(start: Date(), end: Date(), meters: 50_000, homeMeters: 48_000,
+                        endPoint: GeoPoint(latitude: 32.08, longitude: 34.78), cityPending: true)
+        XCTAssertFalse(trip.needsHomeRoute)
+        XCTAssertTrue(trip.needsRefine)
+        trip.cityPending = nil
+        XCTAssertFalse(trip.needsRefine)
+    }
 }

@@ -6,14 +6,24 @@ import NettoCore
 /// уходит на «Закончить». Live Activities для Netto выключены в настройках iPhone — плашки просто нет.
 @MainActor
 enum TripActivityController {
+    /// Плашка идущей поездки — самая новая (у прошлой, если она ещё не ушла, начало раньше).
     private static var current: Activity<TripActivityAttributes>? {
-        Activity<TripActivityAttributes>.activities.first
+        Activity<TripActivityAttributes>.activities.max { $0.attributes.start < $1.attributes.start }
+    }
+
+    private static func isSame(_ activity: Activity<TripActivityAttributes>, startedAt start: Date) -> Bool {
+        abs(activity.attributes.start.timeIntervalSince(start)) < 1
     }
 
     static func start(at start: Date, state: TripActivityAttributes.ContentState) {
-        if current != nil {
-            Task { await update(state) }
+        let activities = Activity<TripActivityAttributes>.activities
+        if let same = activities.first(where: { isSame($0, startedAt: start) }) {
+            Task { await same.update(.init(state: state, staleDate: nil)) }
             return
+        }
+        // Плашка прошлой поездки ещё не ушла — убрать: у новой поездки своя.
+        for old in activities {
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = TripActivityAttributes(start: start, language: L10n.language.rawValue)
@@ -24,8 +34,10 @@ enum TripActivityController {
         await current?.update(.init(state: state, staleDate: nil))
     }
 
-    static func end() async {
-        for activity in Activity<TripActivityAttributes>.activities {
+    /// Убрать плашку поездки, начатой в `startedAt`; nil — все плашки поездок.
+    static func end(startedAt: Date? = nil) async {
+        for activity in Activity<TripActivityAttributes>.activities
+        where startedAt.map({ isSame(activity, startedAt: $0) }) ?? true {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }
