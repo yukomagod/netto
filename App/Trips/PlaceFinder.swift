@@ -99,7 +99,8 @@ enum PlaceFinder {
         for part in [mark.name, mark.locality].compactMap({ $0 }) where !parts.contains(part) {
             parts.append(part)
         }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        // U+2068…U+2069 изолируют направление каждой части: «דליה רביקוביץ' 2, Yavne», а не «Yavne ,2 …».
+        return parts.isEmpty ? nil : parts.map { "\u{2068}\($0)\u{2069}" }.joined(separator: ", ")
     }
 
     private static func mapped(_ error: Error, otherwise fallback: PlaceFinderError) -> PlaceFinderError {

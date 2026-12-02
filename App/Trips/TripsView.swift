@@ -95,6 +95,8 @@ struct TripsView: View {
 
     struct Estimate: Equatable {
         var title: String
+        /// Адрес, который нашли Apple Карты (может быть на иврите), — мелко под тем, что вписал человек.
+        var found: String?
         var meters: Double?
         var seconds: Double?
         var price: TripPrice
@@ -273,12 +275,20 @@ struct TripsView: View {
             if let estimate {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(estimate.title).font(.body.weight(.semibold))
+                        Text(estimate.title)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(2)
                         Spacer()
                         Text("≈ \(Fmt.money(estimate.price.amount))").font(.title3.weight(.bold).monospacedDigit())
                     }
+                    if let found = estimate.found, found != estimate.title {
+                        Text(found)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
                     if let meters = estimate.meters, let seconds = estimate.seconds {
-                        Text(L("≈ %@ · ≈ %@ в пути", Fmt.km(meters), Fmt.hm(seconds: Int(seconds))))
+                        Text(L("≈ %@ от дома · ≈ %@ в пути", Fmt.km(meters), Fmt.hm(seconds: Int(seconds))))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -327,7 +337,9 @@ struct TripsView: View {
             }
             let place = named ?? TripPay.place(at: target, in: settings.places)
             let route = try await PlaceFinder.route(from: home, to: target)
-            estimate = Estimate(title: place?.name ?? title, meters: route.meters, seconds: route.seconds,
+            // Заголовок — то, что вписал человек (или место из списка); найденный адрес — мелко под ним.
+            estimate = Estimate(title: place?.name ?? text, found: place == nil ? title : nil,
+                                meters: route.meters, seconds: route.seconds,
                                 price: TripPay.price(km: Decimal(route.meters) / 1000, place: place, toHome: false, settings: settings))
         } catch {
             if let named, named.price != nil {

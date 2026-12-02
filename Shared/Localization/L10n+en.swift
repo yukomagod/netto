@@ -638,6 +638,7 @@ extension L10n {
         "Км считать": "Count km",
         "от дома по дороге": "from home by road",
         "по пути GPS": "GPS path",
-        "«От дома по дороге» — км маршрута на машине от дома до места, где закончил поездку (как в Apple Картах): объезды, заезды и место «Старт» не важны. «По пути GPS» — сколько на самом деле проехал.": "\"From home by road\" is the driving route from home to where the trip ended (as in Apple Maps): detours, stops and where you pressed Start don't matter. \"GPS path\" is how far you actually drove."
+        "«От дома по дороге» — км маршрута на машине от дома до места, где закончил поездку (как в Apple Картах): объезды, заезды и место «Старт» не важны. «По пути GPS» — сколько на самом деле проехал.": "\"From home by road\" is the driving route from home to where the trip ended (as in Apple Maps): detours, stops and where you pressed Start don't matter. \"GPS path\" is how far you actually drove.",
+        "≈ %@ от дома · ≈ %@ в пути": "≈ %@ from home · ≈ %@ on the road"
     ]
 }
