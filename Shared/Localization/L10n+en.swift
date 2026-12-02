@@ -646,6 +646,8 @@ extension L10n {
         "Навигатор": "Navigation app",
         "Apple Карты": "Apple Maps",
         "«Поехать» в прикидке начнёт поездку и откроет дорогу в этом навигаторе. Остановки — заправку и т. п. — добавляй в нём: деньги от них не меняются, км от дома Netto считает сам.": "\"Go\" in the estimate starts the trip and opens the route in this app. Add stops such as a gas station there: they don't change the money, Netto counts the km from home itself.",
-        "Например: «Склад» — 70 %@, «Офис в центре» — 90 %@. Место без цены считается по км.": "For example: \"Warehouse\" — 70 %@, \"Office downtown\" — 90 %@. A place without a price is paid by km."
+        "Например: «Склад» — 70 %@, «Офис в центре» — 90 %@. Место без цены считается по км.": "For example: \"Warehouse\" — 70 %@, \"Office downtown\" — 90 %@. A place without a price is paid by km.",
+        "Подпись Netto истекает в %@": "Netto's signature expires at %@",
+        "Открой AltStore и нажми Refresh All — иначе Netto перестанет открываться до переустановки.": "Open AltStore and tap Refresh All, otherwise Netto stops opening until it's reinstalled."
     ]
 }

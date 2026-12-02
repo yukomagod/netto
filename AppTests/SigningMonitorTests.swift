@@ -32,4 +32,22 @@ final class SigningMonitorTests: XCTestCase {
         XCTAssertNil(monitor.daysLeft)
         XCTAssertFalse(monitor.showBanner)
     }
+
+    /// Напоминания о подписи: накануне в 10:00 и в день в 10:00; подпись ночью — второе за 3 часа до конца.
+    func testSigningRemindersAtTenInTheMorning() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Jerusalem"))
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+        }
+        let afternoon = SigningReminders.times(expiry: at(9, 16, 13), now: at(2, 16, 13), calendar: calendar)
+        XCTAssertEqual(afternoon.eve, at(8, 10))
+        XCTAssertEqual(afternoon.day, at(9, 10))
+        let night = SigningReminders.times(expiry: at(9, 2), now: at(2, 2), calendar: calendar)
+        XCTAssertEqual(night.eve, at(8, 10))
+        XCTAssertEqual(night.day, at(8, 23), "подпись в 02:00 — второе напоминание в 23:00 накануне")
+        let late = SigningReminders.times(expiry: at(9, 16), now: at(9, 12), calendar: calendar)
+        XCTAssertNil(late.eve)
+        XCTAssertNil(late.day, "10:00 уже прошло — не напоминать задним числом")
+    }
 }
