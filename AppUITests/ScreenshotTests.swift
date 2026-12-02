@@ -210,6 +210,9 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element(app, "welcomeScreen").waitForExistence(timeout: 5))
         let ukraine = element(app, "welcomeCountry-ukraine")
         XCTAssertTrue(ukraine.waitForExistence(timeout: 5))
+        // «Начать» прижата к низу экрана и при запуске закрывает выбор страны: сначала прокрутить к нему.
+        for _ in 0..<4 where !ukraine.isHittable { element(app, "welcomeScreen").swipeUp() }
+        XCTAssertTrue(ukraine.isHittable, "выбор страны виден над кнопкой «Начать»")
         ukraine.tap()
         attachScreenshot(named: "25-welcome-ukraine")
         element(app, "welcomeStartButton").tap()
