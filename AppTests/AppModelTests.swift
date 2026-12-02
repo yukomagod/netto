@@ -161,6 +161,31 @@ final class AppModelTests: XCTestCase {
         XCTAssertNoThrow(try m.setActiveStart(c.date(2026, 11, 12, 12, 0)))
     }
 
+    /// «Начать смену» из «Команд» (например, когда открыл приложение, где отмечаешься на работе): смена
+    /// начинается и сразу на диске; открыл приложение второй раз — та же смена.
+    @MainActor
+    func testStartShiftFromShortcuts() throws {
+        let m = model(FixedClock(c.date(2026, 11, 12, 9, 0)))
+        try ShiftActions.start(in: m)
+        XCTAssertEqual(m.activeShift?.start, c.date(2026, 11, 12, 9, 0))
+        try ShiftActions.start(in: m)
+        XCTAssertEqual(m.data.shifts.count, 1)
+        XCTAssertEqual(model(FixedClock(c.date(2026, 11, 12, 9, 1))).activeShift?.start, c.date(2026, 11, 12, 9, 0),
+                       "смена уже на диске: приложение могли усыпить сразу после действия")
+    }
+
+    /// Время занято записанной сменой — «Команды» покажут понятный текст, смена не начинается.
+    @MainActor
+    func testStartShiftFromShortcutsInsideRecordedShift() throws {
+        let m = model(FixedClock(c.date(2026, 11, 12, 9, 0)))
+        try m.save(Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 17, 0), breakMinutes: 0))
+        XCTAssertThrowsError(try ShiftActions.start(in: m)) { error in
+            XCTAssertEqual(error.localizedDescription,
+                           L("Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены»."))
+        }
+        XCTAssertNil(m.activeShift)
+    }
+
     @MainActor
     func testStartRefusedInsideRecordedShift() throws {
         let m = model(FixedClock(c.date(2026, 11, 12, 9, 0)))
