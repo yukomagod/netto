@@ -1,11 +1,14 @@
 import Foundation
 
-/// Недельные переработки: обычные минуты недели (вс–сб) сверх 42 ч переходят в 125 %, после первых 2 ч — в 150 %.
+/// Недельные переработки: обычные минуты недели (вс–сб) сверх 42 ч переходят в первый уровень,
+/// после его длины (по умолчанию 2 ч) — во второй.
 public enum WeeklyOvertime {
     public static let weeklyNormMinutes = 42 * 60
 
     public static func apply(_ days: [DaySplit], rules: JobRules, calendar: IsraelCalendar) -> [DaySplit] {
         guard rules.weeklyOvertime else { return days }
+        let thresholds = OvertimeThresholds(rules: rules, night: false)
+        let firstBlock = thresholds.tier2 == Int.max ? Int.max : thresholds.tier2 - thresholds.tier1
         var result = days.sorted { $0.day < $1.day }
         let weeks = Dictionary(grouping: result.indices) { calendar.weekStart(of: result[$0].day) }
         for (_, indices) in weeks {
@@ -17,7 +20,7 @@ public enum WeeklyOvertime {
                 cumulative += base
                 let excess = max(0, cumulative - max(before, weeklyNormMinutes))
                 guard excess > 0 else { continue }
-                let toTier1 = max(0, min(excess, rules.otTier1Minutes - weeklyOT))
+                let toTier1 = firstBlock == Int.max ? excess : max(0, min(excess, firstBlock - weeklyOT))
                 let toTier2 = excess - toTier1
                 weeklyOT += excess
                 let remaining = base - excess

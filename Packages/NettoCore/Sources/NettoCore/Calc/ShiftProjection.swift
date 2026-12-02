@@ -8,7 +8,7 @@ public enum ShiftProjection {
         var total = Decimal(0)
         for day in days {
             for (category, minutes) in day.minutes {
-                guard let percent = percent(category, rules.percents) else { continue }
+                guard let percent = DaySplitter.percent(category, rules: rules) else { continue }
                 total += Money.amount(minutes: minutes, rate: rules.hourlyRate, percent: percent)
             }
         }
@@ -27,17 +27,16 @@ public enum ShiftProjection {
             return now.addingTimeInterval(Double(target - paid.count) * 60)
         case let .money(target):
             let rest = RestWindows(rule: rules.restWindow, holidaysAsRest: rules.holidaysAsRest, calendar: calendar)
-            let day = calendar.workDay(of: shift.start)
             var nightMinutes = 0
             var sum = Decimal(0)
-            func norm() -> Int {
-                DaySplitter.normMinutes(day: day, night: rules.nightRule && nightMinutes >= 120, rules: rules, calendar: calendar)
+            func thresholds() -> OvertimeThresholds {
+                OvertimeThresholds(rules: rules, night: rules.nightRule && nightMinutes >= 120)
             }
             func add(_ minute: Date, ordinal: Int) -> Bool {
                 let m = calendar.minuteOfDay(minute)
                 if m >= 22 * 60 || m < 6 * 60 { nightMinutes += 1 }
-                let category = DaySplitter.category(ordinal: ordinal, norm: norm(), rules: rules, isRest: rest.isRest(minute))
-                if let percent = percent(category, rules.percents) {
+                let category = DaySplitter.category(tier: thresholds().tier(ordinal: ordinal), isRest: rest.isRest(minute))
+                if let percent = DaySplitter.percent(category, rules: rules) {
                     sum += Money.rawPerMinute(rate: rules.hourlyRate, percent: percent)
                 }
                 return sum >= target
@@ -57,15 +56,4 @@ public enum ShiftProjection {
         }
     }
 
-    static func percent(_ category: PayCategory, _ p: OvertimePercents) -> Decimal? {
-        switch category {
-        case .base, .hashlama: return p.base
-        case .ot125: return p.ot1
-        case .ot150: return p.ot2
-        case .rest150: return p.rest
-        case .rest175: return p.restOt1
-        case .rest200: return p.restOt2
-        case .travel, .extra: return nil
-        }
-    }
 }

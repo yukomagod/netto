@@ -51,19 +51,14 @@ public enum MonthCalculator {
             }
         }
 
-        let percents = rules.percents
-        let percentFor: [PayCategory: Decimal] = [
-            .base: percents.base, .ot125: percents.ot1, .ot150: percents.ot2,
-            .rest150: percents.rest, .rest175: percents.restOt1, .rest200: percents.restOt2,
-            .hashlama: percents.base
-        ]
         var lines: [PayLine] = []
         for category in PayCategory.allCases {
-            guard let minutes = minutesBy[category], minutes > 0, let percent = percentFor[category] else { continue }
+            guard let minutes = minutesBy[category], minutes > 0,
+                  let percent = DaySplitter.percent(category, rules: rules) else { continue }
             lines.append(PayLine(
                 id: category.rawValue, category: category, minutes: minutes, rate: rules.hourlyRate, percent: percent,
                 amount: Money.amount(minutes: minutes, rate: rules.hourlyRate, percent: percent),
-                title: title(category),
+                title: title(category, percent: percent),
                 formula: "\(Format.hours(minutes)) ч × \(Format.number(rules.hourlyRate)) × \(Format.number(percent))%",
                 shiftIDs: unique(shiftsBy[category] ?? []),
                 factID: factID(category)))
@@ -124,14 +119,13 @@ public enum MonthCalculator {
                            paidMinutes: paid)
     }
 
-    static func title(_ category: PayCategory) -> String {
+    static func title(_ category: PayCategory, percent: Decimal = 0) -> String {
+        let p = Format.number(percent)
         switch category {
         case .base: return "Обычные часы"
-        case .ot125: return "Переработка 125%"
-        case .ot150: return "Переработка 150%"
-        case .rest150: return "Шабат и праздники 150%"
-        case .rest175: return "Переработка в шабат 175%"
-        case .rest200: return "Переработка в шабат 200%"
+        case .ot125, .ot150: return "Переработка \(p)%"
+        case .rest150: return "Шабат и праздники \(p)%"
+        case .rest175, .rest200: return "Переработка в шабат \(p)%"
         case .hashlama: return "Доплата до минимума (השלמה)"
         case .travel: return "Проезд"
         case .extra: return "Доплата"

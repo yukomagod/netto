@@ -15,6 +15,31 @@ public struct DaySplit: Equatable, Sendable {
     }
 }
 
+/// Пороги уровней переработки в минутах смены.
+public struct OvertimeThresholds: Equatable, Sendable {
+    public var tier1: Int
+    public var tier2: Int
+
+    /// Пороги из правил; ночная смена сдвигает их так, чтобы первый уровень начинался после 7 ч.
+    public init(rules: JobRules, night: Bool) {
+        let tiers = rules.overtimeTiers.sorted { $0.afterMinutes < $1.afterMinutes }
+        var first = tiers.first?.afterMinutes ?? Int.max
+        var second = tiers.count > 1 ? tiers[1].afterMinutes : Int.max
+        if night && rules.nightRule && first != Int.max && first > 420 {
+            let shift = first - 420
+            first = 420
+            if second != Int.max { second -= shift }
+        }
+        tier1 = first
+        tier2 = second
+    }
+
+    /// 0 — обычные, 1 — первый уровень, 2 — второй.
+    public func tier(ordinal: Int) -> Int {
+        ordinal <= tier1 ? 0 : (ordinal <= tier2 ? 1 : 2)
+    }
+}
+
 /// Делит смены на рабочие дни (день начала смены) и раскладывает минуты по ставкам.
 public enum DaySplitter {
     public static func split(_ shifts: [Shift], rules: JobRules, now: Date, calendar: IsraelCalendar) -> [DaySplit] {
@@ -34,10 +59,10 @@ public enum DaySplitter {
             }
             paid.sort()
             let night = rules.nightRule && NightRule.isNightShift(paid, calendar: calendar)
-            let norm = normMinutes(day: day, night: night, rules: rules, calendar: calendar)
+            let thresholds = OvertimeThresholds(rules: rules, night: night)
             var counts: [PayCategory: Int] = [:]
             for (index, minute) in paid.enumerated() {
-                let category = self.category(ordinal: index + 1, norm: norm, rules: rules, isRest: rest.isRest(minute))
+                let category = self.category(tier: thresholds.tier(ordinal: index + 1), isRest: rest.isRest(minute))
                 counts[category, default: 0] += 1
             }
             if hashlama > 0 {
@@ -48,23 +73,25 @@ public enum DaySplitter {
         return result.sorted { $0.day < $1.day }
     }
 
-    /// Норма дня в минутах: ночь 7 ч; пятидневка 8,6 ч; шестидневка 8 ч, в пятницу 7 ч.
-    public static func normMinutes(day: Date, night: Bool, rules: JobRules, calendar: IsraelCalendar) -> Int {
-        if night { return 420 }
-        switch rules.weekType {
-        case .fiveDay:
-            return 516
-        case .sixDay:
-            return calendar.weekday(day) == 6 ? 420 : 480
-        }
-    }
-
-    /// Категория n-й оплачиваемой минуты дня.
-    static func category(ordinal: Int, norm: Int, rules: JobRules, isRest: Bool) -> PayCategory {
-        let tier = ordinal <= norm ? 0 : (ordinal <= norm + rules.otTier1Minutes ? 1 : 2)
+    /// Категория минуты по уровню и признаку шабата/праздника.
+    static func category(tier: Int, isRest: Bool) -> PayCategory {
         if isRest {
             return [PayCategory.rest150, .rest175, .rest200][tier]
         }
         return [PayCategory.base, .ot125, .ot150][tier]
+    }
+
+    /// Процент для категории по правилам работы. nil — категория без часовой ставки.
+    public static func percent(_ category: PayCategory, rules: JobRules) -> Decimal? {
+        let tiers = rules.overtimeTiers.sorted { $0.afterMinutes < $1.afterMinutes }
+        switch category {
+        case .base, .hashlama: return rules.percents.base
+        case .ot125: return tiers.first?.percent ?? rules.percents.base
+        case .ot150: return tiers.count > 1 ? tiers[1].percent : (tiers.first?.percent ?? rules.percents.base)
+        case .rest150: return rules.percents.rest
+        case .rest175: return rules.percents.restOt1
+        case .rest200: return rules.percents.restOt2
+        case .travel, .extra: return nil
+        }
     }
 }
