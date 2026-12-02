@@ -125,4 +125,21 @@ final class LocalizationTests: XCTestCase {
             XCTAssertEqual(key.components(separatedBy: "%@").count, value.components(separatedBy: "%@").count, key)
         }
     }
+
+    /// Обычный русский — без иврита и израильских слов, израильский — с ними и с пояснением, английский — без иврита.
+    func testPlainRussianCoreTextHasNoHebrew() {
+        defer { L10n.language = .ru }
+        L10n.language = .ru
+        XCTAssertEqual(CoreText.text("Битуах Леуми"), "Национальное страхование")
+        XCTAssertEqual(CoreText.text("шкала − 2,25 נקודות זיכוי − кредит за пенсию 30 ₪"),
+                       "шкала − налоговые пункты (2,25) − кредит за пенсию 30 ₪")
+        XCTAssertEqual(CoreText.payTitle(.hashlama, percent: 0), "Доплата до минимума")
+        XCTAssertEqual(CoreText.text("Подоходный налог"), "Подоходный налог")
+        L10n.language = .ruIsrael
+        XCTAssertEqual(CoreText.payTitle(.hashlama, percent: 0), "Ашлама (доплата до минимума)")
+        XCTAssertEqual(L("Проезд"), "Несиот (проезд)")
+        L10n.language = .en
+        XCTAssertEqual(CoreText.text("Выходное пособие (פיצויים)"), "Severance pay")
+        XCTAssertEqual("4 660 ₴".keepingNumbersTogether, "4\u{00A0}660\u{00A0}₴")
+    }
 }
