@@ -1,0 +1,226 @@
+[
+  {
+    "id": "tax_brackets",
+    "official": {
+      "title": "Налоговое управление: таблица удержаний с зарплаты 2026 (ред. 04.2026)",
+      "url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: ступени подоходного налога",
+      "url": "https://www.kolzchut.org.il/ru/%D0%A1%D1%82%D1%83%D0%BF%D0%B5%D0%BD%D0%B8_%D0%BF%D0%BE%D0%B4%D0%BE%D1%85%D0%BE%D0%B4%D0%BD%D0%BE%D0%B3%D0%BE_%D0%BD%D0%B0%D0%BB%D0%BE%D0%B3%D0%B0",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "В таблице — месячные ступени 2026 и מס יסף 3% свыше 60,130 ₪/мес; расширение 20%/31% задним числом с 01.01.2026 (חוק ההתייעלות 2026) — циркуляр НУ от 30.03.2026: https://www.gov.il/BlobFolder/dynamiccollectorresultitem/employers-info-300326-1/he/IncomeTax_IncomeTaxEmployersInfo_employers-info-300326-1.pdf (200)"
+  },
+  {
+    "id": "credit_point",
+    "official": {
+      "title": "Налоговое управление: таблица удержаний 2026 (стоимость נקודת זיכוי)",
+      "url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: льготные единицы (נקודות זיכוי)",
+      "url": "https://www.kolzchut.org.il/ru/%D0%9B%D1%8C%D0%B3%D0%BE%D1%82%D0%BD%D1%8B%D0%B5_%D0%B5%D0%B4%D0%B8%D0%BD%D0%B8%D1%86%D1%8B",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "242 ₪/мес — в разделе «סכומים מתואמים לשנת המס 2026»; базовые 2.25 пункта жителю (+0.5 женщине) — гид НУ: https://www.gov.il/he/pages/tax-return-application-guide?chapterIndex=6 (403-bot-blocked)"
+  },
+  {
+    "id": "bl_health",
+    "official": {
+      "title": "Битуах леуми: циркуляр 1522 — взносы БЛ и здравоохранения 2026",
+      "url": "https://www.btl.gov.il/Insurance/HozrimBituah/Hozrim/%D7%A9%D7%99%D7%A0%D7%95%D7%99%20%D7%91%D7%AA%D7%A9%D7%9C%D7%95%D7%9D%20%D7%93%D7%9E%D7%99%20%D7%91%D7%99%D7%98%D7%95%D7%97%20%D7%9C%D7%90%D7%95%D7%9E%D7%99%20%D7%95%D7%93%D7%9E%D7%99%20%D7%91%D7%99%D7%98%D7%95%D7%97%20%D7%91%D7%A8%D7%99%D7%90%D7%95%D7%AA%20%D7%9C%D7%A9%D7%A0%D7%AA%202026.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: страховые взносы за наёмного работника",
+      "url": "https://www.kolzchut.org.il/ru/%D0%A1%D1%82%D1%80%D0%B0%D1%85%D0%BE%D0%B2%D1%8B%D0%B5_%D0%B2%D0%B7%D0%BD%D0%BE%D1%81%D1%8B_%D0%B7%D0%B0_%D0%BD%D0%B0%D0%B5%D0%BC%D0%BD%D0%BE%D0%B3%D0%BE_%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BD%D0%B8%D0%BA%D0%B0",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "Пороги 7,703 / 51,910 ₪ и ставки — в циркуляре от 01.04.2026; текущая таблица БЛ для שכירים: https://www.btl.gov.il/Insurance/Rates/Pages/%D7%9C%D7%A2%D7%95%D7%91%D7%93%D7%99%D7%9D%20%D7%A9%D7%9B%D7%99%D7%A8%D7%99%D7%9D.aspx (200)"
+  },
+  {
+    "id": "pension",
+    "official": {
+      "title": "Минтруда: право на пенсионное страхование",
+      "url": "https://www.gov.il/he/pages/pension-insurance",
+      "official": true,
+      "status": "403-bot-blocked"
+    },
+    "plain": {
+      "title": "Коль-Зхут: обязательное пенсионное страхование работников",
+      "url": "https://www.kolzchut.org.il/ru/%D0%9E%D0%B1%D1%8F%D0%B7%D0%B0%D1%82%D0%B5%D0%BB%D1%8C%D0%BD%D0%BE%D0%B5_%D0%BF%D0%B5%D0%BD%D1%81%D0%B8%D0%BE%D0%BD%D0%BD%D0%BE%D0%B5_%D1%81%D1%82%D1%80%D0%B0%D1%85%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5_%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "Тексты приказов: צו (נוסח משולב), י\"פ 6302 от 27.09.2011, ожидание 6 мес. — https://www.gov.il/BlobFolder/guide/labor-wage/he/workers-rights_working-conditions_pension_H096.pdf (200); повышение до 6/6.5/6% с 2017 — צו 2016 (скан): https://www.gov.il/BlobFolder/dynamiccollectorresultitem/extention-order-pension-insurance-2016/he/extention-order-pension-insurance-2016.pdf (200)"
+  },
+  {
+    "id": "pension_credit",
+    "official": {
+      "title": "Налоговое управление: руководство «Знай свои права» 2025 (ст. 45א)",
+      "url": "https://www.gov.il/BlobFolder/generalpage/income-tax-guide-knowyourright/he/Guides_IncomeTax_da-2025.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: налоговая льгота за пенсионные отчисления",
+      "url": "https://www.kolzchut.org.il/ru/%D0%9D%D0%B0%D0%BB%D0%BE%D0%B3%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BB%D1%8C%D0%B3%D0%BE%D1%82%D0%B0_%D0%BF%D1%80%D0%B8_%D0%BE%D0%BF%D0%BB%D0%B0%D1%82%D0%B5_%D0%BF%D0%BE%D0%B4%D0%BE%D1%85%D0%BE%D0%B4%D0%BD%D0%BE%D0%B3%D0%BE_%D0%BD%D0%B0%D0%BB%D0%BE%D0%B3%D0%B0_%D0%B2_%D1%81%D0%BB%D1%83%D1%87%D0%B0%D0%B5_%D0%BF%D0%B5%D0%BD%D1%81%D0%B8%D0%BE%D0%BD%D0%BD%D1%8B%D1%85_%D0%BE%D1%82%D1%87%D0%B8%D1%81%D0%BB%D0%B5%D0%BD%D0%B8%D0%B9",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "Отдельной страницы НУ о зачёте 45א для שכיר не найдено; гид 2025 — 35% и 7% от зарплаты до 116,400 ₪/год (9,700 ₪/мес), суммы заморожены и в 2026"
+  },
+  {
+    "id": "minimum_wage",
+    "official": {
+      "title": "Битуах леуми: минимальная зарплата",
+      "url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/%D7%A9%D7%9B%D7%A8%20%D7%9E%D7%99%D7%A0%D7%99%D7%9E%D7%95%D7%9D.aspx",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: минимальная заработная плата",
+      "url": "https://www.kolzchut.org.il/ru/%D0%9C%D0%B8%D0%BD%D0%B8%D0%BC%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F_%D0%B7%D0%B0%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BD%D0%B0%D1%8F_%D0%BF%D0%BB%D0%B0%D1%82%D0%B0",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "С 01.04.2026: 35.40 ₪/ч (182 ч), 6,443.85 ₪/мес; страница Минтруда: https://www.gov.il/he/pages/minimum-wage (403-bot-blocked)"
+  },
+  {
+    "id": "travel",
+    "official": {
+      "title": "Минтруда: צו הרחבה о расходах работодателя на проезд (2016)",
+      "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/extention-order-travel-expenses-2016/he/extention-order-travel-expenses-2016.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: возмещение расходов на дорогу",
+      "url": "https://www.kolzchut.org.il/ru/%D0%92%D0%BE%D0%B7%D0%BC%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D0%B5_%D1%80%D0%B0%D1%81%D1%85%D0%BE%D0%B4%D0%BE%D0%B2_%D0%BD%D0%B0_%D0%B4%D0%BE%D1%80%D0%BE%D0%B3%D1%83",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "До 22.60 ₪ за рабочий день с 01.02.2016 (י\"פ 7319, 11.08.2016)"
+  },
+  {
+    "id": "hours_overtime",
+    "official": {
+      "title": "Минтруда: часы работы и сверхурочные",
+      "url": "https://www.gov.il/he/pages/overtime-and-extra-hours",
+      "official": true,
+      "status": "403-bot-blocked"
+    },
+    "plain": {
+      "title": "Коль-Зхут: оплата сверхурочных часов",
+      "url": "https://www.kolzchut.org.il/ru/%D0%9E%D0%BF%D0%BB%D0%B0%D1%82%D0%B0_%D1%81%D0%B2%D0%B5%D1%80%D1%85%D1%83%D1%80%D0%BE%D1%87%D0%BD%D1%8B%D1%85_%D1%87%D0%B0%D1%81%D0%BE%D0%B2_%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D1%8B",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "125%/150% — ст. 16 חוק שעות עבודה ומנוחה; צו о 42-часовой неделе с 01.04.2018: https://www.gov.il/BlobFolder/dynamiccollectorresultitem/extention-order-short-week-2018/he/extention-order-short-week-2018.pdf (200)"
+  },
+  {
+    "id": "night",
+    "official": {
+      "title": "Минтруда: работа в ночное время",
+      "url": "https://www.gov.il/he/pages/working-at-night",
+      "official": true,
+      "status": "403-bot-blocked"
+    },
+    "plain": {
+      "title": "Коль-Зхут: работа в ночную смену",
+      "url": "https://www.kolzchut.org.il/ru/%D0%A0%D0%B0%D0%B1%D0%BE%D1%82%D0%B0_%D0%B2_%D0%BD%D0%BE%D1%87%D0%BD%D1%83%D1%8E_%D1%81%D0%BC%D0%B5%D0%BD%D1%83",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "Норма 7 ч для ночной смены (≥2 ч в 22:00–06:00) — также на странице Минтруда «שעות עבודה ושעות נוספות» (см. hours_overtime)"
+  },
+  {
+    "id": "rest_days",
+    "official": {
+      "title": "Минтруда: еженедельный отдых и праздничные дни",
+      "url": "https://www.gov.il/he/pages/weekends-and-holidays",
+      "official": true,
+      "status": "403-bot-blocked"
+    },
+    "plain": {
+      "title": "Коль-Зхут: вознаграждение за работу в еженедельный выходной",
+      "url": "https://www.kolzchut.org.il/ru/%D0%92%D0%BE%D0%B7%D0%BD%D0%B0%D0%B3%D1%80%D0%B0%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5_%D0%B7%D0%B0_%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D1%83_%D0%B2_%D0%B5%D0%B6%D0%B5%D0%BD%D0%B5%D0%B4%D0%B5%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9_%D0%B2%D1%8B%D1%85%D0%BE%D0%B4%D0%BD%D0%BE%D0%B9_%D0%B4%D0%B5%D0%BD%D1%8C",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "150% — ст. 17 חוק שעות עבודה ומנוחה; 175%/200% за сверхурочные в день отдыха — из судебной практики (см. Коль-Зхут)"
+  },
+  {
+    "id": "holidays",
+    "official": {
+      "title": "Минтруда: צו הרחבה «הסכם מסגרת 2000», ст. 7 — דמי חגים",
+      "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/framework-agreement-2000/he/framework-agreement-2000.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: оплата праздничных дней",
+      "url": "https://www.kolzchut.org.il/ru/%D0%9E%D0%BF%D0%BB%D0%B0%D1%82%D0%B0_%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D1%87%D0%BD%D1%8B%D1%85_%D0%B4%D0%BD%D0%B5%D0%B9",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "9 оплачиваемых праздников после 3 мес. работы, праздник в шаббат не оплачивается; даты: https://www.kolzchut.org.il/ru/%D0%95%D0%B2%D1%80%D0%B5%D0%B9%D1%81%D0%BA%D0%B8%D0%B5_%D0%BF%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D0%BA%D0%B8 (200)"
+  },
+  {
+    "id": "havraa",
+    "official": {
+      "title": "Решумот, ילקוט הפרסומים 14863 (18.08.2026): צו הרחבה о дмей хавраа 2026",
+      "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/order14863/he/workers-rights_order14863.pdf",
+      "official": true,
+      "status": "200"
+    },
+    "plain": {
+      "title": "Коль-Зхут: выплаты на оздоровление",
+      "url": "https://www.kolzchut.org.il/ru/%D0%92%D1%8B%D0%BF%D0%BB%D0%B0%D1%82%D1%8B_%D0%BD%D0%B0_%D0%BE%D0%B7%D0%B4%D0%BE%D1%80%D0%BE%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "451.50 ₪ за день хавраа на «שנת ההבראה 2026» (п. 3 צו); сообщение Минтруда: https://www.gov.il/he/pages/extension-order (403-bot-blocked)"
+  },
+  {
+    "id": "sick",
+    "official": {
+      "title": "Минтруда: отсутствие на работе по болезни",
+      "url": "https://www.gov.il/he/pages/paid-sick-leave",
+      "official": true,
+      "status": "403-bot-blocked"
+    },
+    "plain": {
+      "title": "Коль-Зхут: больничные дни",
+      "url": "https://www.kolzchut.org.il/ru/%D0%91%D0%BE%D0%BB%D1%8C%D0%BD%D0%B8%D1%87%D0%BD%D1%8B%D0%B5_%D0%B4%D0%BD%D0%B8",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "Текст חוק דמי מחלה (ст. 2: день 1 — 0, дни 2–3 — 50%, с 4-го — 100%) на сайте БЛ: https://www.btl.gov.il/Laws1/00_098_000000.pdf (200)"
+  },
+  {
+    "id": "vacation",
+    "official": {
+      "title": "Минтруда: ежегодный отпуск",
+      "url": "https://www.gov.il/he/pages/annual-vacations",
+      "official": true,
+      "status": "403-bot-blocked"
+    },
+    "plain": {
+      "title": "Коль-Зхут: расчёт дней отпуска при 5-дневной неделе",
+      "url": "https://www.kolzchut.org.il/ru/%D0%A0%D0%B0%D1%81%D1%87%D0%B5%D1%82_%D0%BA%D0%BE%D0%BB%D0%B8%D1%87%D0%B5%D1%81%D1%82%D0%B2%D0%B0_%D0%B4%D0%BD%D0%B5%D0%B9_%D0%B5%D0%B6%D0%B5%D0%B3%D0%BE%D0%B4%D0%BD%D0%BE%D0%B3%D0%BE_%D0%BE%D1%82%D0%BF%D1%83%D1%81%D0%BA%D0%B0_%D0%B4%D0%BB%D1%8F_%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2_%D1%81_5-%D0%B4%D0%BD%D0%B5%D0%B2%D0%BD%D0%BE%D0%B9_%D1%80%D0%B0%D0%B1%D0%BE%D1%87%D0%B5%D0%B9_%D0%BD%D0%B5%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9",
+      "lang": "ru",
+      "status": "200"
+    },
+    "notes": "Копия закона на btl.gov.il (Laws1/02_0082) устарела — без поправки 2016 (14 дней вместо 16), не использовать"
+  }
+]
