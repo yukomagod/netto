@@ -145,7 +145,8 @@ extension DocumentSuggestion {
             case .pension: return pensionEmployeePercent.map { $0 != tax.pensionEmployeePercent } ?? false
             case .keren: return kerenEmployeePercent.map { $0 != tax.kerenEmployeePercent } ?? false
             case .employmentStart: return startDate(calendar: calendar).map { $0 != job.employmentStart } ?? false
-            case .travel: return travelRule.map { $0 != job.travel } ?? false
+            // Поездки платятся вместо проезда за день: проезд из тлуша их не отменяет.
+            case .travel: return job.travel != .trips && (travelRule.map { $0 != job.travel } ?? false)
             case .overtimeTiers: return tiers.map { $0 != job.overtimeTiers } ?? false
             case .restPercent: return restPercent.map { $0 != job.percents.rest } ?? false
             case .dailyGoal: return goal.map { $0 != job.dailyGoal } ?? false

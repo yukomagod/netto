@@ -174,10 +174,8 @@ final class TripPayTests: XCTestCase {
             with: JSONEncoder().encode(AppData(job: JobRules(hourlyRate: 40)))) as! [String: Any]
         object.removeValue(forKey: "tripSettings")
         object.removeValue(forKey: "trips")
-        object.removeValue(forKey: "activeTrip")
         let decoded = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertTrue(decoded.trips.isEmpty)
-        XCTAssertNil(decoded.activeTrip)
         XCTAssertEqual(decoded.tripSettings, TripSettings())
     }
 
@@ -189,9 +187,35 @@ final class TripPayTests: XCTestCase {
                                          thresholdKm: 75, thresholdMode: .allOnceReached, paidLegs: .roundTrip)
         data.trips = [Trip(start: Date(timeIntervalSince1970: 1000), end: Date(timeIntervalSince1970: 4600), meters: 81_234,
                            placeID: place.id, placeName: "Димона", endPoint: jerusalem)]
-        data.activeTrip = ActiveTrip(start: Date(timeIntervalSince1970: 9000), meters: 1234, last: telAviv,
-                                     lastTime: Date(timeIntervalSince1970: 9100), startPoint: telAviv)
         let decoded = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data))
         XCTAssertEqual(decoded, data)
+    }
+
+    /// Место с ценой 0 (цену не вписали) считается по км, а не бесплатно.
+    func testZeroPriceMeansByKm() {
+        let place = TripPlace(name: "Склад", price: 0)
+        let price = TripPay.price(km: 100, place: place, toHome: false, settings: rule())
+        XCTAssertEqual(price.kind, .perKm)
+        XCTAssertEqual(price.amount, Decimal(string: "8.5"))
+    }
+
+    /// Одна битая поездка в файле не уносит остальные.
+    func testOneBadTripDoesNotDropTheRest() throws {
+        var data = AppData(job: JobRules(hourlyRate: 40))
+        data.trips = [Trip(start: Date(timeIntervalSince1970: 1000), end: Date(timeIntervalSince1970: 2000), meters: 10_000),
+                      Trip(start: Date(timeIntervalSince1970: 3000), end: Date(timeIntervalSince1970: 4000), meters: 20_000)]
+        data.tripSettings.places = [TripPlace(name: "А", price: 10), TripPlace(name: "Б", price: 20)]
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(data)) as! [String: Any]
+        var trips = object["trips"] as! [[String: Any]]
+        trips[0]["meters"] = "много"
+        object["trips"] = trips
+        var settings = object["tripSettings"] as! [String: Any]
+        var places = settings["places"] as! [[String: Any]]
+        places[1]["name"] = 5
+        settings["places"] = places
+        object["tripSettings"] = settings
+        let decoded = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: object))
+        XCTAssertEqual(decoded.trips.map(\.meters), [20_000])
+        XCTAssertEqual(decoded.tripSettings.places.map(\.name), ["А"])
     }
 }

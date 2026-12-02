@@ -69,4 +69,17 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(text.components(separatedBy: "\n").filter { $0.contains("цена места") || $0.contains("× 0,34") }.count, 2,
                        "ноябрьская поездка в декабрьский отчёт не попадает")
     }
+
+    /// Проезд за день, а не поездки — таблицы поездок в CSV нет: её сумма не была бы в зарплате.
+    func testCSVSkipsTripsWhenTravelIsDaily() {
+        let c = IsraelCalendar.shared
+        var data = AppData(job: JobRules(hourlyRate: 40))
+        data.tripSettings = TripSettings(ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75)
+        data.trips = [Trip(start: c.date(2026, 12, 3, 7, 0), end: c.date(2026, 12, 3, 8, 30), meters: 160_000)]
+        data.shifts = [Shift(start: c.date(2026, 12, 3, 9, 0), end: c.date(2026, 12, 3, 17, 0))]
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 12), data: data,
+                                               now: c.date(2026, 12, 20, 12, 0))
+        let text = MonthReportCSV.text(result: result, trips: data.trips, settings: data.tripSettings)
+        XCTAssertFalse(text.contains("Поездка;Место"), text)
+    }
 }

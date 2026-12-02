@@ -172,12 +172,12 @@ struct TripSettingsView: View {
         findingHome = true
         defer { findingHome = false }
         do {
+            // Точка никуда не отправляется: дом — просто «моё место по GPS», если адрес не вписан.
             let point = try await PlaceFinder.currentLocation()
-            let title = (try? await PlaceFinder.name(of: point)) ?? L("Моё место")
-            if homeText.tripTrimmed.isEmpty { homeText = title }
+            if homeText.tripTrimmed.isEmpty { homeText = L("Моё место") }
             settings.homeAddress = homeText.tripTrimmed
             settings.home = point
-            homeStatus = L("Найдено: %@", title)
+            homeStatus = L("Дом найден на карте.")
         } catch {
             homeStatus = PlaceFinder.message(for: error)
         }
@@ -258,7 +258,8 @@ struct PlaceEditor: View {
         var result = place
         result.name = place.name.tripTrimmed
         result.address = place.address.tripTrimmed
-        result.price = hasPrice ? (place.price ?? 0) : nil
+        // Цена 0 — это «по км», а не бесплатная поездка.
+        result.price = hasPrice ? place.price.flatMap { $0 > 0 ? $0 : nil } : nil
         // Второе нажатие после «не нашлось» — сохранить без точки на карте.
         if status == nil {
             saving = true

@@ -66,4 +66,14 @@ final class DocumentSuggestionTests: XCTestCase {
         XCTAssertEqual(job.name, "Работа")
         XCTAssertEqual(job.travel, .perWorkDay(Decimal(string: "22.60")!))
     }
+
+    /// Тлуш с проездом за день не отменяет поездки: поле проезда не предлагается.
+    func testPayslipTravelDoesNotUndoTrips() {
+        let suggestion = DocumentSuggestion(travelPerDay: Decimal(string: "22.6"))
+        var job = JobRules(hourlyRate: 40)
+        job.travel = .trips
+        XCTAssertFalse(suggestion.fields(job: job, tax: TaxProfile(), calendar: c).contains(.travel))
+        job.travel = .perWorkDay(10)
+        XCTAssertTrue(suggestion.fields(job: job, tax: TaxProfile(), calendar: c).contains(.travel))
+    }
 }

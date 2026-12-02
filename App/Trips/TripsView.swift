@@ -131,6 +131,11 @@ struct TripsView: View {
                         stat(L("По км"), Fmt.money(price.amount))
                     }
                 }
+                if tracker.preciseLocationOff {
+                    Text(L("Точная геопозиция выключена — км не считаются. Включи: Настройки iPhone → Netto → Геопозиция → «Точно»."))
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
                 if tracker.startedAwayFromHome {
                     Text(L("Старт не из дома: км считаются от места старта."))
                         .font(.footnote)
@@ -151,6 +156,10 @@ struct TripsView: View {
                     .font(.subheadline)
                 Button(L("Открыть настройки")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                Button(L("Старт поездки")) {
+                    finishedID = nil
+                    tracker.begin()
                 }
             case .idle:
                 Button {

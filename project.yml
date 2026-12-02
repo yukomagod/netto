@@ -56,6 +56,9 @@ targets:
         # Км поездки по GPS, пока она идёт (в фоне — с синим значком), и «Я сейчас дома».
         NSLocationWhenInUseUsageDescription: "Netto считает километры поездки, пока она идёт, и находит адрес дома. Точки маршрута никуда не отправляются."
         UIBackgroundModes: [location]
+        # Приблизительная геопозиция — iOS спросит точную на время поездки (ключ «trip»).
+        NSLocationTemporaryUsageDescriptionDictionary:
+          trip: "Точная геопозиция нужна, чтобы считать километры поездки."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yukomagod.netto

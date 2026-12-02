@@ -41,16 +41,17 @@ final class TripModelTests: XCTestCase {
         XCTAssertEqual(model.data.job.travel, .perWorkDay(20))
     }
 
-    /// iOS закрыла приложение посреди поездки — при новом запуске км на месте.
-    func testActiveTripSurvivesReload() {
-        let first = makeModel()
+    /// iOS закрыла приложение посреди поездки — при новом запуске км на месте. Идущая поездка хранится
+    /// отдельно от файла данных: частые записи не крутят его резервные копии.
+    func testActiveTripSurvivesReload() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "trips-\(UUID().uuidString)"))
         let active = ActiveTrip(start: Date(timeIntervalSince1970: 1_000_000), meters: 12_345,
                                 last: GeoPoint(latitude: 32, longitude: 34.8), lastTime: Date(timeIntervalSince1970: 1_000_600),
                                 startPoint: GeoPoint(latitude: 31.9, longitude: 34.8))
-        first.setActiveTrip(active, flush: true)
-        XCTAssertEqual(makeModel().data.activeTrip, active)
-        first.setActiveTrip(nil, flush: true)
-        XCTAssertNil(makeModel().data.activeTrip)
+        ActiveTripStore(defaults: defaults).save(active)
+        XCTAssertEqual(ActiveTripStore(defaults: defaults).load(), active)
+        ActiveTripStore(defaults: defaults).save(nil)
+        XCTAssertNil(ActiveTripStore(defaults: defaults).load())
     }
 
     func testAddUpdateDeleteTrip() {

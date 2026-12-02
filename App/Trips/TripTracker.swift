@@ -1,4 +1,5 @@
 import CoreLocation
+import Foundation
 import NettoCore
 import Observation
 
@@ -12,8 +13,27 @@ extension GeoPoint {
     }
 }
 
+/// Идущая поездка — отдельно от основных данных: она пишется каждые 20 секунд и не должна
+/// крутить резервные копии файла данных. Хватает UserDefaults.
+struct ActiveTripStore {
+    var defaults: UserDefaults = .standard
+    static let key = "netto.activeTrip"
+
+    func load() -> ActiveTrip? {
+        defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(ActiveTrip.self, from: $0) }
+    }
+
+    func save(_ trip: ActiveTrip?) {
+        if let trip, let data = try? JSONEncoder().encode(trip) {
+            defaults.set(data, forKey: Self.key)
+        } else {
+            defaults.removeObject(forKey: Self.key)
+        }
+    }
+}
+
 /// GPS-поездка: «Старт» — км и время, «Закончить» — запись поездки. Геопозиция работает только между ними;
-/// в фоне — с синим значком iOS (`CLBackgroundActivitySession`). Идущая поездка хранится в данных
+/// в фоне — с синим значком iOS (`CLBackgroundActivitySession`). Идущая поездка хранится отдельно
 /// и продолжается, если iOS закрыла приложение в пути.
 @MainActor
 @Observable
@@ -32,6 +52,7 @@ final class TripTracker {
     /// Первая точка поездки дальше 1 км от дома: км считаются от места старта.
     private(set) var startedAwayFromHome = false
 
+    @ObservationIgnored var store = ActiveTripStore()
     @ObservationIgnored private var distance = TripDistance()
     @ObservationIgnored private var startPoint: GeoPoint?
     @ObservationIgnored private var session: CLBackgroundActivitySession?
@@ -41,9 +62,14 @@ final class TripTracker {
 
     private var model: AppModel? { AppModel.shared }
 
+    /// «Точная геопозиция» выключена: точки хуже 100 м, км не считаются.
+    var preciseLocationOff: Bool {
+        manager.accuracyAuthorization == .reducedAccuracy
+    }
+
     /// Поездка шла, когда приложение закрылось, — продолжить с накопленными км.
     func resumeIfNeeded() {
-        guard state != .running, let active = model?.data.activeTrip else { return }
+        guard state != .running, let active = store.load() else { return }
         distance = TripDistance(active)
         meters = active.meters
         start = active.start
@@ -53,7 +79,7 @@ final class TripTracker {
     }
 
     func begin(now: Date = Date()) {
-        guard state != .running, let model else { return }
+        guard state != .running else { return }
         switch manager.authorizationStatus {
         case .denied, .restricted:
             state = .denied
@@ -61,7 +87,10 @@ final class TripTracker {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         default:
-            break
+            // Приблизительная геопозиция — попросить точную на время поездки.
+            if manager.accuracyAuthorization == .reducedAccuracy {
+                manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "trip")
+            }
         }
         distance = TripDistance()
         meters = 0
@@ -69,7 +98,7 @@ final class TripTracker {
         startPoint = nil
         lastPoint = nil
         startedAwayFromHome = false
-        model.setActiveTrip(ActiveTrip(start: now), flush: true)
+        store.save(ActiveTrip(start: now))
         run()
     }
 
@@ -131,8 +160,8 @@ final class TripTracker {
         lastPoint = point
         if Date().timeIntervalSince(lastSaved) >= 20, let start {
             lastSaved = Date()
-            model?.setActiveTrip(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
-                                            lastTime: distance.lastTime, startPoint: startPoint))
+            store.save(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
+                                  lastTime: distance.lastTime, startPoint: startPoint))
         }
     }
 
@@ -145,6 +174,6 @@ final class TripTracker {
         start = nil
         meters = 0
         startedAwayFromHome = false
-        model?.setActiveTrip(nil, flush: true)
+        store.save(nil)
     }
 }

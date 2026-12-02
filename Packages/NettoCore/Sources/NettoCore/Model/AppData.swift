@@ -205,12 +205,10 @@ public struct AppData: Codable, Equatable, Sendable {
     /// Дом, свои места и правило по км.
     public var tripSettings: TripSettings
     public var trips: [Trip]
-    /// Поездка, которая идёт сейчас.
-    public var activeTrip: ActiveTrip?
 
     public init(schemaVersion: Int = 1, job: JobRules, tax: TaxProfile = TaxProfile(), shifts: [Shift] = [],
                 extras: [MonthExtra] = [], settings: AppSettings = AppSettings(),
-                tripSettings: TripSettings = TripSettings(), trips: [Trip] = [], activeTrip: ActiveTrip? = nil) {
+                tripSettings: TripSettings = TripSettings(), trips: [Trip] = []) {
         self.schemaVersion = schemaVersion
         self.job = job
         self.tax = tax
@@ -219,11 +217,10 @@ public struct AppData: Codable, Equatable, Sendable {
         self.settings = settings
         self.tripSettings = tripSettings
         self.trips = trips
-        self.activeTrip = activeTrip
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, job, tax, shifts, extras, settings, tripSettings, trips, activeTrip
+        case schemaVersion, job, tax, shifts, extras, settings, tripSettings, trips
     }
 
     /// Файлы до поездок читаются без них: поездок нет, настройки поездок пустые.
@@ -236,7 +233,6 @@ public struct AppData: Codable, Equatable, Sendable {
         extras = try c.decode([MonthExtra].self, forKey: .extras)
         settings = try c.decode(AppSettings.self, forKey: .settings)
         tripSettings = (try? c.decodeIfPresent(TripSettings.self, forKey: .tripSettings)) ?? TripSettings()
-        trips = (try? c.decodeIfPresent([Trip].self, forKey: .trips)) ?? []
-        activeTrip = try? c.decodeIfPresent(ActiveTrip.self, forKey: .activeTrip)
+        trips = c.lossyArray(Trip.self, forKey: .trips)
     }
 }

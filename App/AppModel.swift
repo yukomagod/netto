@@ -218,16 +218,6 @@ final class AppModel {
         scheduleSave()
     }
 
-    /// Идущая поездка. `flush` — сразу на диск (старт и конец), иначе с обычной задержкой.
-    func setActiveTrip(_ trip: ActiveTrip?, flush now: Bool = false) {
-        data.activeTrip = trip
-        if now {
-            flush()
-        } else {
-            scheduleSave()
-        }
-    }
-
     /// Приветственный экран пройден: страна (по валюте) задаёт законы, ставка — своя. Больше экран не показывается.
     /// Цель дня — обычный день страны (Израиль 8:36, остальные 8 ч): своей цели у нового пользователя ещё нет.
     func completeOnboarding(hourlyRate: Decimal, country: Country = .israel, state: USState? = nil) {

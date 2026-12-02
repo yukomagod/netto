@@ -34,17 +34,6 @@ enum PlaceFinder {
         }
     }
 
-    /// Как назвать точку (для «Я сейчас дома»).
-    static func name(of point: GeoPoint) async throws -> String {
-        do {
-            let marks = try await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: point.latitude, longitude: point.longitude))
-            guard let mark = marks.first, let title = title(of: mark) else { throw PlaceFinderError.notFound }
-            return title
-        } catch {
-            throw mapped(error, otherwise: .notFound)
-        }
-    }
-
     /// Маршрут на машине: метры и секунды.
     static func route(from: GeoPoint, to: GeoPoint) async throws -> (meters: Double, seconds: Double) {
         let request = MKDirections.Request()
@@ -60,23 +49,39 @@ enum PlaceFinder {
         }
     }
 
-    /// Где я сейчас (одна точка не хуже 100 м, ждать до 20 секунд).
+    /// Где я сейчас: одна точка не хуже 100 м. Через 20 секунд без точки — ошибка, даже если iOS молчит.
     static func currentLocation() async throws -> GeoPoint {
         switch locationManager.authorizationStatus {
         case .denied, .restricted: throw PlaceFinderError.denied
         case .notDetermined: locationManager.requestWhenInUseAuthorization()
         default: break
         }
-        let deadline = Date().addingTimeInterval(20)
+        return try await withThrowingTaskGroup(of: GeoPoint.self) { group in
+            group.addTask { try await firstFix() }
+            group.addTask {
+                try await Task.sleep(for: .seconds(20))
+                let denied = await deniedNow()
+                throw denied ? PlaceFinderError.denied : PlaceFinderError.noLocation
+            }
+            defer { group.cancelAll() }
+            guard let point = try await group.next() else { throw PlaceFinderError.noLocation }
+            return point
+        }
+    }
+
+    private static func firstFix() async throws -> GeoPoint {
         for try await update in CLLocationUpdate.liveUpdates() {
+            try Task.checkCancellation()
             if let location = update.location, location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100 {
                 return GeoPoint(location.coordinate)
             }
-            let status = locationManager.authorizationStatus
-            if update.location == nil, status == .denied || status == .restricted { throw PlaceFinderError.denied }
-            if Date() > deadline { break }
         }
         throw PlaceFinderError.noLocation
+    }
+
+    private static func deniedNow() -> Bool {
+        let status = locationManager.authorizationStatus
+        return status == .denied || status == .restricted
     }
 
     static func message(for error: Error) -> String {

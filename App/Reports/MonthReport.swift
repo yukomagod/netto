@@ -37,7 +37,8 @@ enum MonthReportPDF {
         var box = CGRect(origin: .zero, size: pageSize)
         guard let pdf = CGContext(url as CFURL, mediaBox: &box, nil) else { throw ReportError.cannotCreate }
         // Поездки месяца — своими страницами после смен.
-        let trips = data.trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
+        let paysTrips = result.lines.contains { $0.id == "trips" }
+        let trips = paysTrips ? data.trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start } : []
         let tripRows = 28
         let tripChunks = stride(from: 0, to: trips.count, by: tripRows).map {
             Array(trips[$0..<min($0 + tripRows, trips.count)])
@@ -86,7 +87,7 @@ enum MonthReportCSV {
         lines.append(L("На руки;;;;%@", Fmt.number(result.net)))
         let range = calendar.monthRange(result.month)
         let monthTrips = trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
-        if !monthTrips.isEmpty {
+        if !monthTrips.isEmpty, result.lines.contains(where: { $0.id == "trips" }) {
             lines.append("")
             lines.append(L("Поездка;Место;Км;Время;Сумма;Формула"))
             for trip in monthTrips {

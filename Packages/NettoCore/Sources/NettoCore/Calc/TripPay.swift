@@ -36,7 +36,8 @@ public enum TripPay {
         if toHome {
             return TripPrice(amount: 0, paidKm: nil, formula: "дорога домой", kind: .toHome)
         }
-        if let place, let fixed = place.price {
+        // Цена 0 или меньше — места «по км»: так не выйдет бесплатной поездки из-за невписанной цены.
+        if let place, let fixed = place.price, fixed > 0 {
             return TripPrice(amount: Money.round2(fixed), paidKm: nil, formula: place.name, kind: .fixed)
         }
         let legs: Decimal = settings.paidLegs == .roundTrip ? 2 : 1

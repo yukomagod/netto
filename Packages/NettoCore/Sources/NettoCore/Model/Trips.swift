@@ -86,7 +86,7 @@ public struct TripSettings: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         homeAddress = (try? c.decodeIfPresent(String.self, forKey: .homeAddress)) ?? ""
         home = try? c.decodeIfPresent(GeoPoint.self, forKey: .home)
-        places = (try? c.decodeIfPresent([TripPlace].self, forKey: .places)) ?? []
+        places = c.lossyArray(TripPlace.self, forKey: .places)
         ratePerKm = (try? c.decodeIfPresent(Decimal.self, forKey: .ratePerKm)) ?? 0
         thresholdKm = (try? c.decodeIfPresent(Decimal.self, forKey: .thresholdKm)) ?? 0
         thresholdMode = (try? c.decodeIfPresent(ThresholdMode.self, forKey: .thresholdMode)) ?? .aboveOnly
@@ -129,7 +129,8 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     public var seconds: TimeInterval { max(0, end.timeIntervalSince(start)) }
 }
 
-/// Поездка, которая идёт сейчас. Хранится в данных, чтобы пережить закрытие приложения.
+/// Поездка, которая идёт сейчас. Приложение хранит её отдельно от основных данных (пишется часто),
+/// чтобы она пережила закрытие приложения.
 public struct ActiveTrip: Codable, Equatable, Sendable {
     public var start: Date
     public var meters: Double
@@ -143,5 +144,21 @@ public struct ActiveTrip: Codable, Equatable, Sendable {
         self.last = last
         self.lastTime = lastTime
         self.startPoint = startPoint
+    }
+}
+
+/// Элемент списка, который не прочитался, пропускается, а не роняет весь список.
+struct LossyElement<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: Decoder) throws {
+        value = try? Value(from: decoder)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Список, в котором битые элементы пропускаются; нет ключа или это не список — пусто.
+    func lossyArray<Value: Decodable>(_ type: Value.Type, forKey key: Key) -> [Value] {
+        (try? decodeIfPresent([LossyElement<Value>].self, forKey: key))?.compactMap(\.value) ?? []
     }
 }
