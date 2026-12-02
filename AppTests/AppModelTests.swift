@@ -8,7 +8,6 @@ final class FixedClock: Clock {
     init(_ now: Date) { self.now = now }
 }
 
-@MainActor
 final class AppModelTests: XCTestCase {
     private var dir: URL!
     private let c = IsraelCalendar.shared
@@ -22,10 +21,12 @@ final class AppModelTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
+    @MainActor
     private func model(_ clock: FixedClock) -> AppModel {
         AppModel(store: JSONFileStore(directory: dir), clock: clock)
     }
 
+    @MainActor
     func testActiveShiftSurvivesRelaunch() {
         let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
         let first = model(clock)
@@ -35,23 +36,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(second.activeShift?.start, c.date(2026, 11, 12, 8, 0))
     }
 
+    @MainActor
     func testOverlappingShiftRejected() throws {
         let m = model(FixedClock(c.date(2026, 11, 20)))
         try m.save(Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 17, 0), breakMinutes: 0))
         XCTAssertThrowsError(try m.save(Shift.manual(start: c.date(2026, 11, 12, 16, 0),
                                                     end: c.date(2026, 11, 12, 20, 0), breakMinutes: 0))) { error in
-            guard case ShiftError.overlaps = error else {
+            guard let shiftError = error as? ShiftError, case .overlaps = shiftError else {
                 return XCTFail("expected overlaps, got \(error)")
             }
         }
     }
 
+    @MainActor
     func testNoLengthLimit() {
         let m = model(FixedClock(c.date(2026, 11, 20)))
         XCTAssertNoThrow(try m.save(Shift.manual(start: c.date(2026, 11, 1, 6, 0),
                                                 end: c.date(2026, 11, 2, 12, 0), breakMinutes: 0)))
     }
 
+    @MainActor
     func testLongShiftReminderOptional() {
         let m = model(FixedClock(c.date(2026, 11, 12, 8, 0)))
         m.startShift()
@@ -62,6 +66,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(m.longShiftReminderDate, c.date(2026, 11, 12, 22, 0))
     }
 
+    @MainActor
     func testBreakToggle() {
         let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
         let m = model(clock)
@@ -76,6 +81,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(PaidMinutes.minuteStarts(of: shift, now: clock.now).count, 510)
     }
 
+    @MainActor
     func testEditFreeAndUnlimited() throws {
         let m = model(FixedClock(c.date(2026, 11, 20)))
         try m.save(Shift.manual(start: c.date(2026, 8, 3, 8, 0), end: c.date(2026, 8, 3, 16, 0), breakMinutes: 0))
