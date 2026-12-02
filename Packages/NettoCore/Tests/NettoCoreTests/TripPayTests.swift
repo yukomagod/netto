@@ -218,4 +218,16 @@ final class TripPayTests: XCTestCase {
         XCTAssertEqual(decoded.trips.map(\.meters), [20_000])
         XCTAssertEqual(decoded.tripSettings.places.map(\.name), ["А"])
     }
+
+    /// Поездку забыли выключить в помещении: точки с точностью 40 м «гуляют» на 20–30 м — км не растут.
+    func testIndoorDriftWithinAccuracyAddsNothing() {
+        var distance = TripDistance()
+        let start = Date(timeIntervalSince1970: 0)
+        for step in 0..<40 {
+            let offset = (step % 2 == 0 ? 1.0 : -1.0) * 0.00012
+            distance.add(GeoPoint(latitude: 32 + offset, longitude: 34.8), accuracy: 40,
+                         at: start.addingTimeInterval(Double(step) * 30))
+        }
+        XCTAssertEqual(distance.meters, 0)
+    }
 }

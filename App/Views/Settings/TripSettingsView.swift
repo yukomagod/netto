@@ -194,11 +194,14 @@ struct PlaceEditor: View {
     @State private var hasPrice: Bool
     @State private var saving = false
     @State private var status: String?
+    /// Искать адрес на Apple Картах при сохранении; у места из конца поездки точка уже есть.
+    let lookUp: Bool
     let onSave: (TripPlace) -> Void
 
-    init(place: TripPlace, onSave: @escaping (TripPlace) -> Void) {
+    init(place: TripPlace, lookUp: Bool = true, onSave: @escaping (TripPlace) -> Void) {
         _place = State(initialValue: place)
         _hasPrice = State(initialValue: place.price != nil || place.name.isEmpty)
+        self.lookUp = lookUp
         self.onSave = onSave
     }
 
@@ -234,6 +237,9 @@ struct PlaceEditor: View {
                     }
                 }
             }
+            // Поправил название или адрес после «не нашлось» — «Сохранить» снова ищет.
+            .onChange(of: place.address) { _, _ in status = nil }
+            .onChange(of: place.name) { _, _ in status = nil }
             .navigationTitle(place.name.tripTrimmed.isEmpty ? L("Новое место") : place.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -264,7 +270,8 @@ struct PlaceEditor: View {
         // Цена 0 — это «по км», а не бесплатная поездка.
         result.price = hasPrice ? place.price.flatMap { $0 > 0 ? $0 : nil } : nil
         // Второе нажатие после «не нашлось» — сохранить без точки на карте.
-        if status == nil {
+        // Место из конца поездки (точка уже есть) ищется, только если вписали адрес.
+        if status == nil, lookUp || !result.address.isEmpty {
             saving = true
             defer { saving = false }
             do {

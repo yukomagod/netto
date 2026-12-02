@@ -38,6 +38,7 @@ struct LaunchView: View {
             }
             .scaleEffect(lift ? 0.3 : 1)
             .offset(x: lift ? -150 : 0, y: lift ? -330 : 0)
+            .opacity(lift ? 0 : 1)
             VStack {
                 Spacer()
                 Text("Netto by yukoma")
@@ -47,7 +48,6 @@ struct LaunchView: View {
             }
             .opacity(showWord && !lift ? 1 : 0)
             .accessibilityIdentifier("launchSignature")
-            .opacity(lift ? 0 : 1)
         }
         .contentShape(Rectangle())
         .onTapGesture { finish() }

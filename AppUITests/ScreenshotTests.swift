@@ -317,6 +317,9 @@ final class ScreenshotTests: XCTestCase {
         let telAviv = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Тель-Авив")).firstMatch
         XCTAssertTrue(telAviv.waitForExistence(timeout: 5), "демо-поездка в Тель-Авив в списке")
         attachScreenshot(named: "31-trips")
+        element(app, "previousTripsMonth").tap()
+        XCTAssertTrue(app.staticTexts["Поездок в этом месяце нет."].waitForExistence(timeout: 5),
+                      "прошлый месяц открывается: демо-поездки только в этом")
         element(app, "tripSettingsButton").tap()
         XCTAssertTrue(element(app, "addPlaceButton").waitForExistence(timeout: 5))
         attachScreenshot(named: "32-trip-settings")

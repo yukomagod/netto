@@ -122,8 +122,8 @@ public enum TripPay {
     }
 }
 
-/// Км по точкам GPS. Неточные точки (хуже 50 м), «дрожание» на стоянке (шаг меньше 15 м)
-/// и скачки (быстрее 70 м/с ≈ 250 км/ч) не считаются.
+/// Км по точкам GPS. Неточные точки (хуже 50 м), «дрожание» на стоянке (шаг меньше 15 м или меньше
+/// точности самой точки) и скачки (быстрее 70 м/с ≈ 250 км/ч) не считаются.
 public struct TripDistance: Equatable, Sendable {
     public private(set) var meters: Double
     public private(set) var last: GeoPoint?
@@ -152,7 +152,7 @@ public struct TripDistance: Equatable, Sendable {
         }
         let step = TripPay.distance(previous, point)
         // Стоянка: опорная точка не двигается, иначе мелкие шаги «дрожания» сложились бы в километры.
-        guard step >= Self.minStep else { return }
+        guard step >= max(Self.minStep, accuracy) else { return }
         let seconds = time.timeIntervalSince(previousTime)
         guard seconds > 0, step / seconds <= Self.maxSpeed else { return }
         meters += step

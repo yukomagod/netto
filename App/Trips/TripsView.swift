@@ -81,6 +81,8 @@ struct TripsView: View {
     @State private var estimate: Estimate?
     @State private var estimateError: String?
     @State private var estimating = false
+    /// Месяц в списке поездок; nil — текущий.
+    @State private var shownMonth: YearMonth?
 
     struct Estimate: Equatable {
         var title: String
@@ -91,6 +93,7 @@ struct TripsView: View {
 
     private var settings: TripSettings { model.data.tripSettings }
     private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
+    private var listMonth: YearMonth { shownMonth ?? currentMonth }
 
     var body: some View {
         List {
@@ -291,10 +294,22 @@ struct TripsView: View {
     // MARK: - Месяц
 
     private var monthSection: some View {
-        let range = model.calendar.monthRange(currentMonth)
+        let range = model.calendar.monthRange(listMonth)
         let trips = model.data.trips.filter { range.contains($0.start) }.sorted { $0.start > $1.start }
         let total = TripPay.total(model.data.trips, in: range, settings: settings)
         return Section {
+            HStack {
+                Button { shownMonth = listMonth.adding(months: -1) } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(L("Предыдущий месяц"))
+                    .accessibilityIdentifier("previousTripsMonth")
+                Spacer()
+                Text("\(Fmt.month(listMonth)) · \(Fmt.money(total.amount))").font(.headline)
+                Spacer()
+                Button { shownMonth = listMonth.adding(months: 1) } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(L("Следующий месяц"))
+            }
             ForEach(trips) { trip in
                 Button { editing = trip } label: {
                     TripRow(trip: trip, settings: settings)
@@ -309,7 +324,7 @@ struct TripsView: View {
                 Text(L("Поездок в этом месяце нет.")).foregroundStyle(.secondary)
             }
         } header: {
-            Text("\(Fmt.month(currentMonth)) · \(Fmt.money(total.amount))")
+            Text(L("Поездки месяца"))
         }
     }
 }
@@ -343,6 +358,7 @@ struct TripEditSheet: View {
     @State var trip: Trip
     @State private var km: Decimal = 0
     @State private var loaded = false
+    @State private var newPlace: TripPlace?
 
     private var places: [TripPlace] { model.data.tripSettings.places }
 
@@ -366,6 +382,15 @@ struct TripEditSheet: View {
                 Section {
                     let price = TripPay.price(of: edited, settings: model.data.tripSettings)
                     LabeledContent(TripText.formula(price), value: Fmt.money(price.amount))
+                }
+                if trip.placeID == nil, !trip.toHome, let end = trip.endPoint {
+                    Section {
+                        Button(L("Сохранить конец поездки как место")) {
+                            newPlace = TripPlace(name: trip.placeName ?? "", area: .address, point: end)
+                        }
+                    } footer: {
+                        Text(L("Следующие поездки сюда узнаются сами и стоят цену этого места."))
+                    }
                 }
                 Section {
                     Button(L("Удалить поездку"), role: .destructive) {
@@ -392,7 +417,20 @@ struct TripEditSheet: View {
                 km = Decimal(trip.meters) / 1000
                 loaded = true
             }
+            .sheet(item: $newPlace) { place in
+                PlaceEditor(place: place, lookUp: false) { saved in addPlace(saved) }
+            }
         }
+    }
+
+    /// Новое место из конца поездки: в список мест, и поездка сразу с ним.
+    private func addPlace(_ place: TripPlace) {
+        var settings = model.data.tripSettings
+        settings.places.append(place)
+        model.update(tripSettings: settings)
+        trip.placeID = place.id
+        trip.placeName = place.name
+        model.updateTrip(edited)
     }
 
     private var edited: Trip {

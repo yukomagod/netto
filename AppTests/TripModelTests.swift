@@ -85,13 +85,28 @@ final class TripModelTests: XCTestCase {
     }
 
     /// Строка месяца называется «Поездки» на любом языке.
-    func testTripsLineTitleIsTranslated() {
-        let line = PayLine(id: "trips", category: .travel, minutes: nil, rate: nil, percent: nil, amount: 10,
-                           title: "Поездки", formula: "поездок: 2", shiftIDs: [], factID: nil)
+    func testTripsLineTitleIsTranslated() throws {
+        let c = IsraelCalendar.shared
+        var data = AppData(job: JobRules(hourlyRate: 40))
+        data.job.travel = .trips
+        data.tripSettings = TripSettings(ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75)
+        data.trips = [Trip(start: c.date(2026, 12, 3, 7, 0), end: c.date(2026, 12, 3, 8, 0), meters: 100_000),
+                      Trip(start: c.date(2026, 12, 4, 7, 0), end: c.date(2026, 12, 4, 8, 0), meters: 100_000)]
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 12), data: data,
+                                               now: c.date(2026, 12, 20, 12, 0))
+        let line = try XCTUnwrap(result.lines.first { $0.id == "trips" })
         XCTAssertEqual(line.localizedTitle, "Поездки")
         L10n.language = .en
         defer { L10n.language = .ru }
         XCTAssertEqual(line.localizedTitle, "Trips")
         XCTAssertEqual(line.localizedFormula, "trips: 2")
+    }
+
+    /// Точка из кэша iOS старше начала поездки — не путь; свежая (и до 5 секунд раньше) — путь.
+    func testStaleCachedFixIsIgnored() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertFalse(TripTracker.isFresh(start.addingTimeInterval(-600), tripStart: start))
+        XCTAssertTrue(TripTracker.isFresh(start.addingTimeInterval(-3), tripStart: start))
+        XCTAssertTrue(TripTracker.isFresh(start.addingTimeInterval(30), tripStart: start))
     }
 }

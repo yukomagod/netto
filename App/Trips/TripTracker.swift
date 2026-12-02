@@ -146,8 +146,14 @@ final class TripTracker {
         }
     }
 
+    /// Точка из кэша iOS — старше начала поездки: она могла быть давно и далеко, путём её не считать.
+    static func isFresh(_ timestamp: Date, tripStart: Date) -> Bool {
+        timestamp >= tripStart.addingTimeInterval(-5)
+    }
+
     private func handle(_ location: CLLocation) {
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100 else { return }
+        guard let start, Self.isFresh(location.timestamp, tripStart: start) else { return }
         let point = GeoPoint(location.coordinate)
         if startPoint == nil, location.horizontalAccuracy <= TripDistance.maxAccuracy {
             startPoint = point
@@ -158,7 +164,7 @@ final class TripTracker {
         distance.add(point, accuracy: location.horizontalAccuracy, at: location.timestamp)
         meters = distance.meters
         lastPoint = point
-        if Date().timeIntervalSince(lastSaved) >= 20, let start {
+        if Date().timeIntervalSince(lastSaved) >= 20 {
             lastSaved = Date()
             store.save(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
                                   lastTime: distance.lastTime, startPoint: startPoint))
