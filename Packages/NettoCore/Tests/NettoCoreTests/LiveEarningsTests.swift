@@ -60,4 +60,23 @@ final class LiveEarningsTests: XCTestCase {
         let again = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(changed))
         XCTAssertEqual(again, changed)
     }
+
+    /// Карточка месяца во время смены тикает вместе с «Заработано»: часы и брутто — с долей идущей минуты,
+    /// на руки растёт меньше брутто (налоги); на границе минуты — ровно расчёт месяца.
+    func testMonthTicksWithTheRunningMinute() {
+        let rules = JobRules(hourlyRate: 60) // 1 ₪ в минуту
+        let shift = running(from: c.date(2026, 11, 12, 8, 0))
+        let data = AppData(job: rules, shifts: [shift])
+        let month = YearMonth(year: 2026, month: 11)
+        let now = c.date(2026, 11, 12, 10, 0).addingTimeInterval(30)
+        let result = MonthCalculator.calculate(month: month, data: data, now: now, calendar: c)
+        let status = ShiftProjection.status(shift, among: [shift], rules: rules, now: now, calendar: c, display: .perSecond)
+        let live = result.live(minuteMoney: status.live - status.earned, minuteShare: d("0.5"))
+        XCTAssertEqual(live.minutes, Decimal(result.paidMinutes) + d("0.5"))
+        XCTAssertEqual(live.gross, result.gross + d("0.5"))
+        XCTAssertGreaterThan(live.net, result.net)
+        XCTAssertLessThan(live.net, result.net + d("0.5"), "на руки растёт меньше брутто: налоги")
+        let next = MonthCalculator.calculate(month: month, data: data, now: c.date(2026, 11, 12, 10, 1), calendar: c)
+        XCTAssertEqual(next.gross, result.gross + 1, "на границе минуты — ровно расчёт месяца")
+    }
 }

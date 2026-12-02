@@ -36,9 +36,9 @@ struct TodayView: View {
                     if model.data.job.travel == .trips || TripTracker.shared.state == .running {
                         TripCard()
                     }
-                    // Месяц пересчитывается и во время смены, раз в полминуты.
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        monthCard
+                    // Месяц — в реальном времени, как «Заработано»: идёт смена — каждую секунду, иначе раз в полминуты.
+                    TimelineView(.periodic(from: .now, by: model.activeShift == nil ? 30 : 1)) { context in
+                        monthCard(now: context.date)
                     }
                     .offset(y: revealed ? 0 : 28)
                     .opacity(revealed ? 1 : 0)
@@ -199,22 +199,27 @@ struct TodayView: View {
 
     private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
 
-    private var monthCard: some View {
+    private func monthCard(now: Date) -> some View {
         let result = model.month(currentMonth)
+        let minute = runningMinute(now: now)
+        let live = result.live(minuteMoney: minute.money, minuteShare: minute.share)
         let total = max(result.lines.compactMap(\.minutes).reduce(0, +), 1)
         return Button(action: openPay) {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("\(Fmt.month(currentMonth)) · \(Fmt.hours(result.paidMinutes))")
-                            .font(.subheadline.weight(.semibold))
+                        Text("\(Fmt.month(currentMonth)) · \(Fmt.number(live.minutes / 60, fraction: 2))\(L(" ч"))")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
                         Spacer()
-                        Text(L("брутто %@ ›", Fmt.money(result.gross)))
-                            .font(.footnote)
+                        Text(L("брутто %@ ›", Fmt.money(live.gross)))
+                            .font(.footnote.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("≈ \(Fmt.money(result.net))").font(.title2.bold())
+                        Text("≈ \(Fmt.money(live.net))")
+                            .font(.title2.bold().monospacedDigit())
+                            .contentTransition(.numericText())
+                            .animation(.snappy(duration: 0.3), value: live.net)
                         Text(L("на руки")).font(.footnote).foregroundStyle(.secondary)
                     }
                     GeometryReader { geo in
@@ -231,6 +236,17 @@ struct TodayView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+
+    /// Идущая минута идущей смены: какая её доля прошла (0…1) и сколько за неё заработано — чтобы месяц тикал
+    /// вместе с «Заработано». На перерыве и при «по минутам, как считает зарплата» — ничего.
+    private func runningMinute(now: Date) -> (money: Decimal, share: Decimal) {
+        guard model.data.settings.earningsDisplay == .perSecond, let shift = model.activeShift, !model.isOnBreak
+        else { return (0, 0) }
+        let status = ShiftProjection.status(shift, among: model.data.shifts, rules: model.data.job, now: now,
+                                            calendar: model.calendar, display: .perSecond)
+        let seconds = max(0, now.timeIntervalSince(shift.start)).truncatingRemainder(dividingBy: 60)
+        return (max(0, status.live - status.earned), Decimal(seconds / 60))
     }
 
     @ViewBuilder
