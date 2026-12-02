@@ -28,10 +28,25 @@ final class GoalEditingTests: XCTestCase {
         XCTAssertEqual(Country.israel.lawDayMinutes, GoalEditing.lawMinutes)
     }
 
+    /// Значок: цвет и валюта страны; синий с ₪ — основной.
     func testAccentIconNames() {
-        XCTAssertNil(AccentChoice.blue.iconName)
-        XCTAssertEqual(AccentChoice.green.iconName, "AppIcon-Green")
-        XCTAssertEqual(AccentChoice.graphite.iconName, "AppIcon-Graphite")
+        XCTAssertNil(AccentChoice.blue.iconName(for: .israel))
+        XCTAssertEqual(AccentChoice.green.iconName(for: .israel), "AppIcon-Green")
+        XCTAssertEqual(AccentChoice.blue.iconName(for: .ukraine), "AppIcon-UAH")
+        XCTAssertEqual(AccentChoice.teal.iconName(for: .uk), "AppIcon-Teal-GBP")
+        XCTAssertEqual(AccentChoice.graphite.iconName(for: .usa), "AppIcon-Graphite-USD")
+    }
+
+    /// Каждый значок (8 цветов × 4 валюты) собран в приложение — иначе iOS не сменит значок.
+    func testEveryIconIsInTheApp() throws {
+        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        let alternates = try XCTUnwrap(icons?["CFBundleAlternateIcons"] as? [String: Any])
+        for accent in AccentChoice.allCases {
+            for country in Country.allCases {
+                guard let name = accent.iconName(for: country) else { continue }
+                XCTAssertNotNil(alternates[name], "нет значка \(name)")
+            }
+        }
     }
 
     func testAppearanceSchemes() {

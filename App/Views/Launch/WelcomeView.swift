@@ -80,7 +80,7 @@ struct WelcomeView: View {
                     Spacer()
                     languagePicker
                 }
-                NettoMark(drawn: drawn, showMark: showMark)
+                NettoMark(drawn: drawn, showMark: showMark, symbol: country.symbol)
                     .frame(width: 132, height: 132)
                 VStack(spacing: 6) {
                     Text(L("Добро пожаловать в Netto"))
@@ -253,6 +253,7 @@ struct WelcomeView: View {
                 withAnimation(.easeInOut(duration: 0.45)) {
                     model.completeOnboarding(hourlyRate: rate, country: country, state: country == .usa ? state : nil)
                 }
+                AppIconSwitcher.sync(model)
             }
             .buttonStyle(FilledButtonStyle(background: .accentColor))
             .accessibilityIdentifier("welcomeStartButton")

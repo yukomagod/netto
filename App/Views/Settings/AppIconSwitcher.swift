@@ -1,14 +1,23 @@
 import UIKit
 import NettoCore
 
-/// Меняет значок Netto на экране «Домой» под выбранный цвет. iOS сама покажет короткое уведомление.
+/// Значок Netto на экране «Домой»: цвет оформления и валюта страны (₪ ₴ £ $). iOS сама покажет короткое уведомление.
 @MainActor
 enum AppIconSwitcher {
-    static func apply(_ accent: AccentChoice) {
+    /// В демо (UI-тесты, скриншоты) значок не меняется: уведомление iOS закрыло бы экран теста.
+    static var enabled = !ProcessInfo.processInfo.arguments.contains("-demoScenario")
+
+    static func apply(_ accent: AccentChoice, country: Country) {
         let app = UIApplication.shared
-        guard app.supportsAlternateIcons, app.alternateIconName != accent.iconName else { return }
+        let name = accent.iconName(for: country)
+        guard enabled, app.supportsAlternateIcons, app.alternateIconName != name else { return }
         Task {
-            try? await app.setAlternateIconName(accent.iconName)
+            try? await app.setAlternateIconName(name)
         }
+    }
+
+    /// Значок под текущие настройки: после приветствия, смены страны и при каждом открытии (если отстал).
+    static func sync(_ model: AppModel) {
+        apply(model.data.settings.accent, country: model.data.job.jurisdiction)
     }
 }

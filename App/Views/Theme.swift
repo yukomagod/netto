@@ -65,9 +65,13 @@ extension AccentChoice {
         }
     }
 
-    /// Значок на экране «Домой» в цвет акцента. Синий — основной значок.
-    var iconName: String? {
-        self == .blue ? nil : "AppIcon-" + rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+    /// Значок на экране «Домой»: цвет акцента и валюта страны — AppIcon[-Цвет][-UAH|-GBP|-USD]
+    /// (рисует tools/ci/make_icon.swift). Синий с ₪ — основной значок, nil.
+    func iconName(for country: Country) -> String? {
+        let color = self == .blue ? "" : "-" + rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+        let currency = country == .israel ? "" : "-" + country.currencyCode
+        let name = "AppIcon" + color + currency
+        return name == "AppIcon" ? nil : name
     }
 }
 

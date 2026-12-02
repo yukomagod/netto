@@ -34,6 +34,7 @@ struct NettoApp: App {
             case .active:
                 Task { await LiveActivityController.shared.appBecameActive(model: AppModel.shared) }
                 SigningMonitor.shared.scheduleReminder(using: NotificationScheduler.shared)
+                AppIconSwitcher.sync(AppModel.shared)
             default:
                 break
             }

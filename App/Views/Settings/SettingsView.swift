@@ -117,7 +117,7 @@ struct SettingsView: View {
                     ForEach(AccentChoice.allCases, id: \.self) { choice in
                         Button {
                             settings.accent = choice
-                            AppIconSwitcher.apply(choice)
+                            AppIconSwitcher.apply(choice, country: job.jurisdiction)
                         } label: {
                             Circle()
                                 .fill(choice.color)
@@ -489,6 +489,7 @@ struct SettingsView: View {
         job = job.adopting(target, state: target == .usa ? job.usState : nil)
         settings.currencyCode = target.currencyCode
         pendingCountry = nil
+        AppIconSwitcher.apply(settings.accent, country: target)
     }
 
     // MARK: - Привязки к значениям внутри перечислений и необязательных полей

@@ -52,7 +52,7 @@ struct RootView: View {
                 }
             }
             if showLaunch && model.data.settings.onboardingDone {
-                LaunchView {
+                LaunchView(symbol: model.data.job.jurisdiction.symbol) {
                     withAnimation(.easeOut(duration: 0.25)) { showLaunch = false }
                 }
                 .transition(.opacity)

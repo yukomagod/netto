@@ -3,9 +3,12 @@ import SwiftUI
 /// Анимация запуска (~1,2 с): кольцо рисуется по категориям, ₪ пружинит, «Netto» проявляется,
 /// логотип улетает в заголовок. Касание пропускает. «Уменьшение движения» — простое появление.
 struct LaunchView: View {
+    var symbol: String
     var onFinish: () -> Void
 
-    init(onFinish: @escaping () -> Void) {
+    /// `symbol` — знак валюты страны в кольце (₪ ₴ £ $).
+    init(symbol: String = "₪", onFinish: @escaping () -> Void) {
+        self.symbol = symbol
         self.onFinish = onFinish
     }
 
@@ -21,7 +24,7 @@ struct LaunchView: View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
             VStack(spacing: 18) {
-                NettoMark(drawn: drawn, showMark: showMark)
+                NettoMark(drawn: drawn, showMark: showMark, symbol: symbol)
                     .frame(width: 150, height: 150)
                 VStack(spacing: 2) {
                     Text("Netto")

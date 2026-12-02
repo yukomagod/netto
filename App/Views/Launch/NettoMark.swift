@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Знак Netto: кольцо из сегментов категорий (синий → янтарный → оранжевый) и ₪ в центре.
-/// `drawn` запускает прорисовку сегментов по очереди, `showMark` — появление ₪ с пружиной.
+/// Знак Netto: кольцо из сегментов категорий (синий → янтарный → оранжевый) и знак валюты страны в центре
+/// (₪ ₴ £ $ — как на значке). `drawn` запускает прорисовку сегментов по очереди, `showMark` — появление знака с пружиной.
 struct NettoMark: View {
     var drawn: Bool
     var showMark: Bool
+    var symbol: String = "₪"
     var lineWidth: CGFloat = 14
 
     private let segments: [(from: CGFloat, to: CGFloat, color: Color, delay: Double, duration: Double)] = [
@@ -25,7 +26,7 @@ struct NettoMark: View {
                     .rotationEffect(.degrees(-90))
                     .animation(.easeOut(duration: segment.duration).delay(segment.delay), value: drawn)
             }
-            Text("₪")
+            Text(symbol)
                 .font(.system(size: 56, weight: .bold, design: .rounded))
                 .scaleEffect(showMark ? 1 : 0.6)
                 .opacity(showMark ? 1 : 0)
