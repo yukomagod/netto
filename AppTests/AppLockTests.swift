@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 import NettoCore
 @testable import Netto
 
@@ -136,6 +137,26 @@ final class AppLockTests: XCTestCase {
         lock.connected(nil)
         lock.didActivate(nil)
         XCTAssertFalse(lock.isShowingWindow)
+    }
+
+    /// Замок на настоящей сцене: VoiceOver не читает Netto под ним; если iOS закрыла сцену и открыла заново,
+    /// замок встаёт снова, а не остаётся в окне старой сцены.
+    func testLockWindowOnRealScene() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let lock = makeLock(FakeAuthenticator(.success))
+        lock.connected(scene)
+        XCTAssertTrue(lock.isShowingWindow)
+        let others = scene.windows.filter { !$0.isHidden && $0.windowLevel == .normal }
+        XCTAssertFalse(others.isEmpty)
+        XCTAssertTrue(others.allSatisfy { $0.accessibilityElementsHidden }, "VoiceOver не читает Netto под замком")
+        lock.disconnected(scene)
+        XCTAssertFalse(lock.isShowingWindow)
+        XCTAssertFalse(others.contains { $0.accessibilityElementsHidden })
+        lock.didActivate(scene)
+        XCTAssertTrue(lock.isShowingWindow, "после новой сцены замок снова встаёт")
+        await lock.unlock()
+        XCTAssertFalse(lock.isShowingWindow)
+        XCTAssertFalse(others.contains { $0.accessibilityElementsHidden }, "после входа всё снова читается")
     }
 }
 

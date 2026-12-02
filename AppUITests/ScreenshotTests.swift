@@ -278,6 +278,8 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(unlock.waitForExistence(timeout: 10), "при запуске Netto закрыт")
         attachScreenshot(named: "29-lock")
         unlock.tap()
+        let opened = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: unlock)
+        wait(for: [opened], timeout: 5)
         openTab(app, 1)
         let add = app.navigationBars.buttons["Добавить смену"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 10))
@@ -292,10 +294,9 @@ final class ScreenshotTests: XCTestCase {
         app.activate()
         XCTAssertTrue(unlock.waitForExistence(timeout: 10), "после фона Netto снова закрыт")
         XCTAssertTrue(unlock.isHittable)
-        XCTAssertFalse(sheet.isHittable, "открытый лист спрятан под замком")
+        XCTAssertFalse(sheet.exists, "открытый лист спрятан под замком, VoiceOver его не читает")
         attachScreenshot(named: "30-lock-over-sheet")
         unlock.tap()
-        let back = expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: sheet)
-        wait(for: [back], timeout: 5)
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "после входа лист на месте")
     }
 }

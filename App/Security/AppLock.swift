@@ -142,6 +142,8 @@ final class AppLockController {
     @ObservationIgnored private weak var scene: UIWindowScene?
     @ObservationIgnored private weak var previousKeyWindow: UIWindow?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    /// Окна, спрятанные от VoiceOver на время замка.
+    @ObservationIgnored private var hiddenFromAccessibility: [UIWindow] = []
     /// Face ID спрашивается сам один раз за каждое закрытие. Отменил — дальше только кнопкой:
     /// после окна Face ID приложение снова становится активным, и иначе окно шло бы по кругу.
     @ObservationIgnored private var promptPending: Bool
@@ -185,6 +187,7 @@ final class AppLockController {
         observe(UIScene.didEnterBackgroundNotification) { lock, _ in lock.didEnterBackground() }
         observe(UIScene.willEnterForegroundNotification) { lock, _ in lock.willEnterForeground() }
         observe(UIScene.didActivateNotification) { lock, scene in lock.didActivate(scene) }
+        observe(UIScene.didDisconnectNotification) { lock, scene in lock.disconnected(scene) }
     }
 
     /// Без очереди: уведомление обрабатывается сразу, синхронно — замок встаёт до снимка экрана для переключателя приложений.
@@ -203,6 +206,14 @@ final class AppLockController {
     func connected(_ scene: UIWindowScene?) {
         if let scene { self.scene = scene }
         if state.locked { showWindow() }
+    }
+
+    /// iOS закрыла сцену (бывает в фоне): окно замка от неё больше ничего не закрывает.
+    func disconnected(_ scene: UIWindowScene?) {
+        guard let scene, scene === self.scene || window?.windowScene === scene else { return }
+        if let stale = window { drop(stale) }
+        self.scene = nil
+        previousKeyWindow = nil
     }
 
     func didEnterBackground(at now: ContinuousClock.Instant = .now) {
@@ -258,7 +269,14 @@ final class AppLockController {
     // MARK: - Окно замка
 
     private func showWindow() {
-        guard window == nil, let scene = self.scene else { return }
+        guard let scene = self.scene else { return }
+        // iOS могла закрыть сцену в фоне и создать новую: окно от прежней сцены ничего не закрывает.
+        if let stale = window, stale.windowScene !== scene { drop(stale) }
+        if window == nil { makeWindow(in: scene) }
+        hideOthersFromAccessibility(in: scene)
+    }
+
+    private func makeWindow(in scene: UIWindowScene) {
         method = authenticator.method()
         // Клавиатура живёт в своём окне выше замка: убрать её, иначе можно печатать в спрятанное поле.
         scene.windows.forEach { $0.endEditing(true) }
@@ -271,16 +289,41 @@ final class AppLockController {
         lockWindow.windowLevel = .alert + 1
         lockWindow.overrideUserInterfaceStyle = current.appearance.interfaceStyle
         lockWindow.rootViewController = host
+        lockWindow.accessibilityViewIsModal = true
         lockWindow.makeKeyAndVisible()
         lockWindow.layoutIfNeeded()
         window = lockWindow
     }
 
+    /// VoiceOver и «Управление голосом» не читают Netto под замком. При запуске окно приложения
+    /// появляется позже замка, поэтому проверка повторяется при каждом показе.
+    private func hideOthersFromAccessibility(in scene: UIWindowScene) {
+        for other in scene.windows where other !== window && !other.accessibilityElementsHidden
+            && other.windowLevel.rawValue <= UIWindow.Level.alert.rawValue {
+            other.accessibilityElementsHidden = true
+            hiddenFromAccessibility.append(other)
+        }
+    }
+
+    private func restoreAccessibility() {
+        hiddenFromAccessibility.forEach { $0.accessibilityElementsHidden = false }
+        hiddenFromAccessibility = []
+    }
+
+    private func drop(_ stale: UIWindow) {
+        stale.isHidden = true
+        window = nil
+        restoreAccessibility()
+    }
+
     private func hideWindow() {
         guard let lockWindow = window else { return }
-        lockWindow.isHidden = true
-        window = nil
-        previousKeyWindow?.makeKey()
+        drop(lockWindow)
+        // При запуске ключевого окна до замка ещё не было: тогда ключевым снова становится окно приложения.
+        let main = previousKeyWindow ?? scene?.windows.first(where: {
+            $0 !== lockWindow && !$0.isHidden && $0.windowLevel == .normal
+        })
+        main?.makeKey()
         previousKeyWindow = nil
     }
 }
