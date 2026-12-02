@@ -20,6 +20,9 @@ struct TodayView: View {
     @State private var revealed = false
     /// Месяц для карточки: полный расчёт — раз в минуту, каждую секунду — только доля минуты.
     @State private var monthCache = MonthCardCache()
+    /// «Сегодня» на экране: только тогда таймер и месяц тикают каждую секунду; на других вкладках —
+    /// редко, чтобы не занимать телефон тем, чего не видно.
+    @State private var onScreen = true
     @State private var startError: String?
 
     var body: some View {
@@ -32,14 +35,14 @@ struct TodayView: View {
                     if signing.showBanner, let days = signing.daysLeft {
                         signingBanner(days: days)
                     }
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                    TimelineView(.periodic(from: .now, by: onScreen ? 1 : 60)) { context in
                         shiftCard(now: context.date)
                     }
                     if model.data.job.travel == .trips || TripTracker.shared.state == .running {
                         TripCard()
                     }
                     // Месяц — в реальном времени, как «Заработано»: идёт смена — каждую секунду, иначе раз в полминуты.
-                    TimelineView(.periodic(from: .now, by: model.activeShift == nil ? 30 : 1)) { context in
+                    TimelineView(.periodic(from: .now, by: onScreen && model.activeShift != nil ? 1 : 30)) { context in
                         monthCard(now: context.date)
                     }
                     .offset(y: revealed ? 0 : 28)
@@ -80,6 +83,8 @@ struct TodayView: View {
                 withAnimation(.easeOut(duration: 0.9).delay(launchDelay + 0.1)) { revealed = true }
             }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
     }
 
     // MARK: - Активная смена или старт
