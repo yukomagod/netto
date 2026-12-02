@@ -14,3 +14,12 @@ private/
 *.p12
 *.mobileprovision
 .env
+
+# Generated / build output
+App/Info.plist
+Widgets/Info.plist
+build/
+Payload/
+screenshots/
+TestResults.xcresult/
+.superpowers/

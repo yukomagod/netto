@@ -1,0 +1,90 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          sw_vers -productVersion
+      - name: Core tests
+        run: |
+          if swift test --package-path Packages/NettoCore > core-tests.log 2>&1; then
+            grep -E "Executed [0-9]+ tests" core-tests.log | tail -n 2
+          else
+            grep -nE "error:|: error|failed|XCTAssert" core-tests.log | head -n 100
+            tail -n 30 core-tests.log
+            exit 1
+          fi
+
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Tools
+        run: |
+          brew install xcodegen
+          command -v xcbeautify || brew install xcbeautify
+      - name: Generate project
+        run: xcodegen generate
+      - name: App tests and screenshots
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 tools/ci/pick_sim.py)
+          xcodebuild test -project Netto.xcodeproj -scheme Netto \
+            -destination "id=$UDID" -resultBundlePath TestResults.xcresult \
+            2>&1 | tee app-tests.log | xcbeautify --renderer github-actions
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          ls -la screenshots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs
+          path: '*.log'
+          if-no-files-found: ignore
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          xcodebuild build -project Netto.xcodeproj -scheme Netto -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            2>&1 | tee ipa-build.log | xcbeautify --renderer github-actions
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Netto.app Payload/
+          zip -qry Netto.ipa Payload
+          ls -la Netto.ipa
+          unzip -l Netto.ipa | grep -E "Payload/Netto.app/Netto$|NettoWidgets.appex/$" || (echo "IPA is missing the app binary or the widget extension" && exit 1)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Netto-ipa
+          path: Netto.ipa
+          retention-days: 30

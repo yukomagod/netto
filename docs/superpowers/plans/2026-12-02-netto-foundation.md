@@ -43,10 +43,11 @@
    - Test: Task 8 `testActiveShiftSurvivesRelaunch`.
 2. **Crash mid-save or a corrupted `data.json`.** The app loads the newest valid backup instead of starting empty. Test: Task 7 `testCorruptMainFallsBackToBackup`.
 3. **Edited shift overlaps another shift.** Saving is refused with a clear error, so data is never double-counted. Test: Task 8 `testOverlappingShiftRejected`.
-4. **Forgotten running shift.**
-   - At 16 h the app flags it.
-   - A reminder notification is scheduled at start + 7 h 45 min, before iOS's 8 h Live Activity limit.
-   - Tests: Task 8 `testLongShiftFlagged`, Task 10 `testRefreshReminderScheduled`.
+4. **Very long shift (10, 14, 30 hours).**
+   - It is never refused or flagged: there is no work limit.
+   - The lock-screen card gets «Продлить» at 7 h 30 min (`staleDate`), with a fallback notification at 7 h 45 min.
+   - The optional «Ты ещё на смене?» reminder fires only if the user turned it on.
+   - Tests: Task 8 `testNoLengthLimit` and `testLongShiftReminderOptional`, Task 10 `testStaleDate` and `testRefreshReminderScheduled`.
 5. **Shift crossing midnight, DST or a month boundary.**
    - It belongs to its start day and month.
    - Duration is real elapsed time.
@@ -132,11 +133,13 @@ Steps:
     - `name "Работа"`, `hourlyRate`, `weekType .fiveDay`;
     - `restWindow .fixed(960, 1140)`, `holidaysAsRest true`, `nightRule true`, `weeklyOvertime true`;
     - `hashlamaMinMinutes 0`, `travel .perWorkDay(22.60)`, `otTier1Minutes 120`, `percents .standard`;
-    - `employmentStart: Date?`, `hadPensionFundBefore false`.
+    - `employmentStart: Date?`, `hadPensionFundBefore false`;
+    - `dailyGoal: DailyGoal = .hours(minutes: 516)`.
+  - `enum DailyGoal` — `case hours(minutes: Int)`, `case money(Decimal)`.
   - `struct TaxProfile` — `creditPoints 2.25`, `pensionEmployeePercent 6`, `kerenEmployeePercent 0`, `applyIsraeliTax true`.
   - `struct YearMonth: Hashable, Comparable` — `year`, `month`.
   - `struct MonthExtra: Identifiable` — `month`, `title`, `amount`, `taxable`, `pensionable`.
-  - `struct AppSettings` — `currencyCode "ILS"`, `onboardingDone false`.
+  - `struct AppSettings` — `currencyCode "ILS"`, `onboardingDone false`, `longShiftReminderHours: Int? = nil` (nil = off).
   - `struct AppData` — `schemaVersion 1`, `job`, `tax`, `shifts`, `extras`, `settings`.
   - `struct IsraelCalendar` with `static let shared` and:
     - `func workDay(of: Date) -> Date` (start of local day);
@@ -296,6 +299,9 @@ Steps:
   - `struct PayLine: Equatable, Identifiable` — `id: PayCategory`/`String`, `category`, `minutes: Int?`, `rate: Decimal?`, `percent: Decimal?`, `amount: Decimal`, `title: String`, `formula: String`, `shiftIDs: [UUID]`, `factID: String?`.
   - `struct MonthResult: Equatable` — `month`, `lines: [PayLine]`, `gross`, `taxable`, `pensionBase`, `pensionActive: Bool`, `deductions`, `net`, `employer`, `paramsYear`, `paramsAreFallback`.
   - `enum MonthCalculator { static func calculate(month: YearMonth, data: AppData, now: Date, calendar: IsraelCalendar = .shared) -> MonthResult }`.
+  - `enum ShiftProjection` (file `Calc/ShiftProjection.swift`):
+    - `static func earned(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar) -> Decimal` — pay so far for the shift's work day (travel excluded);
+    - `static func goalReachedAt(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar) -> Date?` — for `.hours(m)` the moment paid minutes reach `m`; for `.money(x)` it steps minute by minute from `now` with the current tier and rest rules, up to 24 h ahead, and returns the end of the minute where earned ≥ x. Nil if not reached within 24 h. A break in progress means projection continues from `now`.
 
   Rules:
   - Split all shifts from 7 days before to 7 days after the month, apply weekly overtime, keep the days inside the month.
@@ -316,10 +322,13 @@ Steps:
   - `testShiftCrossingMonthEndCountsInStartMonth`: Mon 2026-11-30 22:00 → Tue 12-01 06:00 counts in November only; December has no lines.
   - `testPensionWaiting`: `employmentStart` 2026-05-01, no fund → October result `pensionActive == false`, November `true`.
   - `testNonIsraeliTax`: `applyIsraeliTax false` → `net == gross`.
+  - `testGoalHours`: active shift from 08:00, no breaks, goal `.hours(516)`, now 10:00 → `goalReachedAt` 16:36.
+  - `testGoalMoney`: same shift, rate 45, goal `.money(450)` → 17:44 (516 min regular = 387; 63 more at 0.9375 ₪/min → 68 min).
+  - `testEarnedSoFar`: start 08:00, now 17:06 (546 paid min) → `earned` 415.13.
 - [ ] **Step 2: Push**; expect failures.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push**; expect the 4 tests to pass.
-- [ ] **Step 5: Commit** `feat(core): month calculator`.
+- [ ] **Step 4: Push**; expect the 7 tests to pass.
+- [ ] **Step 5: Commit** `feat(core): month calculator, shift projection to the daily goal`.
 
 ### Task 7: JSON store with backups, provisioning-profile expiry
 
@@ -369,9 +378,9 @@ Steps:
     - `func startShift()`, `func endShift()`, `func toggleBreak()`, `func setActiveStart(_ date: Date)`;
     - `func save(_ shift: Shift) throws(ShiftError)`, `func delete(_ id: UUID)`;
     - `func month(_ ym: YearMonth) -> MonthResult`;
-    - `var isActiveShiftSuspicious: Bool` (≥ 16 h);
-    - `func update(job: JobRules)`, `func update(tax: TaxProfile)`.
-  - `enum ShiftError: Error` — `overlaps(UUID)`, `endBeforeStart`, `tooLong` (> 24 h).
+    - `var longShiftReminderDate: Date?` — active start + `longShiftReminderHours`, nil when the setting is off or no shift runs;
+    - `func update(job: JobRules)`, `func update(tax: TaxProfile)`, `func update(settings: AppSettings)`.
+  - `enum ShiftError: Error` — `overlaps(UUID)`, `endBeforeStart`. There is no length limit.
   - Every mutation saves through the store with a 0.5 s debounce, plus `flush()`, which the app calls on `.background`.
 
 Steps:
@@ -379,12 +388,13 @@ Steps:
 - [ ] **Step 1: Write the failing tests** (`FixedClock`, temp directory store):
   - `testActiveShiftSurvivesRelaunch`: start at 08:00, `flush()`, a new `AppModel` on the same directory → `activeShift?.start == 08:00`.
   - `testOverlappingShiftRejected`: existing 08:00–17:00; saving 16:00–20:00 the same day throws `.overlaps`.
-  - `testLongShiftFlagged`: start, clock + 16 h → `isActiveShiftSuspicious == true`; + 15 h 59 min → false.
+  - `testNoLengthLimit`: saving a 30 h manual shift (2026-11-01 06:00 → 11-02 12:00) succeeds.
+  - `testLongShiftReminderOptional`: start 08:00 → `longShiftReminderDate == nil`; after `update(settings:)` with `longShiftReminderHours 14` → 22:00.
   - `testBreakToggle`: start 08:00, toggle at 12:00 and 12:30, end at 17:00 → `PaidMinutes` count 510.
   - `testEditFreeAndUnlimited`: editing a shift from 3 months ago saves and `updatedAt` changes.
 - [ ] **Step 2: Push**; expect failures.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push**; expect the 5 tests to pass.
+- [ ] **Step 4: Push**; expect the 6 tests to pass.
 - [ ] **Step 5: Commit** `feat(app): app model with lifecycle, validation, persistence`.
 
 ### Task 9: Screens — Today, Shifts, Pay, Settings, Laws (per mockups)
@@ -409,7 +419,12 @@ Steps:
   - accessibility identifiers `startShiftButton`, `endShiftButton`, `breakButton`, `ringElapsed`, `earnedNow`, `nextEventText`, `monthNet`, `shiftRow-<uuid>`, `lawFact-<id>`;
   - launch arguments `-demoScenario active|idle` (seeds `DemoData` into an in-memory temp store) and `-forceTheme light|dark`.
 
-Look: the canvas artboards Main, Shifts (list part), ShiftEdit, Pay, Settings (без «Оформления» — Plan 2). Ring zones: track 0–8.6 h / 8.6–10.6 h / 10.6–12 h, with the progress arcs drawn over it in category colors. Pay lines open to their formula and a link «Правило →» to `LawsView` scrolled to `factID`. In `LawsView` each source is a `Link` labelled «Официальный документ» or «Простым языком», with a «не подтверждено» badge when `verified == false`. The 2027 fallback shows a banner «Ставки 2027 ещё не опубликованы — считаем по 2026».
+Look: the canvas artboards Main, Shifts (list part), ShiftEdit, Pay, Settings (без «Оформления» — Plan 2).
+- The ring is the daily goal: 100 % = `goalReachedAt − start` for a running shift, using `ShiftProjection`. The filled part is coloured by the categories of time worked so far.
+- The caption is «до цели H:MM», or «Цель выполнена · +H:MM» once the goal is passed.
+- The hint line names the next rate change («В 16:36 ставка станет 125%»).
+- Settings gets «Цель на день» (часы / ₪) and «Напомнить, если смена длиннее…» (off by default).
+- Accessibility id `goalCaption`. Pay lines open to their formula and a link «Правило →» to `LawsView` scrolled to `factID`. In `LawsView` each source is a `Link` labelled «Официальный документ» or «Простым языком», with a «не подтверждено» badge when `verified == false`. The 2027 fallback shows a banner «Ставки 2027 ещё не опубликованы — считаем по 2026».
 
 Steps:
 
@@ -440,21 +455,27 @@ Steps:
 **Interfaces:**
 - Consumes: `AppModel` (start, end, toggleBreak, activeShift), `JobRules`.
 - Produces:
-  - `struct ShiftActivityAttributes: ActivityAttributes` — `jobName: String`, `currencyCode: String`; `ContentState` — `displayStart: Date` (start + paused time), `pausedAt: Date?`, `overtimeAt: Date`, `earnedAt: Date`, `earned: Decimal`, `rateLabel: String`.
+  - `struct ShiftActivityAttributes: ActivityAttributes` — `jobName: String`, `currencyCode: String`; `ContentState` — `displayStart: Date` (start + paused time), `pausedAt: Date?`, `goalAt: Date?`, `overtimeAt: Date`, `earnedAt: Date`, `earned: Decimal`, `rateLabel: String`.
+  - `struct ExtendActivityIntent: LiveActivityIntent` — ends the current activity and requests a new one with the same state.
   - `struct ShiftLockScreenView: View` (shared; used by the widget and by the `-demoScenario liveActivity` preview).
   - `struct EndShiftIntent: LiveActivityIntent` and `struct ToggleBreakIntent: LiveActivityIntent`. `perform()` calls `AppModel.shared` under `#if !WIDGET_EXTENSION`.
-  - `enum LiveActivityPlan { static func contentState(for: Shift, rules: JobRules, now: Date) -> ShiftActivityAttributes.ContentState; static func refreshReminderDate(activityStartedAt: Date) -> Date }` (+7 h 45 min).
+  - `enum LiveActivityPlan`:
+    - `static func contentState(for: Shift, rules: JobRules, now: Date) -> ShiftActivityAttributes.ContentState`;
+    - `static func staleDate(activityStartedAt: Date) -> Date` (+7 h 30 min);
+    - `static func refreshReminderDate(activityStartedAt: Date) -> Date` (+7 h 45 min).
   - `final class LiveActivityController` — `start`, `update`, `end`, and `restartIfOlderThan(hours: 7)` on app activation.
   - `final class NotificationScheduler` — `scheduleRefreshReminder(at:)`, `cancelRefreshReminder()`, `scheduleSigningReminder(expiry:)`.
 
 Behaviour:
-- Lock screen: «Смена · {job}», «с HH:mm», `Text(timerInterval: displayStart...Date.distantFuture, pauseTime: pausedAt)`, «к HH:mm заработано X ₪», `ProgressView(timerInterval: displayStart...overtimeAt)` with «до переработки», and «Перерыв» / «Закончить» buttons bound to the intents.
+- Lock screen: «Смена · {job}», «с HH:mm», `Text(timerInterval: displayStart...Date.distantFuture, pauseTime: pausedAt)`, «к HH:mm заработано X ₪», `ProgressView(timerInterval: displayStart...goalAt)` with a «до цели» countdown, and «Перерыв» / «Закончить» buttons bound to the intents. When `context.isStale`, a «Продлить» button bound to `ExtendActivityIntent` is shown.
+- Every request and update passes `staleDate`. The dismissal policy keeps an ended card for the iOS maximum. Opening the app restarts an activity older than 7 h.
 - Dynamic Island: compact leading — an icon; compact trailing — the timer; expanded — timer, earned, the two buttons.
 
 Steps:
 
 - [ ] **Step 1: Write the failing tests:**
-  - `testContentState`: start 08:00, break 12:00–12:30, now 13:00 → `displayStart` 08:30, `overtimeAt` 17:06, `earned` 202.50 at rate 45.
+  - `testContentState`: start 08:00, break 12:00–12:30, now 13:00, goal `.hours(516)` → `displayStart` 08:30, `overtimeAt` 17:06, `goalAt` 17:06, `earned` 202.50 at rate 45.
+  - `testStaleDate`: activity started 08:00 → 15:30.
   - `testRefreshReminderScheduled`: activity started 08:00 → reminder date 15:45.
   - UI test `testLiveActivityPreview`: `-demoScenario liveActivity` renders `ShiftLockScreenView`; screenshot `06-lockscreen`.
 - [ ] **Step 2: Push**; expect failures.
