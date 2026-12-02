@@ -47,10 +47,11 @@ struct NumberField: View {
         return Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX"))
     }
 
-    /// Число для поля — с разделителем дробной части, как на цифровой клавиатуре телефона.
-    nonisolated static func text(_ value: Decimal) -> String {
+    /// Число для поля — с разделителем дробной части языка приложения («0,34»), как в остальных текстах Netto.
+    /// Набирать можно и с точкой, и с запятой — что даёт клавиатура телефона.
+    static func text(_ value: Decimal) -> String {
         NSDecimalNumber(decimal: value).stringValue
-            .replacingOccurrences(of: ".", with: Locale.current.decimalSeparator ?? ".")
+            .replacingOccurrences(of: ".", with: Fmt.locale.decimalSeparator ?? ",")
     }
 
     nonisolated static func rounded(_ value: Decimal, places: Int) -> Decimal {

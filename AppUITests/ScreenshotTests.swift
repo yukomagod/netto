@@ -117,8 +117,9 @@ final class ScreenshotTests: XCTestCase {
         let pause = app.buttons["breakButton"]
         XCTAssertTrue(pause.waitForExistence(timeout: 10))
         pause.tap()
+        XCTAssertEqual(pause.label, "Точно перерыв?", "первое нажатие — спросить")
         pause.tap()
-        XCTAssertTrue(app.buttons["breakButton"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Вернуться"].waitForExistence(timeout: 5), "второе — перерыв начался")
         attachScreenshot(named: "09-today-break")
         app.tabBars.buttons["Смены"].tap()
         XCTAssertTrue(app.navigationBars["Смены"].waitForExistence(timeout: 5))

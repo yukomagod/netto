@@ -6,7 +6,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class ConfirmState {
-    static let window: Duration = .seconds(4)
+    /// Сколько кнопка ждёт второго нажатия. В демо (UI-тесты, скриншоты) — дольше: робот нажимает медленнее человека.
+    static let window: Duration = ProcessInfo.processInfo.arguments.contains("-demoScenario") ? .seconds(30) : .seconds(4)
 
     /// Какая кнопка ждёт второго нажатия.
     private(set) var armed: String?
