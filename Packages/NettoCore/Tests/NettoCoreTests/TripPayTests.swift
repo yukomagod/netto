@@ -230,4 +230,17 @@ final class TripPayTests: XCTestCase {
         }
         XCTAssertEqual(distance.meters, 0)
     }
+
+    /// Км от дома по дороге — для денег; нет их (не посчитаны) — по GPS; режим «по пути GPS» — всегда GPS.
+    func testFromHomeDistanceIsUsedForMoney() {
+        var trip = Trip(start: Date(), end: Date(), meters: 100_000, homeMeters: 80_000)
+        var settings = rule()
+        XCTAssertEqual(settings.distanceMode, .fromHome)
+        XCTAssertEqual(TripPay.price(of: trip, settings: settings).amount, Decimal(string: "1.7"))
+        settings.distanceMode = .gpsPath
+        XCTAssertEqual(TripPay.price(of: trip, settings: settings).amount, Decimal(string: "8.5"))
+        trip.homeMeters = nil
+        settings.distanceMode = .fromHome
+        XCTAssertEqual(TripPay.price(of: trip, settings: settings).amount, Decimal(string: "8.5"))
+    }
 }

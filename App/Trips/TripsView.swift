@@ -23,6 +23,14 @@ enum TripText {
         }
     }
 
+    /// Км поездки для строки: «54,3 км от дома» или путь по GPS.
+    static func distance(_ trip: Trip, settings: TripSettings) -> String {
+        if settings.distanceMode == .fromHome, let home = trip.homeMeters {
+            return L("%@ от дома", Fmt.km(home))
+        }
+        return Fmt.km(trip.meters)
+    }
+
     static func formula(_ price: TripPrice) -> String {
         switch price.kind {
         case .toHome: return L("не оплачивается")
@@ -50,7 +58,8 @@ struct TripCard: View {
                         Text(L("Поездка")).font(.headline)
                         if tracker.state == .running {
                             TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Text(L("Идёт: %@ · %@", Fmt.km(tracker.meters),
+                                Text(L("Идёт: %@ · %@",
+                                       tracker.countsFromHome ? L("%@ от дома", Fmt.km(tracker.shownMeters)) : Fmt.km(tracker.meters),
                                        Fmt.hms(seconds: Int(context.date.timeIntervalSince(tracker.start ?? context.date)))))
                                     .font(.subheadline.monospacedDigit())
                                     .foregroundStyle(.secondary)
@@ -116,7 +125,10 @@ struct TripsView: View {
         .sheet(item: $editing) { trip in
             TripEditSheet(trip: trip)
         }
-        .onAppear { tracker.resumeIfNeeded() }
+        .onAppear {
+            tracker.resumeIfNeeded()
+            Task { await tracker.fillMissingHomeDistances() }
+        }
     }
 
     // MARK: - Сейчас
@@ -128,10 +140,10 @@ struct TripsView: View {
                 switch tracker.state {
                 case .running:
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let price = TripPay.price(km: Decimal(tracker.meters) / 1000, place: nil, toHome: false, settings: settings)
+                        let price = TripPay.price(km: Decimal(tracker.shownMeters) / 1000, place: nil, toHome: false, settings: settings)
                         VStack(alignment: .leading, spacing: 8) {
                             HStack(alignment: .top) {
-                                stat(L("Проехал"), Fmt.km(tracker.meters))
+                                stat(tracker.countsFromHome ? L("От дома") : L("Проехал"), Fmt.km(tracker.shownMeters))
                                 stat(L("Время"), Fmt.hms(seconds: Int(context.date.timeIntervalSince(tracker.start ?? context.date))))
                                 stat(L("По км"), Fmt.money(price.amount))
                             }
@@ -139,6 +151,11 @@ struct TripsView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                            if tracker.countsFromHome {
+                                Text(L("Проехал по GPS: %@", Fmt.km(tracker.meters)))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     if tracker.preciseLocationOff {
@@ -151,7 +168,7 @@ struct TripsView: View {
                                 .controlSize(.small)
                         }
                     }
-                    if tracker.startedAwayFromHome {
+                    if tracker.startedAwayFromHome && !tracker.countsFromHome {
                         Text(L("Старт не из дома: км считаются от места старта."))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -221,7 +238,7 @@ struct TripsView: View {
     }
 
     private func liveHint(_ price: TripPrice) -> String {
-        TripText.liveHint(price, meters: tracker.meters, settings: settings)
+        TripText.liveHint(price, meters: tracker.shownMeters, settings: settings)
     }
 
     private func openSettings() {
@@ -371,7 +388,7 @@ struct TripRow: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(TripText.title(trip, price: price)).font(.body.weight(.semibold))
-                Text("\(Fmt.shortDay(trip.start)) · \(Fmt.km(trip.meters)) · \(Fmt.hm(seconds: Int(trip.seconds)))")
+                Text("\(Fmt.shortDay(trip.start)) · \(TripText.distance(trip, settings: settings)) · \(Fmt.hm(seconds: Int(trip.seconds)))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(TripText.formula(price)).font(.caption).foregroundStyle(.secondary)
@@ -405,7 +422,7 @@ struct TripEditSheet: View {
                         }
                     }
                     Toggle(L("Дорога домой"), isOn: $trip.toHome)
-                    LabeledContent(L("Км")) {
+                    LabeledContent(editsHomeKm ? L("Км от дома") : L("Км")) {
                         TextField("0", value: $km, format: .number)
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
@@ -446,7 +463,7 @@ struct TripEditSheet: View {
             }
             .onAppear {
                 guard !loaded else { return }
-                km = Decimal(trip.meters) / 1000
+                km = Decimal(editsHomeKm ? (trip.homeMeters ?? trip.meters) : trip.meters) / 1000
                 loaded = true
             }
             .sheet(item: $newPlace) { place in
@@ -465,9 +482,19 @@ struct TripEditSheet: View {
         model.updateTrip(edited)
     }
 
+    /// Км от дома — то, за что платят в режиме «от дома»: их и правим.
+    private var editsHomeKm: Bool {
+        model.data.tripSettings.distanceMode == .fromHome && !trip.toHome
+    }
+
     private var edited: Trip {
         var value = trip
-        value.meters = max(0, NSDecimalNumber(decimal: km * 1000).doubleValue)
+        let meters = max(0, NSDecimalNumber(decimal: km * 1000).doubleValue)
+        if editsHomeKm {
+            value.homeMeters = meters
+        } else {
+            value.meters = meters
+        }
         return value
     }
 

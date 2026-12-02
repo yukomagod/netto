@@ -51,6 +51,8 @@ final class TripTracker {
     private(set) var lastPoint: GeoPoint?
     /// Первая точка поездки дальше 1 км от дома: км считаются от места старта.
     private(set) var startedAwayFromHome = false
+    /// Км по дороге от дома до того места, где сейчас (маршрут Apple Карт, раз в минуту или 500 м).
+    private(set) var homeMeters: Double?
 
     @ObservationIgnored var store = ActiveTripStore()
     @ObservationIgnored private var distance = TripDistance()
@@ -59,8 +61,21 @@ final class TripTracker {
     @ObservationIgnored private var updates: Task<Void, Never>?
     @ObservationIgnored private var lastSaved = Date.distantPast
     @ObservationIgnored private let manager = CLLocationManager()
+    @ObservationIgnored private var lastRouteAt = Date.distantPast
+    @ObservationIgnored private var lastRoutePoint: GeoPoint?
+    @ObservationIgnored private var routing = false
 
     private var model: AppModel? { AppModel.shared }
+
+    /// Считать км от дома: так выбрано и адрес дома найден.
+    var countsFromHome: Bool {
+        tripSettings.distanceMode == .fromHome && tripSettings.home != nil
+    }
+
+    /// Км на экране и для денег сейчас: от дома по дороге (пока маршрута нет — путь по GPS) или путь по GPS.
+    var shownMeters: Double {
+        countsFromHome ? (homeMeters ?? meters) : meters
+    }
 
     /// «Точная геопозиция» выключена: точки хуже 100 м, км не считаются.
     var preciseLocationOff: Bool {
@@ -77,7 +92,7 @@ final class TripTracker {
         lastPoint = active.last
         run()
         TripActivityController.start(at: active.start,
-                                     state: TripText.activityState(meters: active.meters, settings: tripSettings))
+                                     state: TripText.activityState(meters: shownMeters, settings: tripSettings))
     }
 
     private var tripSettings: TripSettings { model?.data.tripSettings ?? TripSettings() }
@@ -114,11 +129,35 @@ final class TripTracker {
         let settings = model.data.tripSettings
         let toHome = lastPoint.map { TripPay.isHome($0, settings: settings) } ?? false
         let place = toHome ? nil : lastPoint.flatMap { TripPay.place(at: $0, in: settings.places) }
-        let trip = Trip(start: start, end: max(now, start), meters: distance.meters, placeID: place?.id,
+        let trip = Trip(start: start, end: max(now, start), meters: distance.meters,
+                        homeMeters: toHome ? nil : homeMeters, placeID: place?.id,
                         placeName: place?.name, toHome: toHome, endPoint: lastPoint)
         model.addTrip(trip)
         stop()
+        // Точные км от дома до конца поездки — маршрутом, уже после записи (сеть может быть медленной).
+        if !toHome, let end = trip.endPoint {
+            Task { await refineHomeDistance(of: trip.id, to: end) }
+        }
         return trip
+    }
+
+    /// Км от дома по дороге до конца поездки — в запись поездки.
+    func refineHomeDistance(of id: UUID, to end: GeoPoint) async {
+        guard let model, let home = model.data.tripSettings.home,
+              let route = try? await PlaceFinder.route(from: home, to: end),
+              var trip = model.data.trips.first(where: { $0.id == id }) else { return }
+        trip.homeMeters = route.meters
+        model.updateTrip(trip)
+    }
+
+    /// Поездки без км от дома (не было сети) — досчитать, когда открыт экран поездок.
+    func fillMissingHomeDistances() async {
+        guard let model, model.data.tripSettings.home != nil else { return }
+        let missing = model.data.trips.filter { $0.homeMeters == nil && !$0.toHome && $0.endPoint != nil }.prefix(10)
+        for trip in missing {
+            guard let end = trip.endPoint else { continue }
+            await refineHomeDistance(of: trip.id, to: end)
+        }
     }
 
     /// Точная геопозиция на эту поездку — только по кнопке, чтобы iPhone не спрашивал при каждом старте.
@@ -171,12 +210,33 @@ final class TripTracker {
         distance.add(point, accuracy: location.horizontalAccuracy, at: location.timestamp)
         meters = distance.meters
         lastPoint = point
+        refreshHomeDistance(at: point)
         if Date().timeIntervalSince(lastSaved) >= 20 {
             lastSaved = Date()
             store.save(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
                                   lastTime: distance.lastTime, startPoint: startPoint))
-            let state = TripText.activityState(meters: distance.meters, settings: tripSettings)
+            let state = TripText.activityState(meters: shownMeters, settings: tripSettings)
             Task { await TripActivityController.update(state) }
+        }
+    }
+
+    /// Км от дома по дороге до этой точки — маршрутом, не чаще раза в минуту и только если сдвинулся на 500 м.
+    private func refreshHomeDistance(at point: GeoPoint) {
+        guard countsFromHome, let home = tripSettings.home, !routing else { return }
+        if TripPay.isHome(point, settings: tripSettings) {
+            homeMeters = 0
+            return
+        }
+        let moved = lastRoutePoint.map { TripPay.distance($0, point) } ?? .infinity
+        guard Date().timeIntervalSince(lastRouteAt) >= 60, moved >= 500 || homeMeters == nil else { return }
+        routing = true
+        lastRouteAt = Date()
+        lastRoutePoint = point
+        Task {
+            defer { routing = false }
+            if let route = try? await PlaceFinder.route(from: home, to: point), state == .running {
+                homeMeters = route.meters
+            }
         }
     }
 
@@ -189,6 +249,9 @@ final class TripTracker {
         start = nil
         meters = 0
         startedAwayFromHome = false
+        homeMeters = nil
+        lastRoutePoint = nil
+        lastRouteAt = .distantPast
         store.save(nil)
         Task { await TripActivityController.end() }
     }

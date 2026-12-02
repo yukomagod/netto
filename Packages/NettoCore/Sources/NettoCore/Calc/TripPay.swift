@@ -64,10 +64,12 @@ public enum TripPay {
         }
     }
 
-    /// Цена записанной поездки: км по GPS, место — по `placeID` (удалённое место — по км).
+    /// Цена записанной поездки: км от дома по дороге или по GPS (как выбрано), место — по `placeID`
+    /// (удалённое место — по км).
     public static func price(of trip: Trip, settings: TripSettings) -> TripPrice {
         let place = trip.placeID.flatMap { id in settings.places.first { $0.id == id } }
-        return price(km: Decimal(trip.meters) / 1000, place: place, toHome: trip.toHome, settings: settings)
+        return price(km: Decimal(trip.paidMeters(settings.distanceMode)) / 1000, place: place, toHome: trip.toHome,
+                     settings: settings)
     }
 
     /// Деньги за поездки месяца (по дате начала).

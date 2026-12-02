@@ -630,6 +630,14 @@ extension L10n {
         "Чтобы iPhone не спрашивал разрешение каждый раз, выбери для Netto «При использовании», а не «Один раз»: Настройки iPhone → Netto → Геопозиция.": "To stop iPhone asking every time, set Netto to \"While Using the App\", not \"Allow Once\": iPhone Settings → Netto → Location.",
         "Впиши ставку за км в настройках поездок — тогда здесь будут деньги.": "Enter the per-km rate in trip settings to see money here.",
         "До порога %@ ещё %@ пути. Приедешь в место из списка — будет его цена.": "Threshold %@: %@ to go. Arrive at a listed place and its price applies.",
-        "Приедешь в место из списка — будет его цена.": "Arrive at a listed place and its price applies."
+        "Приедешь в место из списка — будет его цена.": "Arrive at a listed place and its price applies.",
+        "%@ от дома": "%@ from home",
+        "От дома": "From home",
+        "Проехал по GPS: %@": "Driven by GPS: %@",
+        "Км от дома": "Km from home",
+        "Км считать": "Count km",
+        "от дома по дороге": "from home by road",
+        "по пути GPS": "GPS path",
+        "«От дома по дороге» — км маршрута на машине от дома до места, где закончил поездку (как в Apple Картах): объезды, заезды и место «Старт» не важны. «По пути GPS» — сколько на самом деле проехал.": "\"From home by road\" is the driving route from home to where the trip ended (as in Apple Maps): detours, stops and where you pressed Start don't matter. \"GPS path\" is how far you actually drove."
     ]
 }

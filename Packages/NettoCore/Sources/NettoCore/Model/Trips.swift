@@ -49,6 +49,14 @@ public enum ThresholdMode: String, Codable, CaseIterable, Sendable {
     case allOnceReached
 }
 
+/// Какие км считать: по дороге от дома до места (как маршрут Apple Карт) или сколько проехал по GPS.
+public enum TripDistanceMode: String, Codable, CaseIterable, Sendable {
+    /// Маршрут на машине от дома до конца поездки: объезды, заезды и место старта не важны.
+    case fromHome
+    /// Путь по GPS от «Старт» до «Закончить».
+    case gpsPath
+}
+
 /// За какую дорогу платят: только туда или туда и обратно (обратная — той же длины).
 public enum TripPaidLegs: String, Codable, CaseIterable, Sendable {
     case oneWay, roundTrip
@@ -65,9 +73,12 @@ public struct TripSettings: Codable, Equatable, Sendable {
     public var thresholdKm: Decimal
     public var thresholdMode: ThresholdMode
     public var paidLegs: TripPaidLegs
+    /// Км от дома по дороге (по умолчанию) или по пути GPS.
+    public var distanceMode: TripDistanceMode
 
     public init(homeAddress: String = "", home: GeoPoint? = nil, places: [TripPlace] = [], ratePerKm: Decimal = 0,
-                thresholdKm: Decimal = 0, thresholdMode: ThresholdMode = .aboveOnly, paidLegs: TripPaidLegs = .oneWay) {
+                thresholdKm: Decimal = 0, thresholdMode: ThresholdMode = .aboveOnly, paidLegs: TripPaidLegs = .oneWay,
+                distanceMode: TripDistanceMode = .fromHome) {
         self.homeAddress = homeAddress
         self.home = home
         self.places = places
@@ -75,10 +86,11 @@ public struct TripSettings: Codable, Equatable, Sendable {
         self.thresholdKm = thresholdKm
         self.thresholdMode = thresholdMode
         self.paidLegs = paidLegs
+        self.distanceMode = distanceMode
     }
 
     private enum CodingKeys: String, CodingKey {
-        case homeAddress, home, places, ratePerKm, thresholdKm, thresholdMode, paidLegs
+        case homeAddress, home, places, ratePerKm, thresholdKm, thresholdMode, paidLegs, distanceMode
     }
 
     /// Чего нет в файле — по умолчанию: так файлы следующих версий тоже читаются.
@@ -91,6 +103,7 @@ public struct TripSettings: Codable, Equatable, Sendable {
         thresholdKm = (try? c.decodeIfPresent(Decimal.self, forKey: .thresholdKm)) ?? 0
         thresholdMode = (try? c.decodeIfPresent(ThresholdMode.self, forKey: .thresholdMode)) ?? .aboveOnly
         paidLegs = (try? c.decodeIfPresent(TripPaidLegs.self, forKey: .paidLegs)) ?? .oneWay
+        distanceMode = (try? c.decodeIfPresent(TripDistanceMode.self, forKey: .distanceMode)) ?? .fromHome
     }
 
     /// Поездки настроены: есть ставка или хоть одно место.
@@ -106,6 +119,8 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     public var end: Date
     /// Км по GPS, в метрах.
     public var meters: Double
+    /// Км по дороге от дома до конца поездки (маршрут Apple Карт), в метрах; nil — ещё не посчитан.
+    public var homeMeters: Double?
     /// Место из списка; nil — по км.
     public var placeID: UUID?
     /// Как назвать поездку: место из списка или найденный адрес конца.
@@ -114,12 +129,13 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     public var toHome: Bool
     public var endPoint: GeoPoint?
 
-    public init(id: UUID = UUID(), start: Date, end: Date, meters: Double, placeID: UUID? = nil,
+    public init(id: UUID = UUID(), start: Date, end: Date, meters: Double, homeMeters: Double? = nil, placeID: UUID? = nil,
                 placeName: String? = nil, toHome: Bool = false, endPoint: GeoPoint? = nil) {
         self.id = id
         self.start = start
         self.end = end
         self.meters = meters
+        self.homeMeters = homeMeters
         self.placeID = placeID
         self.placeName = placeName
         self.toHome = toHome
@@ -127,6 +143,11 @@ public struct Trip: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var seconds: TimeInterval { max(0, end.timeIntervalSince(start)) }
+
+    /// Км, за которые платят: от дома по дороге (если посчитаны) или по GPS.
+    public func paidMeters(_ mode: TripDistanceMode) -> Double {
+        mode == .fromHome ? (homeMeters ?? meters) : meters
+    }
 }
 
 /// Поездка, которая идёт сейчас. Приложение хранит её отдельно от основных данных (пишется часто),

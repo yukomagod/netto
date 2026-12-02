@@ -28,6 +28,14 @@ struct TripSettingsView: View {
             } footer: {
                 Text(L("«Туда и обратно» — км умножаются на 2 (обратно той же дорогой), потом порог. Цена места берётся как вписана."))
             }
+            Section {
+                Picker(L("Км считать"), selection: $settings.distanceMode) {
+                    Text(L("от дома по дороге")).tag(TripDistanceMode.fromHome)
+                    Text(L("по пути GPS")).tag(TripDistanceMode.gpsPath)
+                }
+            } footer: {
+                Text(L("«От дома по дороге» — км маршрута на машине от дома до места, где закончил поездку (как в Apple Картах): объезды, заезды и место «Старт» не важны. «По пути GPS» — сколько на самом деле проехал."))
+            }
             placesSection
             Section {
                 LabeledContent(L("Ставка за км, %@", symbol)) {

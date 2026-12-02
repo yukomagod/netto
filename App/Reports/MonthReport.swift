@@ -93,7 +93,7 @@ enum MonthReportCSV {
             for trip in monthTrips {
                 let price = TripPay.price(of: trip, settings: settings)
                 lines.append([Fmt.shortDay(trip.start), TripText.title(trip, price: price),
-                              Fmt.number(Decimal(trip.meters / 1000), fraction: 1), Fmt.hm(seconds: Int(trip.seconds)),
+                              Fmt.number(Decimal(trip.paidMeters(settings.distanceMode) / 1000), fraction: 1), Fmt.hm(seconds: Int(trip.seconds)),
                               Fmt.number(price.amount), TripText.formula(price)]
                     .map(field).joined(separator: ";"))
             }
@@ -271,7 +271,7 @@ struct ReportTripsPage: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(Fmt.shortDay(trip.start)).frame(width: 64, alignment: .leading)
                         Text(TripText.title(trip, price: price)).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(Fmt.km(trip.meters)).frame(width: 58, alignment: .trailing)
+                        Text(Fmt.km(trip.paidMeters(data.tripSettings.distanceMode))).frame(width: 58, alignment: .trailing)
                         Text(Fmt.hm(seconds: Int(trip.seconds))).frame(width: 40, alignment: .trailing)
                         Text(TripText.formula(price)).frame(width: 150, alignment: .trailing)
                         Text(Fmt.money(price.amount)).frame(width: 64, alignment: .trailing)
