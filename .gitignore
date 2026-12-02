@@ -1,0 +1,16 @@
+# Xcode / Swift
+.build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.ipa
+*.xcresult/
+
+# Never commit real payslips, reports, keys
+*.pdf
+samples/
+private/
+*.p12
+*.mobileprovision
+.env
