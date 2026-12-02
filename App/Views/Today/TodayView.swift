@@ -40,7 +40,7 @@ struct TodayView: View {
             .navigationTitle("Сегодня")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Text("\(model.data.job.name) · \(Fmt.money(model.data.job.hourlyRate))/ч")
+                    Text("\(model.data.job.name) · \(Fmt.rate(model.data.job.hourlyRate))/ч")
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)

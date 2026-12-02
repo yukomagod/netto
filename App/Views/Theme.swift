@@ -47,7 +47,12 @@ enum Fmt {
     }
 
     static func hours(_ minutes: Int) -> String {
-        number(Decimal(minutes) / 60, fraction: 1) + " ч"
+        number(Decimal(minutes) / 60, fraction: 2) + " ч"
+    }
+
+    /// Ставка без лишних нулей: «45 ₪», «56,25 ₪».
+    static func rate(_ value: Decimal) -> String {
+        value.formatted(.currency(code: currencyCode).precision(.fractionLength(0...2)).locale(ru))
     }
 
     static func hm(seconds: Int) -> String {
@@ -67,7 +72,7 @@ enum Fmt {
     private static func formatter(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
         f.locale = ru
-        f.timeZone = IsraelCalendar.shared.calendar.timeZone
+        f.timeZone = .current
         f.dateFormat = pattern
         return f
     }

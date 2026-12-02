@@ -66,6 +66,7 @@ struct ShiftLockScreenView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.borderedProminent)
                 .tint(.blue)
             } else {
                 HStack(spacing: 8) {
@@ -74,12 +75,14 @@ struct ShiftLockScreenView: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
                     .tint(.gray)
                     Button(intent: EndShiftIntent()) {
                         Text("Закончить")
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.borderedProminent)
                     .tint(.blue)
                 }
             }

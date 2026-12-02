@@ -48,6 +48,7 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(options.forcedScheme)
+        .environment(\.locale, Fmt.ru)
         .onAppear { Fmt.currencyCode = model.data.settings.currencyCode }
     }
 }

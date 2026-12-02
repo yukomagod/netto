@@ -71,7 +71,7 @@ struct TodayStatus {
         case 1: percent = tiers.first?.percent ?? rules.percents.base
         default: percent = tiers.count > 1 ? tiers[1].percent : (tiers.first?.percent ?? rules.percents.base)
         }
-        rateLabel = "\(Fmt.number(percent))% · \(Fmt.money(rules.hourlyRate * percent / 100))"
+        rateLabel = "\(Fmt.number(percent))% · \(Fmt.rate(rules.hourlyRate * percent / 100))"
         rateColor = [Palette.base, Palette.ot1, Palette.ot2][min(tier, 2)]
 
         func at(_ ordinal: Int) -> String {

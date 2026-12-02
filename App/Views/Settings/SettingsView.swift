@@ -16,6 +16,15 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink {
+                        LawsView(focus: nil)
+                    } label: {
+                        Label("Законы и ставки 2026", systemImage: "building.columns")
+                    }
+                    .accessibilityIdentifier("lawsRow")
+                }
+
                 Section("Работа") {
                     TextField("Название", text: $job.name)
                     LabeledContent("Ставка в час, ₪") {
@@ -112,15 +121,6 @@ struct SettingsView: View {
                         DatePicker("Начал работать", selection: startDate, displayedComponents: .date)
                     }
                     Toggle("Раньше был пенсионный фонд", isOn: $job.hadPensionFundBefore)
-                }
-
-                Section {
-                    NavigationLink {
-                        LawsView(focus: nil)
-                    } label: {
-                        Label("Законы и ставки 2026", systemImage: "building.columns")
-                    }
-                    .accessibilityIdentifier("lawsRow")
                 }
 
                 Section("Подпись приложения") {
