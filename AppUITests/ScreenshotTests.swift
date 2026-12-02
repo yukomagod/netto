@@ -306,4 +306,19 @@ final class ScreenshotTests: XCTestCase {
         unlock.tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "после входа лист на месте")
     }
+
+    /// Поездки: карточка на «Сегодня» → экран поездки с демо-поездками → настройки мест и цен.
+    func testTripsScreens() {
+        let app = launch("trips", extra: [])
+        let card = element(app, "tripCard")
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        XCTAssertTrue(element(app, "startTripButton").waitForExistence(timeout: 5))
+        let telAviv = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Тель-Авив")).firstMatch
+        XCTAssertTrue(telAviv.waitForExistence(timeout: 5), "демо-поездка в Тель-Авив в списке")
+        attachScreenshot(named: "31-trips")
+        element(app, "tripSettingsButton").tap()
+        XCTAssertTrue(element(app, "addPlaceButton").waitForExistence(timeout: 5))
+        attachScreenshot(named: "32-trip-settings")
+    }
 }

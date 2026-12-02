@@ -1,0 +1,279 @@
+import SwiftUI
+import NettoCore
+
+/// Настройки поездок: дом, «платят за», свои места с ценами и правило по км.
+/// Как только есть ставка или место, проезд за день сменяется поездками (`TravelRule.trips`).
+struct TripSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var settings = TripSettings()
+    @State private var loaded = false
+    @State private var homeText = ""
+    @State private var homeStatus: String?
+    @State private var findingHome = false
+    @State private var editingPlace: TripPlace?
+
+    private var symbol: String { model.data.job.jurisdiction.symbol }
+
+    var body: some View {
+        Form {
+            homeSection
+            Section {
+                Picker(L("Платят за"), selection: $settings.paidLegs) {
+                    Text(L("туда")).tag(TripPaidLegs.oneWay)
+                    Text(L("туда и обратно")).tag(TripPaidLegs.roundTrip)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text(L("Платят за"))
+            } footer: {
+                Text(L("«Туда и обратно» — км умножаются на 2 (обратно той же дорогой), потом порог. Цена места берётся как вписана."))
+            }
+            placesSection
+            Section {
+                LabeledContent(L("Ставка за км, %@", symbol)) {
+                    TextField("0,34", value: $settings.ratePerKm, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("ratePerKmField")
+                }
+                LabeledContent(L("Порог, км")) {
+                    TextField("75", value: $settings.thresholdKm, format: .number)
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                }
+                Picker(L("Считать"), selection: $settings.thresholdMode) {
+                    Text(L("только км сверх порога")).tag(ThresholdMode.aboveOnly)
+                    Text(L("все км, если порог набран")).tag(ThresholdMode.allOnceReached)
+                }
+            } header: {
+                Text(L("Остальные места — по км"))
+            } footer: {
+                Text(example)
+            }
+            Section {
+                Text(L("Поездки платятся вместо проезда за день: в «Зарплате» и отчётах — строка «Поездки»."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(L("Поездки"))
+        .sheet(item: $editingPlace) { place in
+            PlaceEditor(place: place) { upsert($0) }
+        }
+        .onAppear {
+            guard !loaded else { return }
+            settings = model.data.tripSettings
+            homeText = settings.homeAddress
+            loaded = true
+        }
+        .onChange(of: settings) { _, value in
+            if loaded { model.update(tripSettings: value) }
+        }
+    }
+
+    private var homeSection: some View {
+        Section {
+            TextField(L("Адрес дома"), text: $homeText)
+                .textContentType(.fullStreetAddress)
+                .accessibilityIdentifier("homeAddressField")
+            HStack {
+                Button(L("Найти")) { Task { await findHome() } }
+                    .disabled(homeText.tripTrimmed.isEmpty || findingHome)
+                Spacer()
+                if findingHome { ProgressView() }
+                Spacer()
+                Button(L("Я сейчас дома")) { Task { await useCurrentLocation() } }
+                    .disabled(findingHome)
+            }
+            .buttonStyle(.borderless)
+            if let homeStatus {
+                Text(homeStatus).font(.footnote).foregroundStyle(.secondary)
+            } else if settings.home != nil {
+                Text(L("Дом найден на карте.")).font(.footnote).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(L("Дом"))
+        } footer: {
+            Text(L("Адрес хранится только на телефоне. От дома считаются км прикидки, а поездка, которая кончилась у дома, — дорога домой."))
+        }
+    }
+
+    private var placesSection: some View {
+        Section {
+            ForEach(settings.places) { place in
+                Button { editingPlace = place } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(place.name).font(.body.weight(.semibold))
+                            Text(place.area == .city ? L("город целиком") : L("точный адрес"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(place.price.map { Fmt.money($0) } ?? L("по км"))
+                            .foregroundStyle(place.price == nil ? .secondary : .primary)
+                        if place.point == nil {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                                .accessibilityLabel(L("Не найдено на карте"))
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .onDelete { settings.places.remove(atOffsets: $0) }
+            Button {
+                editingPlace = TripPlace(name: "")
+            } label: {
+                Label(L("Добавить место"), systemImage: "plus")
+            }
+            .accessibilityIdentifier("addPlaceButton")
+        } header: {
+            Text(L("Места"))
+        } footer: {
+            Text(settings.places.isEmpty
+                 ? L("Например: Тель-Авив — 70 ₪, Иерусалим — 90 ₪. Место без цены считается по км.")
+                 : L("Поездка, которая кончилась в городе из списка или рядом с адресом (до 300 м), стоит цену места."))
+        }
+    }
+
+    private var example: String {
+        guard settings.ratePerKm > 0 else { return L("Впиши ставку — тогда здесь появится пример.") }
+        let price = TripPay.price(km: 60, place: nil, toHome: false, settings: settings)
+        let legs = settings.paidLegs == .roundTrip ? L("туда и обратно") : L("туда")
+        return L("Пример: место в 60 км, платят за «%@»: %@ = %@.", legs, price.formula, Fmt.money(price.amount))
+    }
+
+    private func upsert(_ place: TripPlace) {
+        if let index = settings.places.firstIndex(where: { $0.id == place.id }) {
+            settings.places[index] = place
+        } else {
+            settings.places.append(place)
+        }
+    }
+
+    @MainActor
+    private func findHome() async {
+        findingHome = true
+        defer { findingHome = false }
+        do {
+            let found = try await PlaceFinder.find(homeText)
+            settings.homeAddress = homeText.tripTrimmed
+            settings.home = found.point
+            homeStatus = L("Найдено: %@", found.title)
+        } catch {
+            homeStatus = PlaceFinder.message(for: error)
+        }
+    }
+
+    @MainActor
+    private func useCurrentLocation() async {
+        findingHome = true
+        defer { findingHome = false }
+        do {
+            let point = try await PlaceFinder.currentLocation()
+            let title = (try? await PlaceFinder.name(of: point)) ?? L("Моё место")
+            if homeText.tripTrimmed.isEmpty { homeText = title }
+            settings.homeAddress = homeText.tripTrimmed
+            settings.home = point
+            homeStatus = L("Найдено: %@", title)
+        } catch {
+            homeStatus = PlaceFinder.message(for: error)
+        }
+    }
+}
+
+/// Место: название, адрес или город, своя цена или по км. При сохранении адрес ищется на Apple Картах.
+struct PlaceEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var place: TripPlace
+    @State private var hasPrice: Bool
+    @State private var saving = false
+    @State private var status: String?
+    let onSave: (TripPlace) -> Void
+
+    init(place: TripPlace, onSave: @escaping (TripPlace) -> Void) {
+        _place = State(initialValue: place)
+        _hasPrice = State(initialValue: place.price != nil || place.name.isEmpty)
+        self.onSave = onSave
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(L("Название"), text: $place.name)
+                        .accessibilityIdentifier("placeNameField")
+                    TextField(L("Адрес или город"), text: $place.address)
+                    Picker(L("Это"), selection: $place.area) {
+                        Text(L("город целиком")).tag(PlaceArea.city)
+                        Text(L("точный адрес")).tag(PlaceArea.address)
+                    }
+                } footer: {
+                    Text(L("Адрес пустой — ищется по названию."))
+                }
+                Section {
+                    Toggle(L("Своя цена"), isOn: $hasPrice)
+                    if hasPrice {
+                        LabeledContent(L("Цена за поездку")) {
+                            TextField("70", value: priceBinding, format: .number)
+                                .keyboardType(.decimalPad)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                } footer: {
+                    Text(hasPrice ? L("Поездка сюда стоит эту сумму.") : L("Без цены — по км, как остальные места."))
+                }
+                if let status {
+                    Section {
+                        Text(status).font(.footnote)
+                    }
+                }
+            }
+            .navigationTitle(place.name.tripTrimmed.isEmpty ? L("Новое место") : place.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Отмена")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button(status == nil ? L("Сохранить") : L("Сохранить так")) { Task { await save() } }
+                            .disabled(place.name.tripTrimmed.isEmpty)
+                    }
+                }
+            }
+        }
+    }
+
+    private var priceBinding: Binding<Decimal> {
+        Binding(get: { place.price ?? 0 }, set: { place.price = $0 })
+    }
+
+    @MainActor
+    private func save() async {
+        var result = place
+        result.name = place.name.tripTrimmed
+        result.address = place.address.tripTrimmed
+        result.price = hasPrice ? (place.price ?? 0) : nil
+        // Второе нажатие после «не нашлось» — сохранить без точки на карте.
+        if status == nil {
+            saving = true
+            defer { saving = false }
+            do {
+                let found = try await PlaceFinder.find(result.address.isEmpty ? result.name : result.address)
+                result.point = found.point
+                result.radiusMeters = found.radiusMeters
+            } catch {
+                status = PlaceFinder.message(for: error) + " "
+                    + L("Можно сохранить так: цена сработает в прикидке по названию, но конец поездки здесь не узнается.")
+                return
+            }
+        }
+        onSave(result)
+        dismiss()
+    }
+}

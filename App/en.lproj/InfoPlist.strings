@@ -1,2 +1,3 @@
 /* Face ID permission */
 "NSFaceIDUsageDescription" = "Face ID unlocks Netto, so only you can see your pay and shifts.";
+"NSLocationWhenInUseUsageDescription" = "Netto counts the kilometres of a trip while it is running and finds your home address. Route points are never sent anywhere.";

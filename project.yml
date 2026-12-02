@@ -53,6 +53,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         # Окно «Разрешить Netto использовать Face ID?». Переводы — в App/en.lproj и App/uk.lproj.
         NSFaceIDUsageDescription: "Face ID открывает Netto: зарплату и смены видишь только ты."
+        # Км поездки по GPS, пока она идёт (в фоне — с синим значком), и «Я сейчас дома».
+        NSLocationWhenInUseUsageDescription: "Netto считает километры поездки, пока она идёт, и находит адрес дома. Точки маршрута никуда не отправляются."
+        UIBackgroundModes: [location]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.yukomagod.netto

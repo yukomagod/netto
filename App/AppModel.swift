@@ -189,6 +189,45 @@ final class AppModel {
         scheduleSave()
     }
 
+    // MARK: - Поездки
+
+    /// Настройки поездок. Первый раз настроены (ставка или место) — проезд за день сменяется поездками:
+    /// они платятся вместо него. Потом выбор проезда в «Работе» не трогается.
+    func update(tripSettings: TripSettings) {
+        let wasConfigured = data.tripSettings.isConfigured
+        data.tripSettings = tripSettings
+        if !wasConfigured, tripSettings.isConfigured, data.job.travel != .trips {
+            data.job.travel = .trips
+        }
+        scheduleSave()
+    }
+
+    func addTrip(_ trip: Trip) {
+        data.trips.append(trip)
+        scheduleSave()
+    }
+
+    func updateTrip(_ trip: Trip) {
+        guard let index = data.trips.firstIndex(where: { $0.id == trip.id }) else { return }
+        data.trips[index] = trip
+        scheduleSave()
+    }
+
+    func deleteTrip(_ id: UUID) {
+        data.trips.removeAll { $0.id == id }
+        scheduleSave()
+    }
+
+    /// Идущая поездка. `flush` — сразу на диск (старт и конец), иначе с обычной задержкой.
+    func setActiveTrip(_ trip: ActiveTrip?, flush now: Bool = false) {
+        data.activeTrip = trip
+        if now {
+            flush()
+        } else {
+            scheduleSave()
+        }
+    }
+
     /// Приветственный экран пройден: страна (по валюте) задаёт законы, ставка — своя. Больше экран не показывается.
     /// Цель дня — обычный день страны (Израиль 8:36, остальные 8 ч): своей цели у нового пользователя ещё нет.
     func completeOnboarding(hourlyRate: Decimal, country: Country = .israel, state: USState? = nil) {

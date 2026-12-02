@@ -1,0 +1,150 @@
+import CoreLocation
+import NettoCore
+import Observation
+
+extension GeoPoint {
+    init(_ coordinate: CLLocationCoordinate2D) {
+        self.init(latitude: coordinate.latitude, longitude: coordinate.longitude)
+    }
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+/// GPS-поездка: «Старт» — км и время, «Закончить» — запись поездки. Геопозиция работает только между ними;
+/// в фоне — с синим значком iOS (`CLBackgroundActivitySession`). Идущая поездка хранится в данных
+/// и продолжается, если iOS закрыла приложение в пути.
+@MainActor
+@Observable
+final class TripTracker {
+    static let shared = TripTracker()
+
+    enum State: Equatable {
+        case idle, running, denied
+    }
+
+    private(set) var state: State = .idle
+    private(set) var meters: Double = 0
+    private(set) var start: Date?
+    /// Последняя точка — по ней узнаётся место конца поездки.
+    private(set) var lastPoint: GeoPoint?
+    /// Первая точка поездки дальше 1 км от дома: км считаются от места старта.
+    private(set) var startedAwayFromHome = false
+
+    @ObservationIgnored private var distance = TripDistance()
+    @ObservationIgnored private var startPoint: GeoPoint?
+    @ObservationIgnored private var session: CLBackgroundActivitySession?
+    @ObservationIgnored private var updates: Task<Void, Never>?
+    @ObservationIgnored private var lastSaved = Date.distantPast
+    @ObservationIgnored private let manager = CLLocationManager()
+
+    private var model: AppModel? { AppModel.shared }
+
+    /// Поездка шла, когда приложение закрылось, — продолжить с накопленными км.
+    func resumeIfNeeded() {
+        guard state != .running, let active = model?.data.activeTrip else { return }
+        distance = TripDistance(active)
+        meters = active.meters
+        start = active.start
+        startPoint = active.startPoint
+        lastPoint = active.last
+        run()
+    }
+
+    func begin(now: Date = Date()) {
+        guard state != .running, let model else { return }
+        switch manager.authorizationStatus {
+        case .denied, .restricted:
+            state = .denied
+            return
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
+        default:
+            break
+        }
+        distance = TripDistance()
+        meters = 0
+        start = now
+        startPoint = nil
+        lastPoint = nil
+        startedAwayFromHome = false
+        model.setActiveTrip(ActiveTrip(start: now), flush: true)
+        run()
+    }
+
+    /// Закончить: поездка записывается (место — по последней точке), геопозиция выключается.
+    @discardableResult
+    func finish(now: Date = Date()) -> Trip? {
+        guard let start, let model else {
+            stop()
+            return nil
+        }
+        let settings = model.data.tripSettings
+        let toHome = lastPoint.map { TripPay.isHome($0, settings: settings) } ?? false
+        let place = toHome ? nil : lastPoint.flatMap { TripPay.place(at: $0, in: settings.places) }
+        let trip = Trip(start: start, end: max(now, start), meters: distance.meters, placeID: place?.id,
+                        placeName: place?.name, toHome: toHome, endPoint: lastPoint)
+        model.addTrip(trip)
+        stop()
+        return trip
+    }
+
+    /// Начатая по ошибке поездка — без записи.
+    func discard() {
+        stop()
+    }
+
+    private func run() {
+        state = .running
+        session = CLBackgroundActivitySession()
+        updates?.cancel()
+        updates = Task { [weak self] in
+            do {
+                for try await update in CLLocationUpdate.liveUpdates(.automotiveNavigation) {
+                    guard let self, !Task.isCancelled else { return }
+                    if let location = update.location {
+                        self.handle(location)
+                    } else if self.manager.authorizationStatus == .denied || self.manager.authorizationStatus == .restricted {
+                        self.stop()
+                        self.state = .denied
+                        return
+                    }
+                }
+            } catch {
+                // Поток геопозиции закончился: км остаются, «Закончить» запишет поездку.
+            }
+        }
+    }
+
+    private func handle(_ location: CLLocation) {
+        guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 100 else { return }
+        let point = GeoPoint(location.coordinate)
+        if startPoint == nil, location.horizontalAccuracy <= TripDistance.maxAccuracy {
+            startPoint = point
+            if let home = model?.data.tripSettings.home {
+                startedAwayFromHome = TripPay.distance(point, home) > 1000
+            }
+        }
+        distance.add(point, accuracy: location.horizontalAccuracy, at: location.timestamp)
+        meters = distance.meters
+        lastPoint = point
+        if Date().timeIntervalSince(lastSaved) >= 20, let start {
+            lastSaved = Date()
+            model?.setActiveTrip(ActiveTrip(start: start, meters: distance.meters, last: distance.last,
+                                            lastTime: distance.lastTime, startPoint: startPoint))
+        }
+    }
+
+    private func stop() {
+        updates?.cancel()
+        updates = nil
+        session?.invalidate()
+        session = nil
+        state = .idle
+        start = nil
+        meters = 0
+        startedAwayFromHome = false
+        model?.setActiveTrip(nil, flush: true)
+    }
+}

@@ -8,6 +8,8 @@ enum DemoScenario: String {
     case liveActivity
     /// Первое открытие: пустые данные, приветственный экран.
     case fresh
+    /// Как active, плюс поездки: свои места, ставка 0,34 от 75 км, три поездки сегодня.
+    case trips
 }
 
 enum DemoData {
@@ -42,7 +44,35 @@ enum DemoData {
             shifts.append(Shift(start: start, end: nil, source: .timer, updatedAt: now))
         }
         data.shifts = shifts.sorted { $0.start < $1.start }
+        if scenario == .trips {
+            addTrips(to: &data, today: today, calendar: calendar)
+        }
         return data
+    }
+
+    /// Демо-поездки: дом — центр Беэр-Шевы (не настоящий адрес), места с ценами, поездка по км и дорога домой.
+    private static func addTrips(to data: inout AppData, today: Date, calendar: IsraelCalendar) {
+        let home = GeoPoint(latitude: 31.2518, longitude: 34.7913)
+        let telAviv = TripPlace(name: "Тель-Авив", address: "Тель-Авив", area: .city,
+                                point: GeoPoint(latitude: 32.0853, longitude: 34.7818), radiusMeters: 8000, price: 70)
+        let jerusalem = TripPlace(name: "Иерусалим", address: "Иерусалим", area: .city,
+                                  point: GeoPoint(latitude: 31.7683, longitude: 35.2137), radiusMeters: 9000, price: 90)
+        let dimona = TripPlace(name: "Димона", address: "Димона", area: .city,
+                               point: GeoPoint(latitude: 31.0700, longitude: 35.0333), radiusMeters: 4000, price: 200)
+        data.job.travel = .trips
+        data.tripSettings = TripSettings(homeAddress: "Беэр-Шева", home: home, places: [telAviv, jerusalem, dimona],
+                                         ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75,
+                                         thresholdMode: .aboveOnly, paidLegs: .roundTrip)
+        func at(_ hour: Int, _ minute: Int) -> Date {
+            today.addingTimeInterval(Double(hour * 3600 + minute * 60))
+        }
+        data.trips = [
+            Trip(start: at(6, 0), end: at(7, 25), meters: 104_300, placeID: telAviv.id, placeName: telAviv.name,
+                 endPoint: telAviv.point),
+            Trip(start: at(12, 10), end: at(13, 5), meters: 60_400, placeName: "Ашдод, склад",
+                 endPoint: GeoPoint(latitude: 31.8044, longitude: 34.6553)),
+            Trip(start: at(17, 40), end: at(18, 45), meters: 61_000, toHome: true, endPoint: home)
+        ]
     }
 
     /// Язык и страна демо-данных (`-demoLanguage`, `-demoCountry`, `-demoState`); без аргументов данные не меняются.

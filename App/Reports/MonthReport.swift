@@ -36,18 +36,31 @@ enum MonthReportPDF {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         var box = CGRect(origin: .zero, size: pageSize)
         guard let pdf = CGContext(url as CFURL, mediaBox: &box, nil) else { throw ReportError.cannotCreate }
-        for (index, chunk) in chunks.enumerated() {
-            let page = ReportPage(month: month, data: data, result: result, shifts: chunk, isFirst: index == 0,
-                                  pageNumber: index + 1, pageTotal: chunks.count, calendar: calendar)
+        // Поездки месяца — своими страницами после смен.
+        let trips = data.trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
+        let tripRows = 28
+        let tripChunks = stride(from: 0, to: trips.count, by: tripRows).map {
+            Array(trips[$0..<min($0 + tripRows, trips.count)])
+        }
+        let pageTotal = chunks.count + tripChunks.count
+        func addPage<Page: View>(_ page: Page) {
+            let renderer = ImageRenderer(content: page
                 .frame(width: pageSize.width, height: pageSize.height)
                 .environment(\.colorScheme, .light)
-                .environment(\.locale, Fmt.locale)
-            let renderer = ImageRenderer(content: page)
+                .environment(\.locale, Fmt.locale))
             renderer.render { _, draw in
                 pdf.beginPDFPage(nil)
                 draw(pdf)
                 pdf.endPDFPage()
             }
+        }
+        for (index, chunk) in chunks.enumerated() {
+            addPage(ReportPage(month: month, data: data, result: result, shifts: chunk, isFirst: index == 0,
+                               pageNumber: index + 1, pageTotal: pageTotal, calendar: calendar))
+        }
+        for (index, chunk) in tripChunks.enumerated() {
+            addPage(ReportTripsPage(month: month, data: data, trips: chunk,
+                                    pageNumber: chunks.count + index + 1, pageTotal: pageTotal, calendar: calendar))
         }
         pdf.closePDF()
         return url
@@ -56,7 +69,9 @@ enum MonthReportPDF {
 
 /// CSV для таблиц (разделитель «;» — так открывает Excel с русской локалью).
 enum MonthReportCSV {
-    static func text(result: MonthResult) -> String {
+    /// `trips` — все поездки; в таблицу идут поездки месяца отчёта.
+    static func text(result: MonthResult, trips: [Trip] = [], settings: TripSettings = TripSettings(),
+                     calendar: IsraelCalendar = .shared) -> String {
         var lines = [L("Строка;Часы;Ставка;Процент;Сумма")]
         for line in result.lines {
             let hours = line.minutes.map { Fmt.number(Decimal($0) / 60) } ?? ""
@@ -69,14 +84,34 @@ enum MonthReportCSV {
             lines.append("\(tax.localizedTitle);;;;\(Fmt.number(tax.amount))")
         }
         lines.append(L("На руки;;;;%@", Fmt.number(result.net)))
+        let range = calendar.monthRange(result.month)
+        let monthTrips = trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
+        if !monthTrips.isEmpty {
+            lines.append("")
+            lines.append(L("Поездка;Место;Км;Время;Сумма;Формула"))
+            for trip in monthTrips {
+                let price = TripPay.price(of: trip, settings: settings)
+                lines.append([Fmt.shortDay(trip.start), TripText.title(trip, price: price),
+                              Fmt.number(Decimal(trip.meters / 1000), fraction: 1), Fmt.hm(seconds: Int(trip.seconds)),
+                              Fmt.number(price.amount), TripText.formula(price)]
+                    .map(field).joined(separator: ";"))
+            }
+        }
         return lines.joined(separator: "\n")
     }
 
-    static func write(month: YearMonth, result: MonthResult) throws -> URL {
+    static func write(month: YearMonth, result: MonthResult, trips: [Trip] = [],
+                      settings: TripSettings = TripSettings()) throws -> URL {
         let name = String(format: "Netto-%04d-%02d.csv", month.year, month.month)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        try ("\u{FEFF}" + text(result: result)).write(to: url, atomically: true, encoding: .utf8)
+        try ("\u{FEFF}" + text(result: result, trips: trips, settings: settings)).write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+
+    /// Поле таблицы: с «;», кавычками или переносом — в кавычках.
+    private static func field(_ value: String) -> String {
+        guard value.contains(";") || value.contains("\"") || value.contains("\n") else { return value }
+        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 }
 
@@ -99,10 +134,13 @@ struct MonthReportFile: Transferable {
 struct MonthCSVFile: Transferable {
     let month: YearMonth
     let result: MonthResult
+    var trips: [Trip] = []
+    var tripSettings = TripSettings()
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .commaSeparatedText) { file in
-            SentTransferredFile(try MonthReportCSV.write(month: file.month, result: file.result))
+            SentTransferredFile(try MonthReportCSV.write(month: file.month, result: file.result,
+                                                         trips: file.trips, settings: file.tripSettings))
         }
     }
 }
@@ -204,5 +242,54 @@ private struct ReportPage: View {
         }
         .font(.system(size: 10))
         .padding(.vertical, 3)
+    }
+}
+
+/// Страница отчёта с поездками месяца: дата, место, км, время, почему столько и сумма.
+struct ReportTripsPage: View {
+    let month: YearMonth
+    let data: AppData
+    let trips: [Trip]
+    let pageNumber: Int
+    let pageTotal: Int
+    let calendar: IsraelCalendar
+
+    var body: some View {
+        let total = TripPay.total(data.trips, in: calendar.monthRange(month), settings: data.tripSettings)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Netto").font(.system(size: 22, weight: .bold))
+                Text(L("поездки за %@", Fmt.month(month).lowercased())).font(.system(size: 16))
+                Spacer()
+                Text(L("Поездок: %@ · %@", total.count, Fmt.money(total.amount)))
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            VStack(spacing: 0) {
+                ForEach(trips) { trip in
+                    let price = TripPay.price(of: trip, settings: data.tripSettings)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(Fmt.shortDay(trip.start)).frame(width: 64, alignment: .leading)
+                        Text(TripText.title(trip, price: price)).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(Fmt.km(trip.meters)).frame(width: 58, alignment: .trailing)
+                        Text(Fmt.hm(seconds: Int(trip.seconds))).frame(width: 40, alignment: .trailing)
+                        Text(TripText.formula(price)).frame(width: 150, alignment: .trailing)
+                        Text(Fmt.money(price.amount)).frame(width: 64, alignment: .trailing)
+                    }
+                    .font(.system(size: 10))
+                    .padding(.vertical, 4)
+                    Divider()
+                }
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Spacer()
+                Text(L("стр. %@ из %@", pageNumber, pageTotal))
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(.secondary)
+        }
+        .padding(36)
+        .background(Color.white)
+        .foregroundStyle(Color.black)
     }
 }

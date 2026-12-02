@@ -44,4 +44,29 @@ final class ReportTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("Строка;Часы;Ставка;Процент;Сумма"))
         XCTAssertTrue(text.contains("На руки;"))
     }
+
+    /// В таблице CSV — строка «Поездки» и список поездок месяца с местом, км и формулой.
+    func testCSVListsTrips() {
+        let c = IsraelCalendar.shared
+        let dimona = TripPlace(name: "Димона", price: 200)
+        var data = AppData(job: JobRules(hourlyRate: 40))
+        data.job.travel = .trips
+        data.tripSettings = TripSettings(places: [dimona], ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75,
+                                         paidLegs: .roundTrip)
+        data.trips = [
+            Trip(start: c.date(2026, 12, 3, 7, 0), end: c.date(2026, 12, 3, 8, 30), meters: 60_000),
+            Trip(start: c.date(2026, 12, 4, 7, 0), end: c.date(2026, 12, 4, 9, 0), meters: 150_000,
+                 placeID: dimona.id, placeName: "Димона"),
+            Trip(start: c.date(2026, 11, 28, 7, 0), end: c.date(2026, 11, 28, 8, 0), meters: 90_000)
+        ]
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 12), data: data,
+                                               now: c.date(2026, 12, 20, 12, 0))
+        let text = MonthReportCSV.text(result: result, trips: data.trips, settings: data.tripSettings)
+        XCTAssertTrue(text.contains("Поездки;"), text)
+        XCTAssertTrue(text.contains("Поездка;Место;Км;Время;Сумма;Формула"), text)
+        XCTAssertTrue(text.contains("Димона"), text)
+        XCTAssertTrue(text.contains("(120 − 75) × 0,34"), text)
+        XCTAssertEqual(text.components(separatedBy: "\n").filter { $0.contains("цена места") || $0.contains("× 0,34") }.count, 2,
+                       "ноябрьская поездка в декабрьский отчёт не попадает")
+    }
 }

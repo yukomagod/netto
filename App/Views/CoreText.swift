@@ -75,7 +75,8 @@ extension JobRules {
 extension PayLine {
     /// Разовая доплата называется так, как её ввёл пользователь.
     var localizedTitle: String {
-        category == .extra ? title : CoreText.payTitle(category, percent: percent ?? 0, weekend: restIsWeekend)
+        if id == "trips" { return L("Поездки") }
+        return category == .extra ? title : CoreText.payTitle(category, percent: percent ?? 0, weekend: restIsWeekend)
     }
 
     /// В формуле цифры не меняются, переводятся только единицы.
@@ -84,6 +85,7 @@ extension PayLine {
         var text = formula
         text = text.replacingOccurrences(of: " ч × ", with: " " + L("ч") + " × ")
         text = text.replacingOccurrences(of: " дн. × ", with: " " + L("дн.") + " × ")
+        text = text.replacingOccurrences(of: "поездок: ", with: L("поездок: "))
         return CoreText.text(text)
     }
 }

@@ -1,0 +1,403 @@
+import SwiftUI
+import UIKit
+import NettoCore
+
+extension Fmt {
+    /// «12,4 км».
+    static func km(_ meters: Double) -> String {
+        L("%@ км", number(Decimal(meters / 1000), fraction: 1))
+    }
+}
+
+extension String {
+    var tripTrimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+/// Название и пояснение суммы поездки на языке приложения.
+enum TripText {
+    static func title(_ trip: Trip, price: TripPrice) -> String {
+        switch price.kind {
+        case .toHome: return L("Дорога домой")
+        case .fixed: return price.formula
+        case .perKm, .noRate: return trip.placeName ?? L("По км")
+        }
+    }
+
+    static func formula(_ price: TripPrice) -> String {
+        switch price.kind {
+        case .toHome: return L("не оплачивается")
+        case .fixed: return L("цена места")
+        case .noRate: return L("впиши ставку за км в настройках поездок")
+        case .perKm: return "\(price.formula) = \(Fmt.money(price.amount))"
+        }
+    }
+}
+
+/// Карточка «Поездка» на экране «Сегодня».
+struct TripCard: View {
+    private let tracker = TripTracker.shared
+
+    var body: some View {
+        NavigationLink {
+            TripsView()
+        } label: {
+            Card {
+                HStack(spacing: 12) {
+                    Image(systemName: "car.fill")
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Поездка")).font(.headline)
+                        if tracker.state == .running {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Text(L("Идёт: %@ · %@", Fmt.km(tracker.meters),
+                                       Fmt.hms(seconds: Int(context.date.timeIntervalSince(tracker.start ?? context.date)))))
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Text(L("Старт, прикидка по адресу и поездки месяца"))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("tripCard")
+    }
+}
+
+/// «Поездка»: GPS-поездка сейчас, прикидка по адресу и поездки месяца.
+struct TripsView: View {
+    @Environment(AppModel.self) private var model
+    private let tracker = TripTracker.shared
+    @State private var finishedID: UUID?
+    @State private var editing: Trip?
+    @State private var destination = ""
+    @State private var estimate: Estimate?
+    @State private var estimateError: String?
+    @State private var estimating = false
+
+    struct Estimate: Equatable {
+        var title: String
+        var meters: Double?
+        var seconds: Double?
+        var price: TripPrice
+    }
+
+    private var settings: TripSettings { model.data.tripSettings }
+    private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
+
+    var body: some View {
+        List {
+            liveSection
+            estimateSection
+            monthSection
+        }
+        .navigationTitle(L("Поездка"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    TripSettingsView()
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .accessibilityLabel(L("Настройки поездок"))
+                .accessibilityIdentifier("tripSettingsButton")
+            }
+        }
+        .sheet(item: $editing) { trip in
+            TripEditSheet(trip: trip)
+        }
+        .onAppear { tracker.resumeIfNeeded() }
+    }
+
+    // MARK: - Сейчас
+
+    @ViewBuilder
+    private var liveSection: some View {
+        Section {
+            switch tracker.state {
+            case .running:
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let price = TripPay.price(km: Decimal(tracker.meters) / 1000, place: nil, toHome: false, settings: settings)
+                    HStack(alignment: .top) {
+                        stat(L("Км"), Fmt.km(tracker.meters))
+                        stat(L("Время"), Fmt.hms(seconds: Int(context.date.timeIntervalSince(tracker.start ?? context.date))))
+                        stat(L("По км"), Fmt.money(price.amount))
+                    }
+                }
+                if tracker.startedAwayFromHome {
+                    Text(L("Старт не из дома: км считаются от места старта."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Button {
+                    finishedID = tracker.finish()?.id
+                } label: {
+                    Label(L("Закончить поездку"), systemImage: "flag.checkered").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("finishTripButton")
+                Button(L("Отменить без записи"), role: .destructive) { tracker.discard() }
+                    .font(.footnote)
+            case .denied:
+                Text(L("Netto не видит геопозицию. Разреши её: Настройки iPhone → Netto → Геопозиция → «При использовании»."))
+                    .font(.subheadline)
+                Button(L("Открыть настройки")) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            case .idle:
+                Button {
+                    finishedID = nil
+                    tracker.begin()
+                } label: {
+                    Label(L("Старт поездки"), systemImage: "car.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("startTripButton")
+                if settings.home == nil {
+                    Text(L("Впиши адрес дома в настройках поездок — тогда Netto узнает дорогу домой и посчитает прикидку."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let id = finishedID, let trip = model.data.trips.first(where: { $0.id == id }) {
+                Button { editing = trip } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Поездка записана")).font(.footnote).foregroundStyle(.secondary)
+                        TripRow(trip: trip, settings: settings)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            Text(L("Сейчас"))
+        } footer: {
+            Text(L("Геопозиция включена только во время поездки, вверху горит синий значок. Вышел из машины — нажми «Закончить»."))
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title3.weight(.semibold).monospacedDigit())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Прикидка
+
+    private var estimateSection: some View {
+        Section {
+            HStack {
+                TextField(L("Куда? Место или адрес"), text: $destination)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.search)
+                    .onSubmit { Task { await runEstimate() } }
+                    .accessibilityIdentifier("tripDestinationField")
+                if estimating {
+                    ProgressView()
+                } else {
+                    Button(L("Посчитать")) { Task { await runEstimate() } }
+                        .disabled(destination.tripTrimmed.isEmpty)
+                }
+            }
+            if let estimate {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(estimate.title).font(.body.weight(.semibold))
+                        Spacer()
+                        Text("≈ \(Fmt.money(estimate.price.amount))").font(.title3.weight(.bold).monospacedDigit())
+                    }
+                    if let meters = estimate.meters, let seconds = estimate.seconds {
+                        Text(L("≈ %@ · ≈ %@ в пути", Fmt.km(meters), Fmt.hm(seconds: Int(seconds))))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(TripText.formula(estimate.price)).font(.caption).foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("tripEstimate")
+            }
+            if let estimateError {
+                Text(estimateError).font(.footnote).foregroundStyle(.red)
+            }
+        } header: {
+            Text(L("Прикидка заранее"))
+        } footer: {
+            Text(L("Место из списка — его цена. Другой адрес — км маршрута на машине от дома по Apple Картам."))
+        }
+    }
+
+    @MainActor
+    private func runEstimate() async {
+        let text = destination.tripTrimmed
+        guard !text.isEmpty, !estimating else { return }
+        estimating = true
+        estimateError = nil
+        estimate = nil
+        defer { estimating = false }
+        let named = settings.places.first { $0.name.localizedCaseInsensitiveCompare(text) == .orderedSame }
+        guard let home = settings.home else {
+            if let named, named.price != nil {
+                estimate = Estimate(title: named.name, meters: nil, seconds: nil,
+                                    price: TripPay.price(km: 0, place: named, toHome: false, settings: settings))
+            } else {
+                estimateError = L("Сначала впиши адрес дома в настройках поездок.")
+            }
+            return
+        }
+        do {
+            let target: GeoPoint
+            let title: String
+            if let named, let point = named.point {
+                target = point
+                title = named.name
+            } else {
+                let found = try await PlaceFinder.find(text)
+                target = found.point
+                title = found.title
+            }
+            let place = named ?? TripPay.place(at: target, in: settings.places)
+            let route = try await PlaceFinder.route(from: home, to: target)
+            estimate = Estimate(title: place?.name ?? title, meters: route.meters, seconds: route.seconds,
+                                price: TripPay.price(km: Decimal(route.meters) / 1000, place: place, toHome: false, settings: settings))
+        } catch {
+            if let named, named.price != nil {
+                // Маршрут не посчитался, но у места своя цена — она и есть ответ.
+                estimate = Estimate(title: named.name, meters: nil, seconds: nil,
+                                    price: TripPay.price(km: 0, place: named, toHome: false, settings: settings))
+            } else {
+                estimateError = PlaceFinder.message(for: error)
+            }
+        }
+    }
+
+    // MARK: - Месяц
+
+    private var monthSection: some View {
+        let range = model.calendar.monthRange(currentMonth)
+        let trips = model.data.trips.filter { range.contains($0.start) }.sorted { $0.start > $1.start }
+        let total = TripPay.total(model.data.trips, in: range, settings: settings)
+        return Section {
+            ForEach(trips) { trip in
+                Button { editing = trip } label: {
+                    TripRow(trip: trip, settings: settings)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("tripRow")
+            }
+            .onDelete { offsets in
+                offsets.map { trips[$0].id }.forEach { model.deleteTrip($0) }
+            }
+            if trips.isEmpty {
+                Text(L("Поездок в этом месяце нет.")).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("\(Fmt.month(currentMonth)) · \(Fmt.money(total.amount))")
+        }
+    }
+}
+
+/// Строка поездки: место, дата, км, время, сумма и почему.
+struct TripRow: View {
+    let trip: Trip
+    let settings: TripSettings
+
+    var body: some View {
+        let price = TripPay.price(of: trip, settings: settings)
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TripText.title(trip, price: price)).font(.body.weight(.semibold))
+                Text("\(Fmt.shortDay(trip.start)) · \(Fmt.km(trip.meters)) · \(Fmt.hm(seconds: Int(trip.seconds)))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text(TripText.formula(price)).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(Fmt.money(price.amount)).font(.body.weight(.semibold).monospacedDigit())
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Поправить поездку: место, «дорога домой», км.
+struct TripEditSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State var trip: Trip
+    @State private var km: Decimal = 0
+    @State private var loaded = false
+
+    private var places: [TripPlace] { model.data.tripSettings.places }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker(L("Место"), selection: placeBinding) {
+                        Text(L("По км")).tag(UUID?.none)
+                        ForEach(places) { place in
+                            Text(place.name).tag(Optional(place.id))
+                        }
+                    }
+                    Toggle(L("Дорога домой"), isOn: $trip.toHome)
+                    LabeledContent(L("Км")) {
+                        TextField("0", value: $km, format: .number)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+                Section {
+                    let price = TripPay.price(of: edited, settings: model.data.tripSettings)
+                    LabeledContent(TripText.formula(price), value: Fmt.money(price.amount))
+                }
+                Section {
+                    Button(L("Удалить поездку"), role: .destructive) {
+                        model.deleteTrip(trip.id)
+                        dismiss()
+                    }
+                }
+            }
+            .navigationTitle(Fmt.day(trip.start))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Отмена")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Сохранить")) {
+                        model.updateTrip(edited)
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                guard !loaded else { return }
+                km = Decimal(trip.meters) / 1000
+                loaded = true
+            }
+        }
+    }
+
+    private var edited: Trip {
+        var value = trip
+        value.meters = max(0, NSDecimalNumber(decimal: km * 1000).doubleValue)
+        return value
+    }
+
+    private var placeBinding: Binding<UUID?> {
+        Binding(
+            get: { trip.placeID },
+            set: { id in
+                trip.placeID = id
+                trip.placeName = id.flatMap { id in places.first { $0.id == id }?.name }
+            })
+    }
+}

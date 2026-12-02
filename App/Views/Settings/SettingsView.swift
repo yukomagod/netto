@@ -96,6 +96,12 @@ struct SettingsView: View {
                 Label(L("Законы и ставки"), systemImage: "building.columns")
             }
             .accessibilityIdentifier("lawsRow")
+            NavigationLink {
+                TripSettingsView()
+            } label: {
+                Label(L("Поездки: места и цены"), systemImage: "car")
+            }
+            .accessibilityIdentifier("tripSettingsRow")
         }
     }
 

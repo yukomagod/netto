@@ -31,6 +31,9 @@ struct TodayView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         shiftCard(now: context.date)
                     }
+                    if model.data.job.travel == .trips || model.data.activeTrip != nil {
+                        TripCard()
+                    }
                     // Месяц пересчитывается и во время смены, раз в полминуты.
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
                         monthCard

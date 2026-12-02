@@ -72,7 +72,8 @@ struct PayView: View {
                         Label(L("Отчёт PDF"), systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("exportPDF")
-                    ShareLink(item: MonthCSVFile(month: month, result: result),
+                    ShareLink(item: MonthCSVFile(month: month, result: result, trips: model.data.trips,
+                                                 tripSettings: model.data.tripSettings),
                               preview: SharePreview(L("Таблица Netto · %@", Fmt.month(month)), image: Image(systemName: "tablecells"))) {
                         Label(L("Таблица CSV"), systemImage: "tablecells")
                     }

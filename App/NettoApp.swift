@@ -14,6 +14,8 @@ struct NettoApp: App {
             model.update(settings: settings)
         }
         AppLockController.setUp(demo: options.demoLock)
+        // iOS могла закрыть приложение посреди поездки — продолжить её с накопленными км.
+        TripTracker.shared.resumeIfNeeded()
         let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision")
             .flatMap { try? Data(contentsOf: $0) }
         SigningMonitor.shared = SigningMonitor(profileData: profile, clock: SystemClock())
