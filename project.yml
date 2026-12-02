@@ -35,6 +35,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Netto
+        # Языки интерфейса: системные части (выбор фото и файлов, «Поделиться») — на языке телефона, если он здесь есть.
+        CFBundleLocalizations: [ru, en, uk]
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

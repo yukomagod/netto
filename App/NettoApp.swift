@@ -23,6 +23,8 @@ struct NettoApp: App {
             switch phase {
             case .background:
                 AppModel.shared.flush()
+                // Копии «Открыть в Netto», если какие-то остались, не должны храниться и попадать в бэкап.
+                DocumentLoader.purgeInbox()
             case .active:
                 Task { await LiveActivityController.shared.appBecameActive(model: AppModel.shared) }
                 SigningMonitor.shared.scheduleReminder(using: NotificationScheduler.shared)

@@ -37,9 +37,36 @@ public enum UK2026 {
         }
     }
 
+    /// Код по умолчанию 2026/27 (личная льгота £12 570).
+    public static let defaultCode = "1257L"
+
+    /// Код, который Netto умеет посчитать: число с буквой (1257L, 1100M, 0T), K-код (K475), BR, D0–D3, NT;
+    /// с префиксом S или C и пометкой W1, M1 или X. Пробелы и регистр не важны.
+    public static func isValidCode(_ raw: String) -> Bool {
+        var body = raw.uppercased().filter { !$0.isWhitespace }
+        if body.hasPrefix("S") || body.hasPrefix("C") { body.removeFirst() }
+        for marker in ["W1", "M1", "X"] where body.hasSuffix(marker) {
+            body.removeLast(marker.count)
+            break
+        }
+        if ["NT", "BR", "D0", "D1", "D2", "D3"].contains(body) { return true }
+        func isNumber(_ text: Substring) -> Bool {
+            !text.isEmpty && text.count <= 6 && text.allSatisfy { $0.isASCII && $0.isNumber }
+        }
+        if body.hasPrefix("K") { return isNumber(body.dropFirst()) }
+        if let last = body.last, "LMNT".contains(last) { body.removeLast() }
+        return isNumber(Substring(body))
+    }
+
+    /// Код для расчёта: стёртый или непонятный — 1257L, чтобы не считать налог со всей суммы.
+    public static func effectiveCode(_ raw: String?) -> String {
+        let code = (raw ?? "").uppercased().filter { !$0.isWhitespace }
+        return isValidCode(code) ? code : defaultCode
+    }
+
     public static func taxes(gross: Decimal, profile: TaxProfile) -> TaxResult {
         let pay = max(0, gross)
-        let code = (profile.ukTaxCode ?? "1257L").uppercased().trimmingCharacters(in: .whitespaces)
+        let code = effectiveCode(profile.ukTaxCode)
         let scotland = (profile.ukScotland ?? false) || code.hasPrefix("S")
         let tax = incomeTax(pay: pay, code: code, scotland: scotland)
 

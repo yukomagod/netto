@@ -24,4 +24,6 @@ struct ShiftActivityAttributes: ActivityAttributes {
     var currencyCode: String
     /// Язык приложения (`AppLanguage.rawValue`): расширение плашки не видит настройки приложения.
     var language: String?
+    /// Часовой пояс страны из настроек («Europe/Kyiv»): время цели на плашке — по нему. nil — пояс телефона.
+    var timeZone: String?
 }

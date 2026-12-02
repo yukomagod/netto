@@ -101,6 +101,23 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable {
     case uk
 }
 
+extension AppLanguage {
+    /// Язык первого запуска: первый из языков телефона (`Locale.preferredLanguages`), который есть в Netto;
+    /// иначе русский. «Израильский русский» выбирают только сами.
+    public static func preferred(_ identifiers: [String]) -> AppLanguage {
+        for identifier in identifiers {
+            guard let code = identifier.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first else { continue }
+            switch String(code) {
+            case "ru": return .ru
+            case "uk": return .uk
+            case "en": return .en
+            default: continue
+            }
+        }
+        return .ru
+    }
+}
+
 /// Тема оформления.
 public enum Appearance: String, Codable, CaseIterable, Sendable {
     case system

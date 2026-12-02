@@ -48,13 +48,14 @@ enum CoreText {
     }
 
     /// Название начисления: из категории и процента, чтобы не переводить готовую строку.
-    static func payTitle(_ category: PayCategory, percent: Decimal) -> String {
+    /// `weekend` — выходные суббота и воскресенье (Украина), а не шабат и праздники.
+    static func payTitle(_ category: PayCategory, percent: Decimal, weekend: Bool = false) -> String {
         let p = Fmt.number(percent)
         switch category {
         case .base: return L("Обычные часы")
         case .ot125, .ot150: return L("Переработка %@%", p)
-        case .rest150: return L("Шабат и праздники %@%", p)
-        case .rest175, .rest200: return L("Переработка в шабат %@%", p)
+        case .rest150: return weekend ? L("Выходной день %@%", p) : L("Шабат и праздники %@%", p)
+        case .rest175, .rest200: return weekend ? L("Переработка в выходной %@%", p) : L("Переработка в шабат %@%", p)
         case .nightBonus: return L("Ночная надбавка %@%", p)
         case .hashlama: return L("Доплата до минимума (השלמה)")
         case .travel: return L("Проезд")
@@ -63,10 +64,18 @@ enum CoreText {
     }
 }
 
+extension JobRules {
+    /// Название работы для экрана: название по умолчанию («Работа») — на языке приложения.
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == "Работа" ? L("Работа") : name
+    }
+}
+
 extension PayLine {
     /// Разовая доплата называется так, как её ввёл пользователь.
     var localizedTitle: String {
-        category == .extra ? title : CoreText.payTitle(category, percent: percent ?? 0)
+        category == .extra ? title : CoreText.payTitle(category, percent: percent ?? 0, weekend: restIsWeekend)
     }
 
     /// В формуле цифры не меняются, переводятся только единицы.

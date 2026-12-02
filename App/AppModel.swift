@@ -23,24 +23,30 @@ final class AppModel {
     var calendar: IsraelCalendar { IsraelCalendar.shared }
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
-    init(store: JSONFileStore, clock: Clock) {
+    /// `preferredLanguages` — языки телефона: первый запуск (данных нет) открывается на первом из них,
+    /// который есть в Netto. Сохранённые данные остаются на своём языке.
+    init(store: JSONFileStore, clock: Clock, preferredLanguages: [String] = Locale.preferredLanguages) {
         self.store = store
         self.clock = clock
-        let fresh = AppData(job: JobRules(hourlyRate: Decimal(string: "35.40")!))
+        var fresh = AppData(job: JobRules(hourlyRate: Decimal(string: "35.40")!))
+        fresh.settings.language = AppLanguage.preferred(preferredLanguages)
+        var lostData = false
         switch store.read() {
         case let .loaded(saved):
             data = saved
-            L10n.language = saved.settings.language
-            Fmt.apply(language: saved.settings.language)
         case .empty:
             data = fresh
         case .unreadable:
             // Не затираем: нечитаемые файлы уходят в отдельную папку, их можно будет восстановить.
             data = fresh
             _ = try? store.quarantine()
-            storageProblem = L("Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку.")
+            lostData = true
         }
         applyCountry()
+        if lostData {
+            // После applyCountry: сообщение — уже на языке приложения.
+            storageProblem = L("Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку.")
+        }
     }
 
     /// Часовой пояс, начало недели и валюта — по стране из настроек.
@@ -184,9 +190,11 @@ final class AppModel {
     }
 
     /// Приветственный экран пройден: страна (по валюте) задаёт законы, ставка — своя. Больше экран не показывается.
+    /// Цель дня — обычный день страны (Израиль 8:36, остальные 8 ч): своей цели у нового пользователя ещё нет.
     func completeOnboarding(hourlyRate: Decimal, country: Country = .israel, state: USState? = nil) {
         data.job = data.job.adopting(country, state: state)
         data.job.hourlyRate = hourlyRate
+        data.job.dailyGoal = .hours(minutes: country.lawDayMinutes)
         data.settings.currencyCode = country.currencyCode
         data.settings.onboardingDone = true
         applyCountry()

@@ -71,6 +71,35 @@ final class ClaudeClientTests: XCTestCase {
         XCTAssertEqual(schema["required"] as? [String], ["notes", "shifts"])
     }
 
+    /// Claude знает сегодняшнюю дату и страну: год для дат без года и порядок дня и месяца (I16).
+    func testShiftsInstructionHasTodayAndCountry() throws {
+        let c = IsraelCalendar(country: .usa, state: .newYork)
+        let body = try object(ClaudeClient.shiftsBody(.text("11/12 9:00 AM 5:00 PM"), today: c.date(2026, 12, 2, 10, 0),
+                                                      country: .usa, calendar: c))
+        let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+        let content = try XCTUnwrap(messages.first?["content"] as? [[String: Any]])
+        let instruction = try XCTUnwrap(content.last?["text"] as? String)
+        XCTAssertTrue(instruction.contains("Today is 2026-12-02"), instruction)
+        XCTAssertTrue(instruction.contains("the United States"), instruction)
+        XCTAssertTrue(instruction.contains("month first"), instruction)
+        let israel = ClaudeClient.shiftsInstruction(today: c.date(2026, 12, 2, 10, 0), country: .israel, calendar: c)
+        XCTAssertTrue(israel.contains("day first"), israel)
+    }
+
+    /// Должность — на языке приложения; заполнение из тлуша и договора — только для Израиля (I15).
+    func testDocumentReadingIsIsraeliAndSpeaksTheAppLanguage() {
+        defer { L10n.language = .ru }
+        L10n.language = .en
+        XCTAssertTrue(ClaudeClient.instruction(.payslip).contains("translated to English"))
+        XCTAssertTrue(ClaudeClient.instruction(.contract).contains("translated to English"))
+        L10n.language = .uk
+        XCTAssertTrue(ClaudeClient.instruction(.payslip).contains("translated to Ukrainian"))
+        XCTAssertTrue(DocumentKind.isSupported(in: .israel))
+        XCTAssertFalse(DocumentKind.isSupported(in: .uk))
+        XCTAssertFalse(DocumentKind.isSupported(in: .usa))
+        XCTAssertFalse(DocumentKind.isSupported(in: .ukraine))
+    }
+
     func testShiftsAnswerIsParsed() throws {
         let inner = #"{"shifts":[{"date":"2026-11-12","start":"08:00","end":"17:00","break_minutes":30,"note":null}],"notes":[]}"#
         let response: [String: Any] = ["stop_reason": "end_turn", "content": [["type": "text", "text": inner]]]

@@ -23,6 +23,25 @@ final class UKTaxTests: XCTestCase {
         XCTAssertEqual(UK2026.incomeTax(pay: d("2492"), code: "NT", scotland: false), 0)
     }
 
+    /// Стёртый или непонятный код — расчёт как по 1257L, а не налог со всей суммы (£498,40).
+    func testEmptyOrUnreadableCodeMeans1257L() {
+        var profile = TaxProfile()
+        for code in ["", "   ", "???", "12A", "L"] {
+            profile.ukTaxCode = code
+            XCTAssertEqual(UK2026.taxes(gross: d("2492"), profile: profile).lines.first?.amount, d("288.6"), "код «\(code)»")
+        }
+        profile.ukTaxCode = "1257l w1"
+        XCTAssertEqual(UK2026.taxes(gross: d("2492"), profile: profile).lines.first?.amount, d("288.6"))
+        profile.ukTaxCode = "BR"
+        XCTAssertEqual(UK2026.taxes(gross: d("2492"), profile: profile).lines.first?.amount, d("498.4"))
+        for valid in ["1257L", "S1257L", "C1257L", "K475", "BR", "D0", "NT", "0T", "1257L M1", "1100M"] {
+            XCTAssertTrue(UK2026.isValidCode(valid), valid)
+        }
+        for invalid in ["", "12A", "L", "K", "S", "1257LL"] {
+            XCTAssertFalse(UK2026.isValidCode(invalid), invalid)
+        }
+    }
+
     func testStudentLoanRoundsDownToPounds() {
         var profile = TaxProfile()
         profile.ukStudentLoan = .plan2

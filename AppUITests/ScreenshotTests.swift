@@ -218,6 +218,46 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(hryvnia.waitForExistence(timeout: 5))
     }
 
+    /// Уровни переработки исчезают на глазах («Убрать последний уровень», смена страны на Великобританию) —
+    /// настройки не падают (I1). Если меню или прокрутка ведут себя иначе, тест пропускается, а не падает:
+    /// проверяется именно падение приложения.
+    func testOvertimeTiersShrinkWithoutCrash() throws {
+        let app = launch("active")
+        openTab(app, 4)
+        XCTAssertTrue(element(app, "lawsRow").waitForExistence(timeout: 10))
+        let remove = app.buttons["Убрать последний уровень"]
+        for _ in 0..<8 where !(remove.exists && remove.isHittable) {
+            app.swipeUp()
+        }
+        guard remove.exists, remove.isHittable else { throw XCTSkip("кнопка «Убрать последний уровень» не найдена") }
+        remove.tap()
+        if remove.waitForExistence(timeout: 2), remove.isHittable {
+            remove.tap()
+        }
+        let add = app.buttons["Добавить уровень"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "после удаления уровней экран настроек жив")
+        attachScreenshot(named: "27-settings-no-tiers")
+        if add.isHittable {
+            add.tap() // уровень снова есть — переход на законы Великобритании его уберёт
+        }
+
+        let picker = element(app, "countryPicker")
+        for _ in 0..<8 where !(picker.exists && picker.isHittable) {
+            app.swipeDown()
+        }
+        guard picker.exists, picker.isHittable else { throw XCTSkip("выбор страны не найден") }
+        picker.tap()
+        let uk = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Великобритания")).firstMatch
+        guard uk.waitForExistence(timeout: 5) else { throw XCTSkip("меню стран не открылось") }
+        uk.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Перейти")).firstMatch
+        guard confirm.waitForExistence(timeout: 5) else { throw XCTSkip("нет диалога перехода") }
+        confirm.tap()
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Фунты")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "после перехода на законы Великобритании экран настроек жив")
+        attachScreenshot(named: "28-settings-uk")
+    }
+
     func testImportSheetOpens() {
         let app = launch("active")
         openTab(app, 1)

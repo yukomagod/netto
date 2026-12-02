@@ -60,10 +60,11 @@ struct DocumentImportSheet: View {
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image]) { result in
                 guard case let .success(url) = result else { return }
-                if let payload = DocumentLoader.payload(from: url) {
+                do {
+                    let payload = try DocumentLoader.load(from: url)
                     choose(payload)
-                } else {
-                    error = ClaudeError.unreadable.message
+                } catch {
+                    self.error = ((error as? ClaudeError) ?? .unsupportedFile).message
                 }
             }
             .onChange(of: photo) { _, item in

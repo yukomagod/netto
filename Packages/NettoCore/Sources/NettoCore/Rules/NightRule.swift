@@ -2,6 +2,12 @@ import Foundation
 
 /// Ночная смена: не меньше 2 оплачиваемых часов между 22:00 и 06:00 (research §7).
 public enum NightRule {
+    /// Минута между 22:00 и 06:00 по местному времени.
+    public static func isNightMinute(_ minute: Date, calendar: IsraelCalendar) -> Bool {
+        let m = calendar.minuteOfDay(minute)
+        return m >= 22 * 60 || m < 6 * 60
+    }
+
     public static func isNightShift(_ paid: [Date], calendar: IsraelCalendar) -> Bool {
         var count = 0
         var lastHour = Int.min

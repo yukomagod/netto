@@ -1,8 +1,8 @@
 import SwiftUI
 import NettoCore
 
-/// Приветственный экран при первом открытии: анимированный знак, три главные возможности,
-/// ставка в час и «Начать». Всё остальное — по закону, меняется в настройках.
+/// Приветственный экран при первом открытии: язык, анимированный знак, три главные возможности,
+/// страна, ставка в час и «Начать» (всегда видна внизу). Всё остальное — по закону, меняется в настройках.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,25 +25,63 @@ struct WelcomeView: View {
         let text: String
     }
 
-    private let features: [Feature] = [
-        Feature(icon: "timer", color: Palette.base, title: L("Смена в одно нажатие"),
-                text: L("Живой таймер на экране блокировки и в Dynamic Island")),
-        Feature(icon: "shekelsign.circle", color: Palette.positive, title: L("Зарплата по закону Израиля"),
-                text: L("Переработки, шабат, налоги и пенсия — по ставкам 2026, каждая цифра с формулой")),
-        Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: L("Проверка тлуша"),
-                text: L("Скоро: нейросеть сверит тлуш и отчёт часов с расчётом и найдёт недоплату"))
-    ]
+    /// Возможности — про выбранную страну (и на выбранном языке: считаются при каждой отрисовке).
+    private var features: [Feature] {
+        [
+            Feature(icon: "timer", color: Palette.base, title: L("Смена в одно нажатие"),
+                    text: L("Живой таймер на экране блокировки и в Dynamic Island")),
+            payFeature,
+            checkFeature
+        ]
+    }
 
+    private var payFeature: Feature {
+        switch country {
+        case .israel:
+            return Feature(icon: "shekelsign.circle", color: Palette.positive, title: L("Зарплата по закону Израиля"),
+                           text: L("Переработки, шабат, налоги и пенсия — по ставкам 2026, каждая цифра с формулой"))
+        case .ukraine:
+            return Feature(icon: "hryvniasign.circle", color: Palette.positive, title: L("Зарплата по закону Украины"),
+                           text: L("Сверхурочные, выходные, ночные, ПДФО и военный сбор — каждая цифра с формулой"))
+        case .uk:
+            return Feature(icon: "sterlingsign.circle", color: Palette.positive, title: L("Зарплата по закону Великобритании"),
+                           text: L("PAYE, National Insurance и пенсия — по ставкам 2026/27, каждая цифра с формулой"))
+        case .usa:
+            return Feature(icon: "dollarsign.circle", color: Palette.positive, title: L("Зарплата по закону США"),
+                           text: L("Переработка, федеральные налоги и налоги штата — каждая цифра с формулой"))
+        }
+    }
+
+    private var checkFeature: Feature {
+        country == .israel
+            ? Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: L("Проверка тлуша"),
+                      text: L("Скоро: нейросеть сверит тлуш и отчёт часов с расчётом и найдёт недоплату"))
+            : Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: L("Проверка расчётного листа"),
+                      text: L("Скоро: нейросеть сверит расчётный лист с расчётом и найдёт недоплату"))
+    }
+
+    private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
+
+    /// Минимальная ставка выбранной страны (для США — штата).
     private var minimumWage: Decimal {
-        LawParams.params(for: 2026).params.minimumHourly(for: model.calendar.yearMonth(Date()))
+        minimum(country, state)
+    }
+
+    private func minimum(_ country: Country, _ state: USState?) -> Decimal {
+        country.minimumHourly(state: country == .usa ? state : nil, month: currentMonth)
     }
 
     var body: some View {
+        // Смена языка перерисовывает экран заново, не сбрасывая выбор (см. RootView).
+        let _ = model.data.settings.language
         ScrollView {
             VStack(spacing: 22) {
+                HStack {
+                    Spacer()
+                    languagePicker
+                }
                 NettoMark(drawn: drawn, showMark: showMark)
                     .frame(width: 132, height: 132)
-                    .padding(.top, 24)
                 VStack(spacing: 6) {
                     Text(L("Добро пожаловать в Netto"))
                         .font(.largeTitle.bold())
@@ -76,99 +114,171 @@ struct WelcomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(spacing: 12) {
-                    Card {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(L("Где работаешь? Валюта выберет законы")).font(.headline)
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                                ForEach(Country.allCases, id: \.self) { item in
-                                    Button {
-                                        withAnimation(.snappy) { country = item }
-                                    } label: {
-                                        Text("\(item.flag) \(item.symbol) \(item.title)")
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(1)
-                                            .minimumScaleFactor(0.8)
-                                            .frame(maxWidth: .infinity, minHeight: 40)
-                                            .background(country == item ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill),
-                                                        in: RoundedRectangle(cornerRadius: 12))
-                                            .overlay(RoundedRectangle(cornerRadius: 12)
-                                                .strokeBorder(country == item ? Color.accentColor : .clear, lineWidth: 2))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("welcomeCountry-\(item.rawValue)")
-                                }
-                            }
-                            if country == .usa {
-                                Picker(L("Штат"), selection: $state) {
-                                    Text(L("Другой — только федеральные")).tag(USState?.none)
-                                    ForEach(USState.allCases, id: \.self) { item in
-                                        Text(item.title).tag(Optional(item))
-                                    }
-                                }
-                            }
-                            Text(country.lawSummary)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Card {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(L("Сколько тебе платят в час?")).font(.headline)
-                            HStack {
-                                Button { rate = max(1, wholeStep(rate, by: -1)) } label: { Image(systemName: "minus.circle.fill") }
-                                    .accessibilityLabel(L("Меньше"))
-                                Spacer()
-                                TextField("35,40", value: $rate, format: .number.precision(.fractionLength(0...2)))
-                                    .keyboardType(.decimalPad)
-                                    .multilineTextAlignment(.center)
-                                    .font(.system(size: 34, weight: .bold).monospacedDigit())
-                                    .frame(maxWidth: 150)
-                                    .accessibilityIdentifier("welcomeRateField")
-                                Text(country.symbol).font(.system(size: 28, weight: .bold)).foregroundStyle(.secondary)
-                                Spacer()
-                                Button { rate = wholeStep(rate, by: 1) } label: { Image(systemName: "plus.circle.fill") }
-                                    .accessibilityLabel(L("Больше"))
-                            }
-                            .font(.system(size: 34))
-                            .buttonStyle(.borderless)
-                            Text(L("Нажми на сумму, чтобы ввести точно, например 47,50."))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            if country == .israel {
-                                Text(rate < minimumWage
-                                     ? L("Это ниже минимальной ставки (%@). Netto подсветит это при проверке тлуша.", Fmt.rate(minimumWage))
-                                     : L("Минимальная ставка сейчас — %@ в час.", Fmt.rate(minimumWage)))
-                                    .font(.footnote)
-                                    .foregroundStyle(rate < minimumWage ? Color.red : Color.secondary)
-                            }
-                        }
-                    }
-                    Button(L("Начать")) {
-                        welcomed += 1
-                        withAnimation(.easeInOut(duration: 0.45)) {
-                            model.completeOnboarding(hourlyRate: rate, country: country, state: country == .usa ? state : nil)
-                        }
-                    }
-                    .buttonStyle(FilledButtonStyle(background: .accentColor))
-                    .accessibilityIdentifier("welcomeStartButton")
-                    Text(L("Остальное поставлю по закону — поменяешь в настройках."))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    countryCard
+                    rateCard
                 }
                 .opacity(showSetup ? 1 : 0)
                 .offset(y: showSetup ? 0 : 24)
             }
             .padding(.horizontal, 24)
-            .padding(.bottom, 32)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
         .scrollDismissesKeyboard(.interactively)
+        .accessibilityIdentifier("welcomeScreen")
+        // «Начать» всегда на экране, а не под сгибом.
+        .safeAreaInset(edge: .bottom) { startBar }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .sensoryFeedback(.success, trigger: welcomed)
-        .accessibilityIdentifier("welcomeScreen")
         .task { await play() }
+        .onChange(of: country) { old, new in
+            adjustRate(from: minimum(old, state), to: minimum(new, state))
+        }
+        .onChange(of: state) { old, new in
+            adjustRate(from: minimum(country, old), to: minimum(country, new))
+        }
     }
 
-    /// ± на целый шекель: 35,40 → 36 или 35.
+    // MARK: - Части экрана
+
+    private var languagePicker: some View {
+        Picker(L("Язык"), selection: language) {
+            ForEach(AppLanguage.allCases, id: \.self) { item in
+                Text(item.nativeName).tag(item)
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("welcomeLanguagePicker")
+    }
+
+    private var language: Binding<AppLanguage> {
+        Binding(
+            get: { model.data.settings.language },
+            set: { value in
+                var settings = model.data.settings
+                settings.language = value
+                model.update(settings: settings)
+            })
+    }
+
+    private var countryCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Где работаешь? Валюта выберет законы")).font(.headline)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(Country.allCases, id: \.self) { item in
+                        Button {
+                            withAnimation(.snappy) { country = item }
+                        } label: {
+                            Text("\(item.flag) \(item.symbol) \(item.title)")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .padding(.horizontal, 8)
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .background(country == item ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill),
+                                            in: RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(country == item ? Color.accentColor : .clear, lineWidth: 2))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("welcomeCountry-\(item.rawValue)")
+                    }
+                }
+                if country == .usa {
+                    HStack {
+                        Text(L("Штат")).font(.subheadline)
+                        Spacer()
+                        Picker(L("Штат"), selection: $state) {
+                            Text(L("Другой — только федеральные")).tag(USState?.none)
+                            ForEach(USState.allCases, id: \.self) { item in
+                                Text(item.title).tag(Optional(item))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .accessibilityIdentifier("welcomeStatePicker")
+                    }
+                }
+                Text(country.lawSummary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var rateCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Сколько тебе платят в час?")).font(.headline)
+                HStack {
+                    Button { rate = max(1, wholeStep(rate, by: -1)) } label: { Image(systemName: "minus.circle.fill") }
+                        .accessibilityLabel(L("Меньше"))
+                    Spacer()
+                    TextField("35,40", value: $rate, format: .number.precision(.fractionLength(0...2)))
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.center)
+                        .font(.system(size: 34, weight: .bold).monospacedDigit())
+                        .frame(maxWidth: 150)
+                        .accessibilityIdentifier("welcomeRateField")
+                    Text(country.symbol).font(.system(size: 28, weight: .bold)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { rate = wholeStep(rate, by: 1) } label: { Image(systemName: "plus.circle.fill") }
+                        .accessibilityLabel(L("Больше"))
+                }
+                .font(.system(size: 34))
+                .buttonStyle(.borderless)
+                Text(L("Нажми на сумму, чтобы ввести точно, например 47,50."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text(minimumWageText)
+                    .font(.footnote)
+                    .foregroundStyle(rate < minimumWage ? Color.red : Color.secondary)
+            }
+        }
+    }
+
+    /// Минимальная ставка страны в её валюте; ниже неё — предупреждение.
+    private var minimumWageText: String {
+        let amount = Fmt.rate(minimumWage, currency: country.currencyCode)
+        guard rate < minimumWage else { return L("Минимальная ставка сейчас — %@ в час.", amount) }
+        return country == .israel
+            ? L("Это ниже минимальной ставки (%@). Netto подсветит это при проверке тлуша.", amount)
+            : L("Это ниже минимальной ставки (%@).", amount)
+    }
+
+    private var startBar: some View {
+        VStack(spacing: 6) {
+            Button(L("Начать")) {
+                welcomed += 1
+                withAnimation(.easeInOut(duration: 0.45)) {
+                    model.completeOnboarding(hourlyRate: rate, country: country, state: country == .usa ? state : nil)
+                }
+            }
+            .buttonStyle(FilledButtonStyle(background: .accentColor))
+            .accessibilityIdentifier("welcomeStartButton")
+            Text(L("Остальное поставлю по закону — поменяешь в настройках."))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .opacity(showSetup ? 1 : 0)
+    }
+
+    // MARK: - Ставка
+
+    /// Ставку ещё не меняли (она равна минимальной прежней страны) — подставить минимальную новой.
+    private func adjustRate(from oldMinimum: Decimal, to newMinimum: Decimal) {
+        if rate == oldMinimum {
+            rate = newMinimum
+        }
+    }
+
+    /// ± на целую единицу валюты: 35,40 → 36 или 35.
     private func wholeStep(_ value: Decimal, by delta: Int) -> Decimal {
         var input = value
         var floor = Decimal()

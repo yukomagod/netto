@@ -8,18 +8,19 @@ struct ShiftLockScreenView: View {
     let state: ShiftActivityAttributes.ContentState
     let isStale: Bool
 
-    private static let israel = TimeZone(identifier: "Asia/Jerusalem") ?? .current
-
+    /// Время — в часовом поясе страны из настроек приложения (передаётся в атрибутах плашки);
+    /// у плашек старых версий пояса нет — тогда пояс телефона.
     private func time(_ date: Date) -> String {
         let f = DateFormatter()
         f.locale = L10n.locale
-        f.timeZone = Self.israel
+        f.timeZone = attributes.timeZone.flatMap { TimeZone(identifier: $0) } ?? .current
         f.dateFormat = "HH:mm"
         return f.string(from: date)
     }
 
     private func money(_ value: Decimal) -> String {
-        value.formatted(.currency(code: attributes.currencyCode).precision(.fractionLength(0)).locale(L10n.locale))
+        value.formatted(.currency(code: attributes.currencyCode).presentation(.narrow).precision(.fractionLength(0))
+            .locale(L10n.locale))
     }
 
     var body: some View {

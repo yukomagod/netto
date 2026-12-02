@@ -17,12 +17,17 @@ enum LiveActivityPlan {
             ? goalAt.flatMap { $0 > now ? ShiftProjection.earned(shift, among: shifts, rules: rules, now: $0, calendar: calendar) : nil }
             : nil
         let percent = status.current.flatMap { DaySplitter.percent($0, rules: rules) } ?? rules.percents.base
+        // Ночная надбавка — отдельно от ставки: «100% + 20% · 144 ₴/ч», «100% + 20% с 22:00».
+        let night = status.nightPremium
         let next = status.nextChange.flatMap { change in
-            DaySplitter.percent(change.category, rules: rules).map { L("%@% с %@", Fmt.number($0), Fmt.time(change.at)) }
+            DaySplitter.percent(change.category, rules: rules).map {
+                L("%@ с %@", Fmt.percent($0, night: change.nightPremium ? rules.nightPremiumPercent : nil), Fmt.time(change.at))
+            }
         }
         return ShiftActivityAttributes.ContentState(
             displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: goalEarned,
-            rateLabel: L("%@% · %@/ч", Fmt.number(percent), Fmt.rate(rules.hourlyRate * percent / 100)),
+            rateLabel: L("%@ · %@/ч", Fmt.percent(percent, night: night),
+                         Fmt.rate(rules.hourlyRate * (percent + (night ?? 0)) / 100)),
             nextRateText: next)
     }
 

@@ -21,11 +21,43 @@ final class AppModelTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
         IsraelCalendar.use(.israel, state: nil)
         Fmt.refreshTimeZone()
+        // Модель ставит язык и валюту на всё приложение — вернуть, как ждут другие тесты.
+        L10n.language = .ru
+        Fmt.apply(language: .ru)
+        Fmt.currencyCode = "ILS"
     }
 
+    /// Языки телефона заданы явно: первый запуск берёт язык из них.
     @MainActor
-    private func model(_ clock: FixedClock) -> AppModel {
-        AppModel(store: JSONFileStore(directory: dir), clock: clock)
+    private func model(_ clock: FixedClock, languages: [String] = ["ru-RU"]) -> AppModel {
+        AppModel(store: JSONFileStore(directory: dir), clock: clock, preferredLanguages: languages)
+    }
+
+    /// Первый запуск — на языке телефона; сохранённые данные — на своём языке (I10).
+    @MainActor
+    func testFirstLaunchTakesPhoneLanguageOnly() {
+        let clock = FixedClock(c.date(2026, 12, 2, 9, 0))
+        let fresh = model(clock, languages: ["uk-UA", "en-US"])
+        XCTAssertEqual(fresh.data.settings.language, .uk)
+        XCTAssertEqual(L10n.language, .uk)
+        var settings = fresh.data.settings
+        settings.language = .en
+        fresh.update(settings: settings)
+        fresh.flush()
+        let relaunched = model(clock, languages: ["uk-UA"])
+        XCTAssertEqual(relaunched.data.settings.language, .en)
+    }
+
+    /// Новый пользователь не из Израиля: цель дня — 8 ч, а не израильские 8:36 (I9).
+    @MainActor
+    func testOnboardingTakesCountryWorkday() {
+        let m = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        m.completeOnboarding(hourlyRate: 15, country: .uk)
+        XCTAssertEqual(m.data.job.dailyGoal, .hours(minutes: 480))
+        let israeli = AppModel(store: JSONFileStore(directory: dir.appendingPathComponent("il")),
+                               clock: FixedClock(c.date(2026, 12, 2, 9, 0)), preferredLanguages: ["ru"])
+        israeli.completeOnboarding(hourlyRate: 45)
+        XCTAssertEqual(israeli.data.job.dailyGoal, .hours(minutes: 516))
     }
 
     @MainActor

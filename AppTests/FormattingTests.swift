@@ -3,8 +3,45 @@ import NettoCore
 @testable import Netto
 
 final class FormattingTests: XCTestCase {
+    /// Новая установка открывается на языке телефона (на симуляторе CI — английский): тесты форматов — по-русски, в шекелях.
+    override func setUp() {
+        super.setUp()
+        L10n.language = .ru
+        Fmt.apply(language: .ru)
+        Fmt.currencyCode = "ILS"
+    }
+
+    override func tearDown() {
+        L10n.language = .ru
+        Fmt.apply(language: .ru)
+        Fmt.currencyCode = "ILS"
+        super.tearDown()
+    }
+
     private func plain(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+
+    /// Знак валюты, а не код (ILS, UAH, USD), в любом языке (I12).
+    func testMoneyShowsSymbolsNotCodes() {
+        Fmt.apply(language: .en)
+        Fmt.currencyCode = "UAH"
+        XCTAssertTrue(Fmt.money(100).contains("₴"), Fmt.money(100))
+        XCTAssertFalse(Fmt.money(100).contains("UAH"), Fmt.money(100))
+        Fmt.apply(language: .uk)
+        Fmt.currencyCode = "USD"
+        XCTAssertTrue(Fmt.rate(25).contains("$"), Fmt.rate(25))
+        XCTAssertFalse(Fmt.rate(25).contains("USD"), Fmt.rate(25))
+        Fmt.currencyCode = "GBP"
+        XCTAssertTrue(Fmt.money(100).contains("£"), Fmt.money(100))
+        XCTAssertTrue(Fmt.rate(12, currency: "ILS").contains("₪"), Fmt.rate(12, currency: "ILS"))
+    }
+
+    /// Ставка с ночной надбавкой — «100% + 20%» (I3).
+    func testPercentWithNightPremium() {
+        XCTAssertEqual(Fmt.percent(125), "125%")
+        XCTAssertEqual(Fmt.percent(100, night: 20), "100% + 20%")
+        XCTAssertEqual(Fmt.percent(100, night: 0), "100%")
     }
 
     func testRateDropsZeroFraction() {

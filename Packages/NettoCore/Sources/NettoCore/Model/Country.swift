@@ -42,6 +42,39 @@ public enum Country: String, Codable, CaseIterable, Sendable {
         self == .ukraine || self == .uk ? 2 : 1
     }
 
+    /// Обычный рабочий день по закону в минутах: Израиль — 8:36, остальные — 8 ч.
+    /// Цель дня и длина новой смены по умолчанию.
+    public var lawDayMinutes: Int {
+        if case let .hours(minutes) = Country.lawRules(self, state: nil, hourlyRate: 0).dailyGoal {
+            return minutes
+        }
+        return 8 * 60
+    }
+
+    /// Минимальная ставка в час в месяце `month`: Израиль — по таблице года, Украина 52 ₴,
+    /// Великобритания £12,71 (21+), США — ставка штата, без штата — федеральная $7,25.
+    /// Нью-Йорк — ставка штата вне NYC ($16; в NYC и пригородах $17).
+    public func minimumHourly(state: USState?, month: YearMonth) -> Decimal {
+        switch self {
+        case .israel:
+            return LawParams.params(for: month.year).params.minimumHourly(for: month)
+        case .ukraine:
+            return Ukraine2026.minimumHourly
+        case .uk:
+            return UK2026.livingWage
+        case .usa:
+            switch state {
+            case .california: return Decimal(string: "16.90")!
+            case .newYork: return 16
+            case .washington: return Decimal(string: "17.13")!
+            case .newJersey: return Decimal(string: "15.92")!
+            case .illinois, .massachusetts: return 15
+            case .florida: return month >= YearMonth(year: 2026, month: 10) ? 15 : 14
+            case .texas, nil: return Decimal(string: "7.25")!
+            }
+        }
+    }
+
     /// Правила расчёта по закону страны (и штата США). Ставка берётся та, что передана.
     public static func lawRules(_ country: Country, state: USState?, hourlyRate: Decimal) -> JobRules {
         var rules = JobRules(hourlyRate: hourlyRate)

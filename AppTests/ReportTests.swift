@@ -6,6 +6,14 @@ import NettoCore
 final class ReportTests: XCTestCase {
     private let c = IsraelCalendar.shared
 
+    /// Заголовки CSV сверяются по-русски, независимо от языка телефона на симуляторе.
+    override func setUp() {
+        super.setUp()
+        L10n.language = .ru
+        Fmt.apply(language: .ru)
+        Fmt.currencyCode = "ILS"
+    }
+
     func testPageCount() {
         XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 0), 1)
         XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 14), 1)

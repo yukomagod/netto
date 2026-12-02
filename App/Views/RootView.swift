@@ -11,6 +11,8 @@ struct RootView: View {
     @State private var tab: AppTab = .today
     @State private var showLaunch: Bool
     @State private var incoming: IncomingFile?
+    /// Файл из «Открыть в Netto» не прочитался.
+    @State private var openError: String?
 
     /// Файл, присланный в Netto из другого приложения.
     struct IncomingFile: Identifiable {
@@ -39,7 +41,7 @@ struct RootView: View {
                         .tabItem { Label(L("Смены"), systemImage: "calendar") }
                         .tag(AppTab.shifts)
                     PayView()
-                        .tabItem { Label(L("Зарплата"), systemImage: "banknote") }
+                        .tabItem { Label(L10n.language == .ruIsrael ? "Маскорет" : L("Зарплата"), systemImage: "banknote") }
                         .tag(AppTab.pay)
                     CheckPlaceholderView()
                         .tabItem { Label(L("Проверка"), systemImage: "doc.text.magnifyingglass") }
@@ -57,7 +59,9 @@ struct RootView: View {
                 .zIndex(1)
             }
         }
-        .id(model.data.settings.language)
+        // Новый язык — всё приложение заново. На приветственном экране язык выбирают прямо на нём,
+        // и он перерисовывается сам, не теряя выбранную страну и ставку.
+        .id(model.data.settings.onboardingDone ? Optional(model.data.settings.language) : nil)
         .preferredColorScheme(options.forcedScheme ?? model.data.settings.appearance.colorScheme)
         .tint(model.data.settings.accent.color)
         .accentColor(model.data.settings.accent.color)
@@ -66,15 +70,21 @@ struct RootView: View {
         .environment(\.calendar, IsraelCalendar.shared.calendar)
         .onOpenURL { url in
             guard url.isFileURL else { return }
-            incoming = DocumentLoader.payload(from: url).map(IncomingFile.init)
+            // Копия файла в Documents/Inbox удаляется сразу после чтения; не прочитался — сказать об этом.
+            do {
+                let payload = try DocumentLoader.takeIncoming(url)
+                incoming = IncomingFile(payload: payload)
+            } catch {
+                openError = ((error as? ClaudeError) ?? .unsupportedFile).message
+            }
         }
         .sheet(item: $incoming) { file in
             IncomingFileSheet(payload: file.payload)
         }
-        .alert("Netto", isPresented: storageAlert) {
+        .alert("Netto", isPresented: problemAlert) {
             Button(L("Понятно"), role: .cancel) {}
         } message: {
-            Text(model.storageProblem ?? "")
+            Text(model.storageProblem ?? openError ?? "")
         }
         .onAppear {
             Fmt.currencyCode = model.data.settings.currencyCode
@@ -83,8 +93,15 @@ struct RootView: View {
         }
     }
 
-    private var storageAlert: Binding<Bool> {
-        Binding(get: { model.storageProblem != nil }, set: { if !$0 { model.storageProblem = nil } })
+    /// Одно окно для двух проблем: данные не прочитались или присланный файл не открылся.
+    private var problemAlert: Binding<Bool> {
+        Binding(
+            get: { model.storageProblem != nil || openError != nil },
+            set: { shown in
+                guard !shown else { return }
+                model.storageProblem = nil
+                openError = nil
+            })
     }
 }
 

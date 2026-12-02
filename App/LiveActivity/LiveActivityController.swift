@@ -60,8 +60,10 @@ final class LiveActivityController {
     private func replace(model: AppModel, state: ShiftActivityAttributes.ContentState) async {
         let old = Activity<ShiftActivityAttributes>.activities
         let now = Date()
-        let attributes = ShiftActivityAttributes(jobName: model.data.job.name, currencyCode: model.data.settings.currencyCode,
-                                                    language: model.data.settings.language.rawValue)
+        let attributes = ShiftActivityAttributes(jobName: model.data.job.displayName,
+                                                 currencyCode: model.data.settings.currencyCode,
+                                                 language: model.data.settings.language.rawValue,
+                                                 timeZone: model.calendar.calendar.timeZone.identifier)
         do {
             let fresh = try Activity.request(
                 attributes: attributes,

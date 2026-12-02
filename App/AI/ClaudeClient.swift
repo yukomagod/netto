@@ -21,6 +21,12 @@ enum DocumentKind: String, Identifiable {
 
     var id: String { rawValue }
     var title: String { self == .payslip ? L("тлуш") : L("договор") }
+
+    /// Запрос и поля (נקודות זיכוי, קרן השתלמות, נסיעות…) — для израильских тлушей и договоров.
+    /// В других странах заполнение из документа не предлагается: поля там другие (tax code, W-4…).
+    static func isSupported(in country: Country) -> Bool {
+        country == .israel
+    }
 }
 
 /// Ошибки чтения документа — каждая с понятным текстом и тем, что делать.
@@ -35,10 +41,13 @@ enum ClaudeError: Error, Equatable {
     case unreadable
     case wrongDocument
     case tooLarge
+    /// Файл не открыть: не PDF, не фото и не текст в известной кодировке.
+    case unsupportedFile
     case server(Int)
 
     var message: String {
         switch self {
+        case .unsupportedFile: return L("Этот файл не открыть. Пришли PDF, фото или таблицу (CSV).")
         case .noKey: return L("Нет ключа Claude. Добавь его в Настройках, раздел «Ключ Claude».")
         case .invalidKey: return L("Ключ не подошёл. Проверь его на console.anthropic.com и вставь заново.")
         case .billing: return L("На балансе Claude закончились деньги. Пополни его на console.anthropic.com.")
@@ -69,10 +78,12 @@ enum ClaudeClient {
         return try suggestion(from: data)
     }
 
-    /// Экспорт другого приложения, отчёт часов или скриншот → смены.
-    static func readShifts(_ document: DocumentPayload, key: String?,
+    /// Экспорт другого приложения, отчёт часов или скриншот → смены. Claude получает сегодняшнюю дату и страну:
+    /// год для дат без года и порядок дня и месяца.
+    static func readShifts(_ document: DocumentPayload, key: String?, today: Date = Date(), country: Country = .israel,
                            session: URLSession = .shared) async throws -> ImportedShifts {
-        let data = try await send(shiftsBody(document), size: document.size, key: key, session: session)
+        let data = try await send(shiftsBody(document, today: today, country: country), size: document.size, key: key,
+                                  session: session)
         return try shifts(from: data)
     }
 
@@ -112,8 +123,10 @@ enum ClaudeClient {
         try body(document, system: systemPrompt, instruction: instruction(kind), schema: schema)
     }
 
-    static func shiftsBody(_ document: DocumentPayload) throws -> Data {
-        try body(document, system: shiftsSystemPrompt, instruction: shiftsInstruction, schema: shiftsSchema)
+    static func shiftsBody(_ document: DocumentPayload, today: Date = Date(), country: Country = .israel,
+                           calendar: IsraelCalendar = .shared) throws -> Data {
+        try body(document, system: shiftsSystemPrompt,
+                 instruction: shiftsInstruction(today: today, country: country, calendar: calendar), schema: shiftsSchema)
     }
 
     private static func body(_ document: DocumentPayload, system: String, instruction: String,
@@ -211,7 +224,7 @@ enum ClaudeClient {
             This should be a payslip. Fill:
             - period: the salary month (חודש שכר).
             - employer: the company name (חברה).
-            - position_original and position_ru: the job title (תפקיד) as written and translated to Russian; null if empty.
+            - position_original and position_ru: the job title (תפקיד) as written and translated to \(notesLanguage) (position_ru holds the translation whatever the language); null if empty.
             - hourly_rate: the hourly rate (תעריף שעה).
             - credit_points: tax credit points (נקודות זיכוי / נק' זיכוי).
             - pension_employee_percent: the employee pension contribution percent if a pension or קופת גמל deduction is shown (deduction ÷ its base × 100, two decimals); null if there is no such deduction.
@@ -225,7 +238,7 @@ enum ClaudeClient {
         case .contract:
             return """
             This should be an employment contract. Fill:
-            - employer, position_original and position_ru (title translated to Russian), employment_start.
+            - employer, position_original and position_ru (title translated to \(notesLanguage); position_ru holds the translation whatever the language), employment_start.
             - hourly_rate: the hourly wage; if only a monthly salary is given, null and say so in notes.
             - overtime_tiers: overtime rules as a list of {after_hours: hours worked in a day after which the rate applies, percent}, e.g. 125% after 8.6 h is {"after_hours": 8.6, "percent": 125}.
             - rest_percent: the pay percent for work on Shabbat and holidays if stated.
@@ -245,15 +258,31 @@ enum ClaudeClient {
     and never guess. Never copy personal identifiers (ID numbers, bank accounts, addresses, phone numbers).
     """
 
-    static var shiftsInstruction: String {
-    """
-    List every worked shift as {date, start, end, break_minutes, note}:
-    - date: the day the shift started, YYYY-MM-DD.
-    - start and end: local clock time HH:MM, 24-hour. If the shift ends after midnight, end is earlier than start.
-    - break_minutes: the unpaid break in minutes if shown, otherwise null.
-    - note: a short \(notesLanguage) note only if the row has one (sick day, vacation, holiday), otherwise null.
-    Skip days without work (absences, totals, headers). Put problems (unreadable rows, missing years) into notes in \(notesLanguage).
-    """
+    /// Страна по-английски — для запроса.
+    static func countryName(_ country: Country) -> String {
+        switch country {
+        case .israel: return "Israel"
+        case .ukraine: return "Ukraine"
+        case .uk: return "the United Kingdom"
+        case .usa: return "the United States"
+        }
+    }
+
+    /// Запрос про смены: сегодняшняя дата (год для дат без года, проверка дальних дат) и страна (порядок дня и месяца).
+    static func shiftsInstruction(today: Date, country: Country, calendar: IsraelCalendar = .shared) -> String {
+        let parts = calendar.calendar.dateComponents([.year, .month, .day], from: today)
+        let date = String(format: "%04d-%02d-%02d", parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1)
+        let order = country == .usa ? "month first (MM/DD/YYYY)" : "day first (DD/MM/YYYY or DD.MM.YYYY)"
+        return """
+        Today is \(date). The worker is in \(countryName(country)): dates like 05/06 are \(order) \
+        unless the file clearly shows otherwise (a number above 12 shows which part is the day).
+        List every worked shift as {date, start, end, break_minutes, note}:
+        - date: the day the shift started, YYYY-MM-DD. If the year is not shown, use the year that puts the date closest to today, not in the future.
+        - start and end: local clock time HH:MM, 24-hour (convert AM/PM). If the shift ends after midnight, end is earlier than start.
+        - break_minutes: the unpaid break in minutes if shown, otherwise null.
+        - note: a short \(notesLanguage) note only if the row has one (sick day, vacation, holiday), otherwise null.
+        Skip days without work (absences, totals, headers). Dates more than two years away from today are almost certainly misread: check them again. Put problems (unreadable rows, missing years) into notes in \(notesLanguage).
+        """
     }
 
     static var shiftsSchema: [String: Any] {

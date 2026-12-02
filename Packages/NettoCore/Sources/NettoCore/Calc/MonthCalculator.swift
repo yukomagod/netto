@@ -13,6 +13,8 @@ public struct PayLine: Equatable, Identifiable, Sendable {
     public var shiftIDs: [UUID]
     /// Правило из «Законов и ставок», по которому посчитана строка.
     public var factID: String?
+    /// Выходные — суббота и воскресенье (Украина), а не шабат и праздники: так и называть строку.
+    public var restIsWeekend: Bool = false
 }
 
 public struct MonthResult: Equatable, Sendable {
@@ -57,16 +59,18 @@ public enum MonthCalculator {
         }
 
         var lines: [PayLine] = []
+        let weekend = rules.restWindow == .weekend
         for category in PayCategory.allCases {
             guard let minutes = minutesBy[category], minutes > 0,
                   let percent = DaySplitter.percent(category, rules: rules) else { continue }
             lines.append(PayLine(
                 id: category.rawValue, category: category, minutes: minutes, rate: rules.hourlyRate, percent: percent,
                 amount: Money.amount(minutes: minutes, rate: rules.hourlyRate, percent: percent),
-                title: title(category, percent: percent),
+                title: title(category, percent: percent, weekend: weekend),
                 formula: "\(Format.hours(minutes)) ч × \(Format.number(rules.hourlyRate)) × \(Format.number(percent))%",
                 shiftIDs: unique(shiftsBy[category] ?? []),
-                factID: factID(category)))
+                factID: factID(category),
+                restIsWeekend: weekend))
         }
 
         let workDays = days.filter { $0.minutes.values.reduce(0, +) > 0 }
@@ -139,13 +143,14 @@ public enum MonthCalculator {
                            paidMinutes: paid, country: country, taxLines: taxes.lines, employerLines: taxes.employer)
     }
 
-    public static func title(_ category: PayCategory, percent: Decimal = 0) -> String {
+    /// Название строки. `weekend` — выходные суббота и воскресенье (Украина) вместо шабата и праздников.
+    public static func title(_ category: PayCategory, percent: Decimal = 0, weekend: Bool = false) -> String {
         let p = Format.number(percent)
         switch category {
         case .base: return "Обычные часы"
         case .ot125, .ot150: return "Переработка \(p)%"
-        case .rest150: return "Шабат и праздники \(p)%"
-        case .rest175, .rest200: return "Переработка в шабат \(p)%"
+        case .rest150: return weekend ? "Выходной день \(p)%" : "Шабат и праздники \(p)%"
+        case .rest175, .rest200: return weekend ? "Переработка в выходной \(p)%" : "Переработка в шабат \(p)%"
         case .nightBonus: return "Ночная надбавка \(p)%"
         case .hashlama: return "Доплата до минимума (השלמה)"
         case .travel: return "Проезд"

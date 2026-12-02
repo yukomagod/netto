@@ -16,6 +16,18 @@ final class GoalEditingTests: XCTestCase {
         XCTAssertEqual(job.dailyGoal, .money(600))
     }
 
+    /// Вне Израиля «сумма → часы» без своей цели возвращает 8 ч, а не израильские 8:36 (I9).
+    func testHoursFallbackFollowsCountry() {
+        var job = Country.lawRules(.ukraine, state: nil, hourlyRate: 120)
+        job.country = .ukraine
+        job.dailyGoal = .money(1000)
+        var settings = AppSettings()
+        GoalEditing.useMoney(false, job: &job, settings: &settings)
+        XCTAssertEqual(job.dailyGoal, .hours(minutes: 480))
+        XCTAssertEqual(Country.usa.lawDayMinutes, 480)
+        XCTAssertEqual(Country.israel.lawDayMinutes, GoalEditing.lawMinutes)
+    }
+
     func testAccentIconNames() {
         XCTAssertNil(AccentChoice.blue.iconName)
         XCTAssertEqual(AccentChoice.green.iconName, "AppIcon-Green")

@@ -42,6 +42,16 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(changed)), changed)
     }
 
+    /// Первый запуск — на языке телефона, если он есть в Netto; иначе русский.
+    func testFirstLanguageFollowsThePhone() {
+        XCTAssertEqual(AppLanguage.preferred(["en-US", "ru-RU"]), .en)
+        XCTAssertEqual(AppLanguage.preferred(["uk-UA"]), .uk)
+        XCTAssertEqual(AppLanguage.preferred(["he-IL", "ru-IL"]), .ru)
+        XCTAssertEqual(AppLanguage.preferred(["fr-FR", "en_GB"]), .en)
+        XCTAssertEqual(AppLanguage.preferred(["fr-FR"]), .ru)
+        XCTAssertEqual(AppLanguage.preferred([]), .ru)
+    }
+
     func testPositionIsOptionalInOldFiles() throws {
         let data = try JSONEncoder().encode(JobRules(hourlyRate: 45))
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])

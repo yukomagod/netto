@@ -124,7 +124,7 @@ private struct ReportPage: View {
                 Text("Netto").font(.system(size: 22, weight: .bold))
                 Text(L("отчёт за %@", Fmt.month(month).lowercased())).font(.system(size: 16))
                 Spacer()
-                Text(([data.job.name, data.job.position].compactMap { $0 } + [L("%@/ч", Fmt.rate(data.job.hourlyRate))]).joined(separator: " · "))
+                Text(([data.job.displayName, data.job.position].compactMap { $0 } + [L("%@/ч", Fmt.rate(data.job.hourlyRate))]).joined(separator: " · "))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }

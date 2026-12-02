@@ -115,8 +115,10 @@ enum Fmt {
         }
     }
 
-    static func money(_ value: Decimal) -> String {
-        value.formatted(.currency(code: currencyCode).locale(locale))
+    /// Сумма в валюте страны. Знак валюты узкий (₪ ₴ £ $), а не код (ILS, UAH) — в любом языке.
+    /// `currency` — другая валюта (например, страна, выбранная на приветственном экране).
+    static func money(_ value: Decimal, currency: String? = nil) -> String {
+        value.formatted(.currency(code: currency ?? currencyCode).presentation(.narrow).locale(locale))
     }
 
     static func number(_ value: Decimal, fraction: Int = 2) -> String {
@@ -128,12 +130,20 @@ enum Fmt {
     }
 
     /// Ставка: целая — без копеек («45 ₪»), иначе всегда две цифры («35,40 ₪», «56,25 ₪»).
-    static func rate(_ value: Decimal) -> String {
+    static func rate(_ value: Decimal, currency: String? = nil) -> String {
         var input = value
         var whole = Decimal()
         NSDecimalRound(&whole, &input, 0, .plain)
         let digits = whole == value ? 0 : 2
-        return value.formatted(.currency(code: currencyCode).precision(.fractionLength(digits)).locale(locale))
+        return value.formatted(.currency(code: currency ?? currencyCode).presentation(.narrow)
+            .precision(.fractionLength(digits)).locale(locale))
+    }
+
+    /// Процент ставки: «125%», с ночной надбавкой — «100% + 20%».
+    static func percent(_ value: Decimal, night: Decimal? = nil) -> String {
+        let text = number(value) + "%"
+        guard let night, night > 0 else { return text }
+        return text + " + " + number(night) + "%"
     }
 
     static func hm(seconds: Int) -> String {

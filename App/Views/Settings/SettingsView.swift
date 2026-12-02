@@ -157,18 +157,21 @@ struct SettingsView: View {
 
     private var quickSection: some View {
         Section {
-            Button {
-                importKind = .payslip
-            } label: {
-                Label(L("Заполнить из тлуша"), systemImage: "doc.text.viewfinder")
+            // Чтение тлуша и договора настроено на израильские документы — в других странах его нет.
+            if DocumentKind.isSupported(in: country) {
+                Button {
+                    importKind = .payslip
+                } label: {
+                    Label(L("Заполнить из тлуша"), systemImage: "doc.text.viewfinder")
+                }
+                .accessibilityIdentifier("importPayslipButton")
+                Button {
+                    importKind = .contract
+                } label: {
+                    Label(L("Заполнить из договора"), systemImage: "signature")
+                }
+                .accessibilityIdentifier("importContractButton")
             }
-            .accessibilityIdentifier("importPayslipButton")
-            Button {
-                importKind = .contract
-            } label: {
-                Label(L("Заполнить из договора"), systemImage: "signature")
-            }
-            .accessibilityIdentifier("importContractButton")
             Button {
                 confirmLaw = true
             } label: {
@@ -178,7 +181,11 @@ struct SettingsView: View {
         } header: {
             Text(L("Быстрая настройка"))
         } footer: {
-            Text(L("Всё можно менять самому. Тлуш или договор прочитает Claude, а перенести ты выберешь сам. «Как по закону» вернёт правила расчёта своей страны; ставка, должность, цель и налоговые пункты останутся твоими."))
+            if DocumentKind.isSupported(in: country) {
+                Text(L("Всё можно менять самому. Тлуш или договор прочитает Claude, а перенести ты выберешь сам. «Как по закону» вернёт правила расчёта своей страны; ставка, должность, цель и налоговые пункты останутся твоими."))
+            } else {
+                Text(L("Всё можно менять самому. «Как по закону» вернёт правила расчёта своей страны; ставка, должность и цель останутся твоими. Заполнение из расчётного листа или договора пока есть только для Израиля."))
+            }
         }
     }
 
@@ -203,7 +210,11 @@ struct SettingsView: View {
         } header: {
             Text(L("Ключ Claude"))
         } footer: {
-            Text(L("Нужен, чтобы читать тлуш и договор. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; документ уходит в Claude, только когда ты сам его выберешь."))
+            if DocumentKind.isSupported(in: country) {
+                Text(L("Нужен, чтобы читать тлуш и договор. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; документ уходит в Claude, только когда ты сам его выберешь."))
+            } else {
+                Text(L("Нужен, чтобы читать смены из PDF и скриншотов. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; файл уходит в Claude, только когда ты сам его выберешь."))
+            }
         }
     }
 
@@ -238,11 +249,12 @@ struct SettingsView: View {
 
     private var overtimeSection: some View {
         Section {
+            // Привязки не читают массив по устаревшему номеру: уровни исчезают при «Убрать», законе, смене страны.
             ForEach(job.overtimeTiers.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 8) {
-                    Stepper(L("Уровень %@: после %@ ч", index + 1, Fmt.hm(minutes: job.overtimeTiers[index].afterMinutes)),
-                            value: $job.overtimeTiers[index].afterMinutes, in: 60...1440, step: 6)
-                    Picker(L("Процент"), selection: $job.overtimeTiers[index].percent) {
+                    Stepper(L("Уровень %@: после %@ ч", index + 1, Fmt.hm(minutes: tierMinutes(index).wrappedValue)),
+                            value: tierMinutes(index), in: 60...1440, step: 6)
+                    Picker(L("Процент"), selection: tierPercent(index)) {
                         ForEach([125, 150, 175, 200], id: \.self) { value in
                             Text("\(value)%").tag(Decimal(value))
                         }
@@ -400,6 +412,11 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .multilineTextAlignment(.trailing)
                 }
+                if !UK2026.isValidCode(ukTaxCode.wrappedValue) {
+                    Text(L("Код не распознан — Netto считает по 1257L."))
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                }
                 Toggle(L("Живу в Шотландии"), isOn: ukScotland)
                 Picker(L("Студенческий заём"), selection: ukStudentLoan) {
                     Text(L("нет")).tag(UKStudentLoan?.none)
@@ -485,7 +502,9 @@ struct SettingsView: View {
                 }
             },
             set: { kind in
-                let amount = travelAmount.wrappedValue == 0 ? Decimal(string: "22.60")! : travelAmount.wrappedValue
+                // 22,60 ₪ — предел Израиля за день; в других странах проезда по закону нет, сумму вводят сами.
+                let lawAmount = country == .israel ? Decimal(string: "22.60")! : 0
+                let amount = travelAmount.wrappedValue == 0 ? lawAmount : travelAmount.wrappedValue
                 job.travel = kind == 0 ? .perWorkDay(amount) : (kind == 1 ? .perMonth(amount) : .none)
             })
     }
@@ -535,8 +554,28 @@ struct SettingsView: View {
 
     private var goalMinutes: Binding<Int> {
         Binding(
-            get: { if case let .hours(minutes) = job.dailyGoal { return minutes }; return GoalEditing.lawMinutes },
+            get: { if case let .hours(minutes) = job.dailyGoal { return minutes }; return country.lawDayMinutes },
             set: { GoalEditing.set(minutes: $0, job: &job, settings: &settings) })
+    }
+
+    /// Уровень переработки по номеру. Номер может устареть, пока строка исчезает (уровень убрали, сменили
+    /// страну, вернули закон): тогда чтение даёт запасное значение, а запись ничего не делает — без падения.
+    private func tierMinutes(_ index: Int) -> Binding<Int> {
+        Binding(
+            get: { job.overtimeTiers.indices.contains(index) ? job.overtimeTiers[index].afterMinutes : 0 },
+            set: { value in
+                guard job.overtimeTiers.indices.contains(index) else { return }
+                job.overtimeTiers[index].afterMinutes = value
+            })
+    }
+
+    private func tierPercent(_ index: Int) -> Binding<Decimal> {
+        Binding(
+            get: { job.overtimeTiers.indices.contains(index) ? job.overtimeTiers[index].percent : 150 },
+            set: { value in
+                guard job.overtimeTiers.indices.contains(index) else { return }
+                job.overtimeTiers[index].percent = value
+            })
     }
 
     private var goalMoney: Binding<Decimal> {

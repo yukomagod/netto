@@ -50,6 +50,8 @@ struct ShiftsView: View {
                         Button { editing = EditRequest(shift: active, isNew: false) } label: {
                             ShiftRow(shift: active, among: model.data.shifts, rules: model.data.job, calendar: model.calendar)
                         }
+                        // Без стиля кнопки строка красилась в цвет акцента целиком.
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("activeShiftRow")
                     }
                 }
@@ -65,6 +67,7 @@ struct ShiftsView: View {
                             Button { editing = EditRequest(shift: shift, isNew: false) } label: {
                                 ShiftRow(shift: shift, among: model.data.shifts, rules: model.data.job, calendar: model.calendar)
                             }
+                            .buttonStyle(.plain)
                             .accessibilityIdentifier("shiftRow-\(shift.id.uuidString)")
                             .swipeActions {
                                 Button(role: .destructive) { model.delete(shift.id) } label: {
@@ -100,10 +103,12 @@ struct ShiftsView: View {
         }
     }
 
+    /// Новая смена с 8:00 длиной в обычный день страны (Израиль 8:36, остальные 8 ч).
     private func newShift() -> Shift {
         let today = model.calendar.workDay(of: Date())
         let start = model.calendar.calendar.date(bySettingHour: 8, minute: 0, second: 0, of: today) ?? today
-        return Shift.manual(start: start, end: start.addingTimeInterval(516 * 60), breakMinutes: 0)
+        let length = model.data.job.jurisdiction.lawDayMinutes
+        return Shift.manual(start: start, end: start.addingTimeInterval(Double(length) * 60), breakMinutes: 0)
     }
 }
 
@@ -139,9 +144,9 @@ struct ShiftRow: View {
                         Badge(text: L("переработка"), color: Palette.ot1)
                     }
                     if shabbat > 0 {
-                        Badge(text: L("шабат"), color: Palette.rest)
+                        Badge(text: rules.restWindow == .weekend ? L("выходной") : L("шабат"), color: Palette.rest)
                     }
-                    if status.isNight {
+                    if status.isNight || (minutes[.nightBonus] ?? 0) > 0 {
                         Badge(text: L("ночь"), color: Palette.night)
                     }
                 }
@@ -150,7 +155,9 @@ struct ShiftRow: View {
             Spacer(minLength: 8)
             Text(Fmt.money(status.earned)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.primary)
+        // Вся строка нажимается, и пустое место между временем и суммой тоже.
+        .contentShape(Rectangle())
     }
 }
 

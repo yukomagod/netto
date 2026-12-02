@@ -28,10 +28,11 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(L("Настройки"), "Налаштування")
     }
 
+    /// Израильский русский: израильское слово и обычное в скобках; чего нет в таблице — по-русски.
     func testIsraeliRussianOverridesAndFallsBack() {
         L10n.language = .ruIsrael
-        XCTAssertEqual(L("Подоходный налог"), "Мас ахнаса")
-        XCTAssertEqual(L("Отпуск"), "Хуфша")
+        XCTAssertEqual(L("Подоходный налог"), "Мас ахнаса (подоходный налог)")
+        XCTAssertEqual(L("Отпуск"), "Хуфша (отпуск)")
         XCTAssertEqual(L("Сегодня"), "Сегодня")
     }
 
@@ -81,7 +82,26 @@ final class LocalizationTests: XCTestCase {
 
     func testIsraeliRussianPayTitle() {
         L10n.language = .ruIsrael
-        XCTAssertEqual(CoreText.payTitle(.ot125, percent: 125), "Шаот носафот 125%")
+        XCTAssertEqual(CoreText.payTitle(.ot125, percent: 125), "Шаот носафот (переработка) 125%")
+    }
+
+    /// Украина: выходные — «выходной», а не «шабат» (I11).
+    func testWeekendTitlesAreNotShabbat() {
+        L10n.language = .ru
+        XCTAssertEqual(CoreText.payTitle(.rest150, percent: 200, weekend: true), "Выходной день 200%")
+        XCTAssertEqual(CoreText.payTitle(.rest200, percent: 200, weekend: true), "Переработка в выходной 200%")
+        XCTAssertEqual(CoreText.payTitle(.rest150, percent: 150), "Шабат и праздники 150%")
+        L10n.language = .en
+        XCTAssertEqual(CoreText.payTitle(.rest150, percent: 200, weekend: true), "Day off 200%")
+    }
+
+    /// Название работы по умолчанию — на языке приложения, своё — как есть (I9).
+    func testDefaultJobNameIsTranslated() {
+        L10n.language = .en
+        XCTAssertEqual(JobRules(hourlyRate: 45).displayName, "Job")
+        XCTAssertEqual(JobRules(name: "Склад", hourlyRate: 45).displayName, "Склад")
+        L10n.language = .uk
+        XCTAssertEqual(JobRules(hourlyRate: 45).displayName, "Робота")
     }
 
     func testLanguageCodeApplies() {

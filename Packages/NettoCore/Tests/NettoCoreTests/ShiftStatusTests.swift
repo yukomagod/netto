@@ -60,6 +60,41 @@ final class ShiftStatusTests: XCTestCase {
         XCTAssertEqual(status.nextChange, RateChange(at: c.date(2026, 11, 12, 15, 36), category: .ot125))
     }
 
+    /// Украина ночью: ставка идущей минуты — обычная, надбавка +20% отдельно («100% + 20%»), а не «20%».
+    func testUkrainianNightRateIsBasePlusPremium() {
+        let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 100)
+        let shift = running(from: c.date(2026, 11, 12, 21, 0))
+        let now = c.date(2026, 11, 12, 22, 30).addingTimeInterval(30)
+        for _ in 0..<5 { // ничья «обычные ↔ надбавка» раньше решалась порядком словаря — проверяем несколько раз
+            let status = ShiftProjection.status(shift, among: [shift], rules: rules, now: now, calendar: c)
+            XCTAssertEqual(status.current, .base)
+            XCTAssertEqual(status.nightPremium, 20)
+        }
+        let day = ShiftProjection.status(shift, among: [shift], rules: rules, now: c.date(2026, 11, 12, 21, 30), calendar: c)
+        XCTAssertNil(day.nightPremium)
+    }
+
+    /// Начало ночных часов при ночной надбавке — тоже смена ставки.
+    func testNightStartIsARateChange() {
+        let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 100)
+        let shift = running(from: c.date(2026, 11, 12, 16, 0))
+        let now = c.date(2026, 11, 12, 17, 0).addingTimeInterval(30)
+        let status = ShiftProjection.status(shift, among: [shift], rules: rules, now: now, calendar: c)
+        XCTAssertEqual(status.current, .base)
+        XCTAssertNil(status.nightPremium)
+        XCTAssertEqual(status.nextChange, RateChange(at: c.date(2026, 11, 12, 22, 0), category: .base, nightPremium: true))
+    }
+
+    /// Цель в деньгах учитывает ночную надбавку.
+    func testMoneyGoalCountsNightPremium() {
+        var rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 60) // 1 ₴ в минуту, ночью ещё 0,2 ₴
+        rules.dailyGoal = .money(240)
+        let shift = running(from: c.date(2026, 11, 12, 20, 0))
+        // 20:00–22:00 — 120 ₴, дальше по 1,2 ₴ в минуту: ещё 120 ₴ за 100 минут.
+        XCTAssertEqual(ShiftProjection.goalReachedAt(shift, rules: rules, now: c.date(2026, 11, 12, 20, 0), calendar: c),
+                       c.date(2026, 11, 12, 23, 40))
+    }
+
     func testBreakHasNoCurrentRate() {
         var shift = running(from: c.date(2026, 11, 12, 8, 0))
         shift.breaks = [BreakPeriod(start: c.date(2026, 11, 12, 9, 0))]

@@ -66,29 +66,37 @@ struct TodayStatus {
         func percent(_ category: PayCategory) -> Decimal {
             DaySplitter.percent(category, rules: rules) ?? rules.percents.base
         }
+        // Ночная надбавка показывается отдельно: «100% + 20% · 144 ₴/ч».
         if let current = status.current {
             let p = percent(current)
-            rateLabel = "\(Fmt.number(p))% · \(Fmt.rate(rules.hourlyRate * p / 100))"
+            let night = status.nightPremium ?? 0
+            rateLabel = "\(Fmt.percent(p, night: status.nightPremium)) · \(Fmt.rate(rules.hourlyRate * (p + night) / 100))"
             rateColor = Palette.color(current)
         } else {
             rateLabel = L("перерыв")
             rateColor = .secondary
         }
 
-        if status.current == nil {
-            nextEvent = L("Перерыв: время не оплачивается")
-        } else if let change = status.nextChange {
-            let p = Fmt.number(percent(change.category))
-            switch change.category {
-            case .rest150:
-                nextEvent = L("В %@ начнётся шабат — ставка %@%", Fmt.time(change.at), p)
-            default:
-                nextEvent = L("В %@ ставка станет %@%", Fmt.time(change.at), p)
+        let restCategories: [PayCategory] = [.rest150, .rest175, .rest200]
+        if let current = status.current {
+            if let change = status.nextChange {
+                let p = Fmt.percent(percent(change.category),
+                                    night: change.nightPremium ? rules.nightPremiumPercent : nil)
+                if change.category == .rest150 && !restCategories.contains(current) {
+                    // Выходной по закону страны: в Израиле шабат, в Украине суббота и воскресенье.
+                    nextEvent = rules.restWindow == .weekend
+                        ? L("В %@ начнётся выходной — ставка %@", Fmt.time(change.at), p)
+                        : L("В %@ начнётся шабат — ставка %@", Fmt.time(change.at), p)
+                } else {
+                    nextEvent = L("В %@ ставка станет %@", Fmt.time(change.at), p)
+                }
+            } else if current != .base || status.nightPremium != nil {
+                nextEvent = L("Ставка %@ до конца смены", Fmt.percent(percent(current), night: status.nightPremium))
+            } else {
+                nextEvent = L("Ставка не изменится до конца смены")
             }
-        } else if let current = status.current, current != .base {
-            nextEvent = L("Ставка %@% до конца смены", Fmt.number(percent(current)))
         } else {
-            nextEvent = L("Ставка не изменится до конца смены")
+            nextEvent = L("Перерыв: время не оплачивается")
         }
     }
 }

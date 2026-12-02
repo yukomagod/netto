@@ -156,7 +156,8 @@ struct ShiftEditSheet: View {
         for category in PayCategory.allCases {
             guard let amount = status.amounts[category], let percent = DaySplitter.percent(category, rules: rules) else { continue }
             let minutes = status.minutes[category] ?? 0
-            lines.append(PreviewLine(id: category.rawValue, title: CoreText.payTitle(category, percent: percent),
+            lines.append(PreviewLine(id: category.rawValue,
+                                     title: CoreText.payTitle(category, percent: percent, weekend: rules.restWindow == .weekend),
                                      detail: minutes > 0 ? "\(Fmt.hours(minutes)) × \(Fmt.number(percent))%" : nil,
                                      amount: amount, color: Palette.color(category)))
         }

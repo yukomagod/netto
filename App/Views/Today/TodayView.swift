@@ -50,7 +50,7 @@ struct TodayView: View {
             .navigationTitle(L("Сегодня"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Text(L("%@ · %@/ч", model.data.job.name, Fmt.rate(model.data.job.hourlyRate)))
+                    Text(L("%@ · %@/ч", model.data.job.displayName, Fmt.rate(model.data.job.hourlyRate)))
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -275,10 +275,12 @@ struct TodayView: View {
 
     // MARK: - Новые смены
 
+    /// Новая смена с 8:00 длиной в обычный день страны (Израиль 8:36, остальные 8 ч).
     private func defaultNewShift() -> Shift {
         let day = model.calendar.workDay(of: Date())
         let start = model.calendar.calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day) ?? day
-        return Shift.manual(start: start, end: start.addingTimeInterval(516 * 60), breakMinutes: 0)
+        let length = model.data.job.jurisdiction.lawDayMinutes
+        return Shift.manual(start: start, end: start.addingTimeInterval(Double(length) * 60), breakMinutes: 0)
     }
 
     private func likeLastShift() -> Shift {

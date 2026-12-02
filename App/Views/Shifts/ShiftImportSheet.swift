@@ -60,10 +60,11 @@ struct ShiftImportSheet: View {
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image, .commaSeparatedText, .plainText, .text]) { result in
                 guard case let .success(url) = result else { return }
-                if let payload = DocumentLoader.payload(from: url) {
+                do {
+                    let payload = try DocumentLoader.load(from: url)
                     choose(payload)
-                } else {
-                    error = ClaudeError.unreadable.message
+                } catch {
+                    self.error = ((error as? ClaudeError) ?? .unsupportedFile).message
                 }
             }
             .onChange(of: photo) { _, item in
@@ -149,7 +150,8 @@ struct ShiftImportSheet: View {
     private func choose(_ payload: DocumentPayload) {
         error = nil
         if case let .text(text) = payload {
-            let rows = ShiftTableParser.parse(text)
+            // Неясные даты (05/06) — как принято в стране: в США месяц первым.
+            let rows = ShiftTableParser.parse(text, monthFirst: model.data.job.jurisdiction == .usa)
             if !rows.isEmpty {
                 show(rows, notes: [])
                 return
@@ -166,7 +168,8 @@ struct ShiftImportSheet: View {
         error = nil
         Task {
             do {
-                let answer = try await ClaudeClient.readShifts(payload, key: KeychainStore.load())
+                let answer = try await ClaudeClient.readShifts(payload, key: KeychainStore.load(), today: Date(),
+                                                               country: model.data.job.jurisdiction)
                 if answer.shifts.isEmpty {
                     error = L("Смен в файле не нашлось.") + (answer.notes.isEmpty ? "" : " " + answer.notes.joined(separator: " "))
                 } else {
@@ -192,21 +195,34 @@ struct ShiftImportSheet: View {
         selected = Set(found.filter { status(of: $0) == .new }.map(\.id))
     }
 
+    /// Смена строки, если её можно добавить: дата и время читаются, год — не дальше двух лет от сегодняшнего.
+    private func validShift(of row: ImportedShift) -> Shift? {
+        row.shift(calendar: model.calendar, now: Date())
+    }
+
     private func status(of row: ImportedShift) -> RowStatus {
-        guard let shift = row.shift(calendar: model.calendar), let end = shift.end else { return .invalid }
+        guard let shift = validShift(of: row), let end = shift.end else { return .invalid }
         if model.data.shifts.contains(where: { $0.start == shift.start && $0.end == end }) { return .duplicate }
         if model.data.shifts.contains(where: { $0.start < end && shift.start < ($0.end ?? .distantFuture) }) { return .overlap }
         return .new
     }
 
+    /// «12 ноября · 08:00–17:00»; не этого года — с годом («12 ноября 2025»), чтобы ошибку в годе было видно.
     private func title(of row: ImportedShift) -> String {
-        let day = row.shift(calendar: model.calendar).map { Fmt.shortDay($0.start) } ?? row.date
+        let currentYear = model.calendar.yearMonth(Date()).year
+        let day = row.shift(calendar: model.calendar).map { shift in
+            model.calendar.yearMonth(shift.start).year == currentYear ? Fmt.shortDay(shift.start) : Fmt.fullDay(shift.start)
+        } ?? row.date
         return "\(day) · \(row.start)–\(row.end)"
     }
 
     private func caption(_ status: RowStatus, _ row: ImportedShift) -> String? {
         switch status {
-        case .invalid: return L("Не разобрать дату или время")
+        case .invalid:
+            if row.shift(calendar: model.calendar) != nil {
+                return L("Год далеко от сегодняшнего — проверь дату")
+            }
+            return L("Не разобрать дату или время")
         case .duplicate: return L("Уже есть")
         case .overlap: return L("Пересекается с твоей сменой")
         case .new:
@@ -221,7 +237,7 @@ struct ShiftImportSheet: View {
         var added = 0
         var skipped = 0
         for row in found where selected.contains(row.id) {
-            guard let shift = row.shift(calendar: model.calendar) else {
+            guard let shift = validShift(of: row) else {
                 skipped += 1
                 continue
             }
@@ -269,11 +285,14 @@ struct IncomingFileSheet: View {
                     Button { choice = .shifts } label: {
                         Label(L("Смены: экспорт другого приложения или отчёт часов"), systemImage: "calendar.badge.plus")
                     }
-                    Button { choice = .payslip } label: {
-                        Label(L("Тлуш — заполнить настройки"), systemImage: "doc.text.viewfinder")
-                    }
-                    Button { choice = .contract } label: {
-                        Label(L("Договор — заполнить настройки"), systemImage: "signature")
+                    // Тлуш и договор Netto читает только израильские (см. DocumentKind.isSupported).
+                    if DocumentKind.isSupported(in: model.data.job.jurisdiction) {
+                        Button { choice = .payslip } label: {
+                            Label(L("Тлуш — заполнить настройки"), systemImage: "doc.text.viewfinder")
+                        }
+                        Button { choice = .contract } label: {
+                            Label(L("Договор — заполнить настройки"), systemImage: "signature")
+                        }
                     }
                 } header: {
                     Text(L("Что это за файл?"))

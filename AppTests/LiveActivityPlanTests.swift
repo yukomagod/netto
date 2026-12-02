@@ -5,6 +5,26 @@ import NettoCore
 final class LiveActivityPlanTests: XCTestCase {
     private let c = IsraelCalendar.shared
 
+    /// Тексты плашки сверяются по-русски и в шекелях, независимо от языка телефона на симуляторе.
+    override func setUp() {
+        super.setUp()
+        L10n.language = .ru
+        Fmt.apply(language: .ru)
+        Fmt.currencyCode = "ILS"
+    }
+
+    /// Украина ночью: «100% + 20% · 144 ₴/ч», следующая смена ставки — с надбавкой (I3).
+    func testUkrainianNightLabels() {
+        let rules = Country.lawRules(.ukraine, state: nil, hourlyRate: 120)
+        let shift = Shift(start: c.date(2026, 11, 12, 20, 0), end: nil, source: .timer)
+        let night = LiveActivityPlan.contentState(for: shift, among: [shift], rules: rules,
+                                                  now: c.date(2026, 11, 12, 22, 30).addingTimeInterval(30))
+        XCTAssertEqual(night.rateLabel.replacingOccurrences(of: "\u{00A0}", with: " "), "100% + 20% · 144 ₪/ч")
+        let evening = LiveActivityPlan.contentState(for: shift, among: [shift], rules: rules,
+                                                    now: c.date(2026, 11, 12, 21, 0).addingTimeInterval(30))
+        XCTAssertEqual(evening.nextRateText, "100% + 20% с 22:00")
+    }
+
     func testContentState() {
         let shift = Shift(start: c.date(2026, 11, 12, 8, 0), end: nil,
                           breaks: [BreakPeriod(start: c.date(2026, 11, 12, 12, 0), end: c.date(2026, 11, 12, 12, 30))],
