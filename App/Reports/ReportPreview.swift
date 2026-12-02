@@ -74,7 +74,18 @@ struct CSVTable: View {
     let rows: [[String]]
 
     var body: some View {
-        ScrollView([.vertical, .horizontal]) {
+        // Таблица меньше экрана — от верхнего левого угла, а не посередине.
+        GeometryReader { geometry in
+            ScrollView([.vertical, .horizontal]) {
+                table
+                    .frame(minWidth: geometry.size.width, minHeight: geometry.size.height, alignment: .topLeading)
+            }
+            .defaultScrollAnchor(.topLeading)
+            .accessibilityIdentifier("reportCSV")
+        }
+    }
+
+    private var table: some View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                 ForEach(rows.indices, id: \.self) { index in
                     let row = rows[index]
@@ -94,9 +105,6 @@ struct CSVTable: View {
                 }
             }
             .padding()
-        }
-        .defaultScrollAnchor(.topLeading)
-        .accessibilityIdentifier("reportCSV")
     }
 
     /// Заголовок — первая строка и строка сразу после пустой (начало таблицы поездок).

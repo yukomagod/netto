@@ -8,7 +8,8 @@ enum ReportError: Error {
 
 /// PDF-отчёт за месяц (A4): шапка, итоги, начисления, удержания, смены. Длинный месяц — на нескольких страницах.
 enum MonthReportPDF {
-    static let firstPageRows = 14
+    /// Смен на первой странице: над ними итоги, начисления, удержания и взносы работодателя.
+    static let firstPageRows = 13
     static let otherPageRows = 30
     static let pageSize = CGSize(width: 595, height: 842)
 
@@ -177,8 +178,12 @@ private struct ReportPage: View {
                 table(title: L("Начислено"), rows: result.lines.map { line in
                     (line.localizedTitle, line.minutes.map { Fmt.hours($0) } ?? "", Fmt.money(line.amount))
                 } + [(L("Брутто"), "", Fmt.money(result.gross))])
-                table(title: L("Удержано"), rows: result.taxLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) }
-                      + result.employerLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) })
+                table(title: L("Удержано"), rows: result.taxLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) })
+                // Взносы работодателя — сверху зарплаты, не из неё: отдельно, как в «Зарплате».
+                if !result.employerLines.isEmpty {
+                    table(title: L("Работодатель дополнительно"),
+                          rows: result.employerLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) })
+                }
             }
             Text(L("Смены")).font(.system(size: 13, weight: .semibold))
             VStack(spacing: 0) {

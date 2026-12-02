@@ -16,10 +16,10 @@ final class ReportTests: XCTestCase {
 
     func testPageCount() {
         XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 0), 1)
-        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 14), 1)
-        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 15), 2)
-        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 44), 2)
-        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 45), 3)
+        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 13), 1)
+        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 14), 2)
+        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 43), 2)
+        XCTAssertEqual(MonthReportPDF.pageCount(shiftCount: 44), 3)
     }
 
     @MainActor

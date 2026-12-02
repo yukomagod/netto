@@ -321,7 +321,11 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Поездок в этом месяце нет."].waitForExistence(timeout: 5),
                       "прошлый месяц открывается: демо-поездки только в этом")
         element(app, "tripSettingsButton").tap()
-        XCTAssertTrue(element(app, "addPlaceButton").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "homeAddressField").waitForExistence(timeout: 5))
+        // Места — ниже дома, «платят за», км и навигатора: список строит их, только когда до них долистали.
+        let addPlace = element(app, "addPlaceButton")
+        for _ in 0..<6 where !addPlace.exists { app.swipeUp() }
+        XCTAssertTrue(addPlace.waitForExistence(timeout: 5))
         attachScreenshot(named: "32-trip-settings")
     }
 
