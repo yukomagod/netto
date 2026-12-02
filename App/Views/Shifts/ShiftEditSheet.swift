@@ -90,6 +90,7 @@ struct ShiftEditSheet: View {
                             .monospacedDigit()
                             .accessibilityIdentifier("shiftTotal")
                     }
+                    .listRowSeparator(.hidden, edges: .top)
                 }
                 if let error {
                     Section { Text(error).foregroundStyle(.red) }

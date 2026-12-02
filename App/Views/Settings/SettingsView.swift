@@ -141,7 +141,7 @@ struct SettingsView: View {
 
     private var countrySection: some View {
         Section {
-            Picker(L("Страна и валюта"), selection: countryChoice) {
+            Picker(L("Страна"), selection: countryChoice) {
                 ForEach(Country.allCases, id: \.self) { item in
                     Text("\(item.flag) \(item.title) · \(item.symbol)").tag(item)
                 }

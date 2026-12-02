@@ -178,7 +178,7 @@ private struct ReportPage: View {
                     (line.localizedTitle, line.minutes.map { Fmt.hours($0) } ?? "", Fmt.money(line.amount))
                 } + [(L("Брутто"), "", Fmt.money(result.gross))])
                 table(title: L("Удержано"), rows: result.taxLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) }
-                      + result.employerLines.map { (L("Работодатель: %@", $0.localizedTitle.lowercasedFirst), "", Fmt.money($0.amount)) })
+                      + result.employerLines.map { ($0.localizedTitle, "", Fmt.money($0.amount)) })
             }
             Text(L("Смены")).font(.system(size: 13, weight: .semibold))
             VStack(spacing: 0) {

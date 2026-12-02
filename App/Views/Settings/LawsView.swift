@@ -95,7 +95,7 @@ struct FactRow: View {
                     Badge(text: L("не подтверждено"), color: Palette.ot1)
                 }
             }
-            Text(fact.localizedValue).font(.subheadline)
+            Text(fact.localizedValue.keepingNumbersTogether).font(.subheadline)
             Text(fact.localizedEffective).font(.caption).foregroundStyle(.secondary)
             ForEach(fact.sources, id: \.url) { source in
                 VStack(alignment: .leading, spacing: 1) {
@@ -116,5 +116,13 @@ struct FactRow: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lawFact-\(fact.id)")
+    }
+}
+
+extension String {
+    /// Пробелы внутри чисел и перед знаком валюты — неразрывные: «4 660 ₴» не делится на две строки.
+    var keepingNumbersTogether: String {
+        replacingOccurrences(of: #"(\d) (?=\d)"#, with: "$1\u{00A0}", options: .regularExpression)
+            .replacingOccurrences(of: #"(\d) (?=[₪₴£$€%])"#, with: "$1\u{00A0}", options: .regularExpression)
     }
 }

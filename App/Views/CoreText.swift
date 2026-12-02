@@ -26,8 +26,8 @@ enum CoreText {
 
     /// Перевод строки ядра: точное совпадение в таблице, иначе шаблон с числами, иначе как есть.
     static func text(_ source: String) -> String {
-        if L10n.language == .ru { return source }
         if let found = L10n.translation(source) { return found }
+        if L10n.language == .ru && !source.contains(where: { ("\u{0590}"..."\u{05FF}").contains($0) }) { return source }
         let range = NSRange(source.startIndex..., in: source)
         for item in patterns {
             guard let match = item.regex.firstMatch(in: source, range: range) else { continue }
@@ -42,7 +42,7 @@ enum CoreText {
     }
 
     /// Десятичная запятая ядра → точка в английском.
-    private static func number(_ value: String) -> String {
+    static func number(_ value: String) -> String {
         guard L10n.language == .en else { return value }
         return value.replacingOccurrences(of: #"(\d),(\d{1,2})(?!\d)"#, with: "$1.$2", options: .regularExpression)
     }
@@ -86,7 +86,8 @@ extension PayLine {
         text = text.replacingOccurrences(of: " ч × ", with: " " + L("ч") + " × ")
         text = text.replacingOccurrences(of: " дн. × ", with: " " + L("дн.") + " × ")
         text = text.replacingOccurrences(of: "поездок: ", with: L("поездок: "))
-        return CoreText.text(text)
+        // В английском — точка в дробях: «13.82 h × 45», а не «13,82».
+        return CoreText.number(CoreText.text(text))
     }
 }
 

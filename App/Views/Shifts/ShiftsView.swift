@@ -114,6 +114,8 @@ struct ShiftsView: View {
 
 /// Строка смены: дата, время, часы и бейджи второй строкой, сумма (с учётом других смен недели).
 struct ShiftRow: View {
+    /// Квадрат с днём растёт вместе с крупным шрифтом.
+    @ScaledMetric(relativeTo: .headline) private var dayBox: CGFloat = 40
     let shift: Shift
     let among: [Shift]
     let rules: JobRules
@@ -131,15 +133,12 @@ struct ShiftRow: View {
                 Text(Fmt.weekday(shift.start)).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
                 Text(Fmt.dayNumber(shift.start)).font(.headline)
             }
-            .frame(width: 40, height: 40)
+            .frame(minWidth: dayBox, minHeight: dayBox)
             .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(Fmt.time(shift.start)) – \(shift.end.map(Fmt.time) ?? L("сейчас"))")
                     .font(.subheadline.weight(.semibold))
-                HStack(spacing: 6) {
-                    Text(Fmt.hours(paid))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                let badges = HStack(spacing: 6) {
                     if overtime > 0 {
                         Badge(text: L("переработка"), color: Palette.ot1)
                     }
@@ -150,7 +149,11 @@ struct ShiftRow: View {
                         Badge(text: L("ночь"), color: Palette.night)
                     }
                 }
-                .lineLimit(1)
+                let hours = Text(Fmt.hours(paid)).font(.footnote).foregroundStyle(.secondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { hours; badges }
+                    VStack(alignment: .leading, spacing: 4) { hours; badges }
+                }
             }
             Spacer(minLength: 8)
             Text(Fmt.money(status.earned)).font(.subheadline.weight(.semibold)).monospacedDigit()

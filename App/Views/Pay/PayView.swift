@@ -5,6 +5,8 @@ import NettoCore
 struct PayView: View {
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
+    /// Открытые правила из «Законов и ставок» (по кнопке «Правило →»).
+    @State private var path: [String] = []
     /// Отчёт, открытый в просмотре внутри Netto.
     @State private var preview: ReportPreviewItem?
     @State private var reportError: String?
@@ -12,7 +14,7 @@ struct PayView: View {
     init() {}
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             let result = model.month(month)
             List {
                 Section {
@@ -27,6 +29,7 @@ struct PayView: View {
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Следующий месяц"))
                     }
+                    .listRowSeparator(.hidden)
                     hero(result)
                 }
                 if result.paramsAreFallback {
@@ -38,7 +41,7 @@ struct PayView: View {
                 }
                 Section {
                     ForEach(result.lines) { line in
-                        PayLineRow(line: line)
+                        PayLineRow(line: line) { path.append($0) }
                     }
                     HStack {
                         Text(L("Брутто")).font(.headline)
@@ -154,7 +157,8 @@ struct PayView: View {
                 Text(title).font(.subheadline.weight(.semibold))
                 if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
                 if let fact {
-                    NavigationLink(value: fact) { Text(L("Правило →")).font(.caption.weight(.semibold)) }
+                    Button { path.append(fact) } label: { Text(L("Правило →")).font(.caption.weight(.semibold)) }
+                        .buttonStyle(.borderless)
                 }
             }
             Spacer()
@@ -174,10 +178,12 @@ struct PayView: View {
 /// Строка начисления: раскрывается до формулы и ссылки на правило.
 struct PayLineRow: View {
     let line: PayLine
+    var openFact: (String) -> Void = { _ in }
     @State private var open = false
 
-    init(line: PayLine) {
+    init(line: PayLine, openFact: @escaping (String) -> Void = { _ in }) {
         self.line = line
+        self.openFact = openFact
     }
 
     var body: some View {
@@ -186,7 +192,8 @@ struct PayLineRow: View {
                 Text(line.localizedFormula).font(.footnote.monospacedDigit())
                 Text(L("Смен: %@", line.shiftIDs.count)).font(.caption).foregroundStyle(.secondary)
                 if let fact = line.factID {
-                    NavigationLink(value: fact) { Text(L("Правило →")).font(.caption.weight(.semibold)) }
+                    Button { openFact(fact) } label: { Text(L("Правило →")).font(.caption.weight(.semibold)) }
+                        .buttonStyle(.borderless)
                 }
             }
         } label: {

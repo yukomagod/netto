@@ -11,6 +11,8 @@ struct TodayView: View {
     }
 
     @Environment(AppModel.self) private var model
+    /// Круг «Начать смену» растёт вместе с крупным шрифтом.
+    @ScaledMetric(relativeTo: .headline) private var startSize: CGFloat = 176
     @Environment(SigningMonitor.self) private var signing
     @Environment(\.openURL) private var openURL
     @State private var editingStart = false
@@ -156,7 +158,7 @@ struct TodayView: View {
                             Text(L("Начать смену")).font(.headline)
                         }
                         .foregroundStyle(.white)
-                        .frame(width: 176, height: 176)
+                        .frame(width: startSize, height: startSize)
                         .background(Color.accentColor, in: Circle())
                     }
                     .buttonStyle(.plain)

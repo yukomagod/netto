@@ -95,6 +95,7 @@ struct CSVTable: View {
             }
             .padding()
         }
+        .defaultScrollAnchor(.topLeading)
         .accessibilityIdentifier("reportCSV")
     }
 

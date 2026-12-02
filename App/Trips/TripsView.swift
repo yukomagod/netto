@@ -37,7 +37,7 @@ enum TripText {
         case .toHome: return L("не оплачивается")
         case .fixed: return L("цена места")
         case .noRate: return L("впиши ставку за км в настройках поездок")
-        case .perKm: return "\(price.formula) = \(Fmt.money(price.amount))"
+        case .perKm: return "\(CoreText.number(price.formula)) = \(Fmt.money(price.amount))"
         }
     }
 }
@@ -278,6 +278,7 @@ struct TripsView: View {
                     ProgressView()
                 } else {
                     Button(L("Посчитать")) { Task { await runEstimate() } }
+                        .buttonStyle(.borderless)
                         .disabled(destination.tripTrimmed.isEmpty)
                 }
             }
@@ -450,6 +451,7 @@ struct TripsView: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel(L("Следующий месяц"))
             }
+            .listRowSeparator(.hidden)
             ForEach(trips) { trip in
                 Button { editing = trip } label: {
                     TripRow(trip: trip, settings: settings)
