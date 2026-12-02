@@ -32,7 +32,9 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(settings.appearance, .system)
         XCTAssertEqual(settings.accent, .blue)
         XCTAssertNil(settings.lastGoalMinutes)
+        XCTAssertEqual(settings.language, .ru)
         var changed = settings
+        changed.language = .ruIsrael
         changed.appearance = .dark
         changed.accent = .teal
         changed.lastGoalMinutes = 540

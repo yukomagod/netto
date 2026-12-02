@@ -92,6 +92,15 @@ public enum EarningsDisplay: String, Codable, CaseIterable, Sendable {
     case perMinute
 }
 
+/// Язык интерфейса. «Израильский русский» — русский со словами, как говорят в Израиле: тлуш, битуах леуми,
+/// некудот зикуй, хуфша…
+public enum AppLanguage: String, Codable, CaseIterable, Sendable {
+    case ru
+    case ruIsrael
+    case en
+    case uk
+}
+
 /// Тема оформления.
 public enum Appearance: String, Codable, CaseIterable, Sendable {
     case system
@@ -125,6 +134,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var lastGoalMoney: Decimal?
     /// Пользователь прочитал, куда уходит документ при чтении через Claude.
     public var aiPrivacyAccepted: Bool = false
+    /// Язык интерфейса; по умолчанию русский.
+    public var language: AppLanguage = .ru
 
     public init(currencyCode: String = "ILS", onboardingDone: Bool = false, longShiftReminderHours: Int? = nil,
                 earningsDisplay: EarningsDisplay = .perSecond, appearance: Appearance = .system,
@@ -141,7 +152,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case currencyCode, onboardingDone, longShiftReminderHours, earningsDisplay, appearance, accent
-        case lastGoalMinutes, lastGoalMoney, aiPrivacyAccepted
+        case lastGoalMinutes, lastGoalMoney, aiPrivacyAccepted, language
     }
 
     /// Файлы прошлых версий без новых полей читаются со значениями по умолчанию.
@@ -156,6 +167,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         lastGoalMinutes = try? container.decodeIfPresent(Int.self, forKey: .lastGoalMinutes)
         lastGoalMoney = try? container.decodeIfPresent(Decimal.self, forKey: .lastGoalMoney)
         aiPrivacyAccepted = (try? container.decodeIfPresent(Bool.self, forKey: .aiPrivacyAccepted)) ?? false
+        language = (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? .ru
     }
 }
 
