@@ -193,11 +193,13 @@ struct PayView: View {
     private func openReport(_ kind: ReportPreviewItem.Kind) {
         // Точный расчёт месяца по полным минутам, а не «живой» с долей идущей минуты: в отчёте — те же цифры,
         // что и в расчёте, и строки складываются в брутто до копейки.
-        let result = model.month(month)
+        // Один «сейчас» на итоги и таблицу смен: идущая смена в строках — до той же минуты, что в итогах.
+        let now = model.clock.now
+        let result = MonthCalculator.calculate(month: month, data: model.data, now: now, calendar: model.calendar)
         do {
             switch kind {
             case .pdf:
-                let url = try MonthReportPDF.make(month: month, data: model.data, result: result)
+                let url = try MonthReportPDF.make(month: month, data: model.data, result: result, now: now)
                 preview = ReportPreviewItem(kind: .pdf, url: url, title: L("Отчёт Netto · %@", Fmt.month(month)))
             case .csv:
                 let url = try MonthReportCSV.write(month: month, result: result, trips: model.data.trips,
@@ -219,6 +221,12 @@ struct PayView: View {
             Text(L("брутто %@ · удержано %@", Fmt.money(result.gross), Fmt.money(result.gross - result.net)))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            if let perHour = result.netPerHour {
+                Text(L("≈ %@ на руки за час", Fmt.money(perHour)))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("monthNetPerHour")
+            }
             GeometryReader { geo in
                 let parts: [(Decimal, Color)] = [(result.net, Palette.positive)]
                     + result.taxLines.map { ($0.amount, Palette.deduction($0.id)) }

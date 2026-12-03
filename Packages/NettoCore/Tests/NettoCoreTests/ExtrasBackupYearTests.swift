@@ -180,6 +180,18 @@ final class ExtrasBackupYearTests: XCTestCase {
         XCTAssertEqual(stats.extras, 500)
         XCTAssertEqual(stats.travel, d("100.00"))
         XCTAssertFalse(stats.isEmpty)
-        XCTAssertTrue(YearCalculator.calculate(year: 2024, data: data, now: c.date(2026, 12, 1), calendar: c).isEmpty)
+        XCTAssertEqual(stats.netPerHour, Money.perHour(stats.net, minutes: stats.paidMinutes))
+        XCTAssertEqual(stats.taxCheck?.months, 2, "март и ноябрь")
+        XCTAssertEqual(month(data).netPerHour, Money.perHour(month(data).net, minutes: month(data).paidMinutes))
+        let empty = YearCalculator.calculate(year: 2024, data: data, now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertTrue(empty.isEmpty)
+        XCTAssertNil(empty.taxCheck)
+        XCTAssertNil(empty.netPerHour)
+    }
+
+    /// На руки за час: деньги ÷ оплаченные часы, до агоры; без часов — ничего.
+    func testPerHour() {
+        XCTAssertEqual(Money.perHour(d("282.07"), minutes: 333), d("50.82"))
+        XCTAssertNil(Money.perHour(100, minutes: 0))
     }
 }

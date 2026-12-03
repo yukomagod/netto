@@ -725,6 +725,21 @@ extension L10n {
         "Часы по ставкам": "Hours by rate",
         "Переработки, %@": "Overtime, %@",
         "Проезд и поездки, %@": "Travel and trips, %@",
-        "Доплаты, %@": "Extras, %@"
+        "Доплаты, %@": "Extras, %@",
+        "≈ %@ на руки за час": "≈ %@ take-home per hour",
+        "На руки за час": "Take-home per hour",
+        "Подоходный налог за год": "Income tax for the year",
+        "Удержано по месяцам": "Withheld month by month",
+        "Если считать месяцы вместе": "Counting the months together",
+        "Можно вернуть": "You can get back",
+        "Переплаты нет": "No overpayment",
+        "Работодатель обычно считает подоходный за каждый месяц отдельно: в месяцы с большими часами удерживает больше, а налоговые пункты месяцев с маленькой зарплатой пропадают. Переплату возвращают по заявлению в налоговую — форма 135, до 6 лет назад. Считаются только месяцы со сменами в Netto (%@): если в остальные ты не работал, вернут больше. Если работодатель считает налог нарастающим итогом, переплату он уже вернул сам.": "Employers usually work out income tax for each month on its own: in months with many hours they withhold more, and the credit points of low-pay months are lost. The overpayment is refunded on request to the Tax Authority — form 135, up to 6 years back. Only months with shifts in Netto count (%@): if you didn't work in the others, you'll get back more. If your employer calculates tax cumulatively, they have already refunded it.",
+        "Год ещё идёт: это пока с начала года.": "The year isn't over yet: this is so far, since January.",
+        "Возврат подоходного налога (форма 135)": "Income tax refund (form 135)",
+        "Работодатель удерживает налог помесячно. Если за год удержали больше, чем положено по годовой шкале и налоговым пунктам, переплату возвращают по заявлению — форма 135, до 6 лет назад, с индексацией и процентами.": "The employer withholds tax month by month. If more was withheld over the year than the annual scale and credit points require, the overpayment is refunded on request — form 135, up to 6 years back, index-linked with interest.",
+        "действует; 6 лет после конца налогового года (ст. 160)": "in force; 6 years after the end of the tax year (section 160)",
+        "Налоговое управление: заявление на возврат налога (форма 135)": "Tax Authority: income tax refund request (form 135)",
+        "Коль-Зхут: возврат подоходного налога": "Kol Zchut: income tax refund",
+        "Сегодня уже записана смена %@–%@. Поправь или удали её во вкладке «Смены», чтобы часы не посчитались дважды.": "A shift %@–%@ is already recorded for today. Fix or delete it in the \"Shifts\" tab so the hours aren't counted twice."
     ]
 }

@@ -5,6 +5,8 @@ import NettoCore
 enum ShiftError: Error, Equatable {
     case overlaps(UUID)
     case endBeforeStart
+    /// Позже сегодня уже записана смена: идущая залезла бы на неё, и часы посчитались бы дважды.
+    case recordedLater(UUID)
 }
 
 /// Состояние приложения: смены, правила, налоги, настройки. Любое изменение сохраняется (с задержкой 0,5 с).
@@ -76,15 +78,27 @@ final class AppModel {
         activeShift?.breaks.contains { $0.end == nil } ?? false
     }
 
-    /// Начать смену сейчас. Нельзя, если это время уже занято записанной сменой.
+    /// Начать смену сейчас. Нельзя, если это время уже занято записанной сменой или позже сегодня уже записана
+    /// смена — идущая залезла бы на неё, и часы посчитались бы дважды.
     func startShift() throws {
         guard activeShift == nil else { return }
         let start = clock.now.flooredToMinute
-        if let other = data.shifts.first(where: { $0.start <= start && start < ($0.end ?? .distantFuture) }) {
-            throw ShiftError.overlaps(other.id)
+        if let conflict = StartConflict.find(at: start, among: data.shifts, calendar: calendar) {
+            switch conflict {
+            case .inside(let other): throw ShiftError.overlaps(other.id)
+            case .laterToday(let other): throw ShiftError.recordedLater(other.id)
+            }
         }
         data.shifts.append(Shift(start: start, end: nil, source: .timer, updatedAt: clock.now))
         scheduleSave()
+    }
+
+    /// Почему смена не началась — для «Сегодня» и «Команд».
+    func startRefusal(_ error: Error) -> String {
+        if case let ShiftError.recordedLater(id) = error, let other = data.shifts.first(where: { $0.id == id }) {
+            return L("Сегодня уже записана смена %@–%@. Поправь или удали её во вкладке «Смены», чтобы часы не посчитались дважды.", Fmt.time(other.start), other.end.map(Fmt.time) ?? "")
+        }
+        return L("Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены».")
     }
 
     func endShift() {

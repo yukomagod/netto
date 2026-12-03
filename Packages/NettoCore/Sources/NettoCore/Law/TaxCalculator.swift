@@ -33,24 +33,11 @@ public enum TaxCalculator {
         let pensionEmployee = pensionActive ? Money.round2(base * profile.pensionEmployeePercent / 100) : 0
         let keren = Money.round2(base * profile.kerenEmployeePercent / 100)
 
-        var bracketTax: Decimal = 0
-        var lower: Decimal = 0
-        for bracket in params.incomeTaxBrackets {
-            let upper = bracket.upTo ?? max(taxable, lower)
-            if taxable > lower {
-                bracketTax += (min(taxable, upper) - lower) * bracket.rate
-            }
-            guard let next = bracket.upTo else { break }
-            lower = next
-        }
-        if taxable > params.surtaxThreshold {
-            bracketTax += (taxable - params.surtaxThreshold) * params.surtaxRate
-        }
-
+        let scaleTax = bracketTax(taxable, params: params)
         let creditPointsValue = profile.creditPoints * params.creditPointValue
         let creditCeiling = min(base, params.pensionCreditSalaryCap) * params.pensionCreditMaxShare
         let pensionCredit = Money.round2(min(pensionEmployee, creditCeiling) * params.pensionCreditRate)
-        let incomeTax = max(0, Money.round2(bracketTax - creditPointsValue - pensionCredit))
+        let incomeTax = max(0, Money.round2(scaleTax - creditPointsValue - pensionCredit))
 
         let blBase = min(taxable, params.blMaxIncome)
         let reduced = min(blBase, params.blReducedThreshold)
@@ -67,5 +54,25 @@ public enum TaxCalculator {
             severance: pensionActive ? Money.round2(base * params.severance) : 0,
             bituachLeumi: employerBL)
         return (deductions, employer)
+    }
+
+    /// Налог по шкале и надбавка, до вычетов, — за `months` месяцев сразу: пороги шкалы и надбавки × months.
+    public static func bracketTax(_ taxable: Decimal, params: YearParams, months: Int = 1) -> Decimal {
+        let scale = Decimal(max(1, months))
+        var tax: Decimal = 0
+        var lower: Decimal = 0
+        for bracket in params.incomeTaxBrackets {
+            let upper = bracket.upTo.map { $0 * scale } ?? max(taxable, lower)
+            if taxable > lower {
+                tax += (min(taxable, upper) - lower) * bracket.rate
+            }
+            guard let next = bracket.upTo else { break }
+            lower = next * scale
+        }
+        let surtaxFrom = params.surtaxThreshold * scale
+        if taxable > surtaxFrom {
+            tax += (taxable - surtaxFrom) * params.surtaxRate
+        }
+        return tax
     }
 }

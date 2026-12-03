@@ -58,6 +58,10 @@ let legalSources2026: [String: [SourceRef]] = [
     "vacation": [
         SourceRef(title: "Минтруда: ежегодный отпуск", url: "https://www.gov.il/he/pages/annual-vacations", official: true),
         SourceRef(title: "Коль-Зхут: расчёт дней отпуска при 5-дневной неделе", url: "https://www.kolzchut.org.il/ru/%D0%A0%D0%B0%D1%81%D1%87%D0%B5%D1%82_%D0%BA%D0%BE%D0%BB%D0%B8%D1%87%D0%B5%D1%81%D1%82%D0%B2%D0%B0_%D0%B4%D0%BD%D0%B5%D0%B9_%D0%B5%D0%B6%D0%B5%D0%B3%D0%BE%D0%B4%D0%BD%D0%BE%D0%B3%D0%BE_%D0%BE%D1%82%D0%BF%D1%83%D1%81%D0%BA%D0%B0_%D0%B4%D0%BB%D1%8F_%D1%80%D0%B0%D0%B1%D0%BE%D1%82%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2_%D1%81_5-%D0%B4%D0%BD%D0%B5%D0%B2%D0%BD%D0%BE%D0%B9_%D1%80%D0%B0%D0%B1%D0%BE%D1%87%D0%B5%D0%B9_%D0%BD%D0%B5%D0%B4%D0%B5%D0%BB%D0%B5%D0%B9", official: false)
+    ],
+    "tax_refund": [
+        SourceRef(title: "Налоговое управление: заявление на возврат налога (форма 135)", url: "https://www.gov.il/he/service/itc135", official: true),
+        SourceRef(title: "Коль-Зхут: возврат подоходного налога", url: "https://www.kolzchut.org.il/ru/%D0%92%D0%BE%D0%B7%D0%B2%D1%80%D0%B0%D1%82_%D0%BF%D0%BE%D0%B4%D0%BE%D1%85%D0%BE%D0%B4%D0%BD%D0%BE%D0%B3%D0%BE_%D0%BD%D0%B0%D0%BB%D0%BE%D0%B3%D0%B0", official: false)
     ]
 ]
 

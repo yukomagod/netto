@@ -30,7 +30,7 @@ final class ReportTests: XCTestCase {
         }
         let month = YearMonth(year: 2026, month: 11)
         let result = MonthCalculator.calculate(month: month, data: data, now: c.date(2026, 12, 1), calendar: c)
-        let url = try MonthReportPDF.make(month: month, data: data, result: result)
+        let url = try MonthReportPDF.make(month: month, data: data, result: result, now: c.date(2026, 12, 1))
         let document = try XCTUnwrap(PDFDocument(url: url))
         XCTAssertEqual(document.pageCount, 2)
     }

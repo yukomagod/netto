@@ -55,6 +55,7 @@ struct YearStatsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var year: Int
     @State private var stats: YearStats?
+    @State private var showTaxRule = false
 
     init(year: Int) {
         _year = State(initialValue: year)
@@ -98,10 +99,14 @@ struct YearStatsView: View {
                                 .accessibilityIdentifier("yearEmpty")
                         }
                     } else {
+                        if let check = stats.taxCheck {
+                            taxSection(check)
+                        }
                         charts(stats)
                     }
                 }
             }
+            .navigationDestination(isPresented: $showTaxRule) { LawsView(focus: "tax_refund") }
             .navigationTitle(L("Статистика за год"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -134,6 +139,9 @@ struct YearStatsView: View {
         total(L("Часы"), Fmt.hours(stats.paidMinutes))
         total(L("Брутто"), Fmt.money(stats.gross), id: "yearGross")
         total(L("На руки"), Fmt.money(stats.net))
+        if let perHour = stats.netPerHour {
+            total(L("На руки за час"), Fmt.money(perHour))
+        }
         if stats.overtimeMinutes > 0 {
             total(L("Переработка"), Fmt.hours(stats.overtimeMinutes) + " · " + Fmt.money(stats.overtimePay))
         }
@@ -143,6 +151,45 @@ struct YearStatsView: View {
         if stats.extras > 0 {
             total(L("Доплаты"), Fmt.money(stats.extras))
         }
+    }
+
+    /// Подоходный за год: удержано по месяцам против посчитанного вместе — переплату возвращают по форме 135.
+    private func taxSection(_ check: TaxYearCheck) -> some View {
+        Section {
+            total(L("Удержано по месяцам"), Fmt.money(check.withheld))
+            total(L("Если считать месяцы вместе"), Fmt.money(check.due))
+            if check.overpaid > 0 {
+                HStack {
+                    Text(L("Можно вернуть")).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(verbatim: "≈ " + Fmt.money(check.overpaid))
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(Palette.positive)
+                        .accessibilityIdentifier("yearTaxRefund")
+                }
+            } else {
+                Text(L("Переплаты нет"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("yearTaxRefund")
+            }
+            Button { showTaxRule = true } label: {
+                Text(L("Правило →")).font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.borderless)
+        } header: {
+            Text(L("Подоходный налог за год"))
+        } footer: {
+            Text(taxFooter(check))
+        }
+    }
+
+    private func taxFooter(_ check: TaxYearCheck) -> String {
+        var text = L("Работодатель обычно считает подоходный за каждый месяц отдельно: в месяцы с большими часами удерживает больше, а налоговые пункты месяцев с маленькой зарплатой пропадают. Переплату возвращают по заявлению в налоговую — форма 135, до 6 лет назад. Считаются только месяцы со сменами в Netto (%@): если в остальные ты не работал, вернут больше. Если работодатель считает налог нарастающим итогом, переплату он уже вернул сам.", String(check.months))
+        if check.year == model.calendar.yearMonth(model.clock.now).year {
+            text += " " + L("Год ещё идёт: это пока с начала года.")
+        }
+        return text
     }
 
     private func total(_ title: String, _ value: String, id: String = "yearTotal") -> some View {

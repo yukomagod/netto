@@ -67,8 +67,7 @@ enum ShiftActions {
         do {
             try model.startShift()
         } catch {
-            throw ShiftIntentError(errorDescription:
-                L("Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены»."))
+            throw ShiftIntentError(errorDescription: model.startRefusal(error))
         }
         model.flush()
     }

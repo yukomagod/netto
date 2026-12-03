@@ -161,7 +161,7 @@ struct TodayView: View {
                         do {
                             try model.startShift()
                         } catch {
-                            startError = L("Сейчас уже идёт смена, записанная вручную. Поправь её во вкладке «Смены».")
+                            startError = model.startRefusal(error)
                             return
                         }
                         Task {

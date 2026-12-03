@@ -38,6 +38,12 @@ public struct MonthResult: Equatable, Sendable {
 }
 
 public enum MonthCalculator {
+    /// Смены месяца для отчёта — по дню начала, по порядку, и идущая тоже: её часы до «сейчас» уже в итогах месяца.
+    public static func shifts(in month: YearMonth, data: AppData, calendar: IsraelCalendar = .shared) -> [Shift] {
+        let range = calendar.monthRange(month)
+        return data.shifts.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
+    }
+
     public static func calculate(month: YearMonth, data: AppData, now: Date,
                                  calendar: IsraelCalendar = .shared) -> MonthResult {
         let rules = data.job

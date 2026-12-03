@@ -26,15 +26,13 @@ struct ShiftEditSheet: View {
         _note = State(initialValue: shift.note)
     }
 
+    /// Смена после «Готово»: правки листа поверх свежей записи — пока лист открыт, смену могли закончить
+    /// или поставить на перерыв с экрана блокировки, и это не должно потеряться.
     private var draft: Shift {
-        var shift = original
-        shift.start = start.flooredToMinute
-        shift.end = end?.flooredToMinute
-        shift.note = note
-        if let end = shift.end, breakMinutes != original.closedBreakMinutes || isNew || shift.source == .manual {
-            shift.breaks = Shift.manual(start: shift.start, end: end, breakMinutes: breakMinutes).breaks
-        }
-        return shift
+        let latest = isNew ? original : (model.data.shifts.first { $0.id == original.id } ?? original)
+        return latest.edited(from: original, start: start.flooredToMinute, end: end?.flooredToMinute,
+                             breakMinutes: breakMinutes, note: note,
+                             rebuildBreaks: isNew || original.source == .manual)
     }
 
     var body: some View {

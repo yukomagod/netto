@@ -64,11 +64,18 @@ public struct YearStats: Equatable, Sendable {
     public var year: Int
     /// Двенадцать месяцев по порядку.
     public var months: [MonthStat]
+    /// Подоходный за год: удержано по месяцам и положено, если считать месяцы вместе. nil — не Израиль,
+    /// налог выключен или дохода нет.
+    public var taxCheck: TaxYearCheck?
 
-    public init(year: Int, months: [MonthStat]) {
+    public init(year: Int, months: [MonthStat], taxCheck: TaxYearCheck? = nil) {
         self.year = year
         self.months = months
+        self.taxCheck = taxCheck
     }
+
+    /// В среднем на руки за оплаченный час; nil — часов нет.
+    public var netPerHour: Decimal? { Money.perHour(net, minutes: paidMinutes) }
 
     public var paidMinutes: Int { months.reduce(0) { $0 + $1.paidMinutes } }
     public var overtimeMinutes: Int { months.reduce(0) { $0 + $1.overtimeMinutes } }
@@ -83,13 +90,24 @@ public struct YearStats: Equatable, Sendable {
 }
 
 public enum YearCalculator {
-    /// Каждый месяц года считается так же, как на экране «Зарплата».
+    /// Каждый месяц года считается так же, как на экране «Зарплата»; из тех же месяцев — проверка подоходного.
     public static func calculate(year: Int, data: AppData, now: Date,
                                  calendar: IsraelCalendar = .shared) -> YearStats {
-        let months = (1...12).map { number in
-            MonthStat(MonthCalculator.calculate(month: YearMonth(year: year, month: number), data: data,
-                                                now: now, calendar: calendar))
+        let results = (1...12).map { number in
+            MonthCalculator.calculate(month: YearMonth(year: year, month: number), data: data,
+                                      now: now, calendar: calendar)
         }
-        return YearStats(year: year, months: months)
+        let taxMonths = results.filter { $0.country == .israel }.map {
+            TaxYearCheck.Month(taxable: $0.taxable, incomeTax: $0.deductions.incomeTax,
+                               pensionCredit: $0.deductions.pensionCredit)
+        }
+        let check = TaxYearCheck.check(year: year, months: taxMonths, profile: data.tax,
+                                       params: LawParams.params(for: year).params)
+        return YearStats(year: year, months: results.map(MonthStat.init), taxCheck: check)
     }
+}
+
+extension MonthResult {
+    /// В среднем на руки за оплаченный час; nil — часов нет.
+    public var netPerHour: Decimal? { Money.perHour(net, minutes: paidMinutes) }
 }

@@ -19,13 +19,12 @@ enum MonthReportPDF {
         return 1 + (rest + otherPageRows - 1) / otherPageRows
     }
 
+    /// `now` — момент, на который посчитан `result`: идущая смена в таблице — до него, как в итогах.
     @MainActor
-    static func make(month: YearMonth, data: AppData, result: MonthResult,
+    static func make(month: YearMonth, data: AppData, result: MonthResult, now: Date,
                      calendar: IsraelCalendar = .shared) throws -> URL {
         let range = calendar.monthRange(month)
-        let shifts = data.shifts
-            .filter { range.contains($0.start) && $0.end != nil }
-            .sorted { $0.start < $1.start }
+        let shifts = MonthCalculator.shifts(in: month, data: data, calendar: calendar)
         var chunks: [[Shift]] = [Array(shifts.prefix(firstPageRows))]
         var rest = Array(shifts.dropFirst(firstPageRows))
         while !rest.isEmpty {
@@ -58,7 +57,7 @@ enum MonthReportPDF {
             }
         }
         for (index, chunk) in chunks.enumerated() {
-            addPage(ReportPage(month: month, data: data, result: result, shifts: chunk, isFirst: index == 0,
+            addPage(ReportPage(month: month, data: data, result: result, shifts: chunk, now: now, isFirst: index == 0,
                                pageNumber: index + 1, pageTotal: pageTotal, calendar: calendar))
         }
         for (index, chunk) in tripChunks.enumerated() {
@@ -123,11 +122,13 @@ struct MonthReportFile: Transferable {
     let month: YearMonth
     let data: AppData
     let result: MonthResult
+    /// Момент, на который посчитан `result`.
+    var now = Date()
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .pdf) { report in
             let url = try await MainActor.run {
-                try MonthReportPDF.make(month: report.month, data: report.data, result: report.result)
+                try MonthReportPDF.make(month: report.month, data: report.data, result: report.result, now: report.now)
             }
             return SentTransferredFile(url)
         }
@@ -154,6 +155,8 @@ private struct ReportPage: View {
     let data: AppData
     let result: MonthResult
     let shifts: [Shift]
+    /// Идущая смена в таблице — до этого момента.
+    let now: Date
     let isFirst: Bool
     let pageNumber: Int
     let pageTotal: Int
@@ -236,13 +239,15 @@ private struct ReportPage: View {
     }
 
     private func shiftRow(_ shift: Shift) -> some View {
-        let end = shift.end ?? shift.start
+        let end = shift.end ?? max(now, shift.start)
         let minutes = PaidMinutes.minuteStarts(of: shift, now: end).count
         let amount = ShiftProjection.earned(shift, among: data.shifts, rules: data.job, now: end, calendar: calendar)
         return HStack {
             Text("\(Fmt.weekday(shift.start)) \(Fmt.shortDay(shift.start))").frame(width: 90, alignment: .leading)
             Text("\(Fmt.time(shift.start))–\(Fmt.time(end))").frame(width: 90, alignment: .leading)
-            Text(shift.closedBreakMinutes > 0 ? L("перерыв %@ мин", shift.closedBreakMinutes) : "").foregroundStyle(.secondary)
+            Text(shift.end == nil ? L("идёт сейчас")
+                 : shift.closedBreakMinutes > 0 ? L("перерыв %@ мин", shift.closedBreakMinutes) : "")
+                .foregroundStyle(.secondary)
             Spacer()
             Text(Fmt.hours(minutes)).frame(width: 60, alignment: .trailing)
             Text(Fmt.money(amount)).frame(width: 80, alignment: .trailing)
