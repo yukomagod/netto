@@ -103,7 +103,7 @@ extension Color {
 
 /// Форматирование по-русски: «1 234,56 ₪», «8:36», «вторник, 24 ноября».
 enum Fmt {
-    /// Локаль форматов следует языку приложения: ru и ruIsrael — ru_RU, en — en_US, uk — uk_UA.
+    /// Локаль форматов следует языку приложения: ru и ruIsrael — ru_RU, en — en_US, uk — uk_UA, he — he_IL.
     static var locale = Locale(identifier: "ru_RU")
     static var currencyCode = "ILS"
 
@@ -113,10 +113,17 @@ enum Fmt {
         case .ru, .ruIsrael: locale = Locale(identifier: "ru_RU")
         case .en: locale = Locale(identifier: "en_US")
         case .uk: locale = Locale(identifier: "uk_UA")
+        case .he: locale = Locale(identifier: "he_IL")
         }
         for f in [timeF, dayF, shortDayF, fullDayF, monthF, weekdayF] {
             f.locale = locale
         }
+        // В иврите перед месяцем стоит предлог: «24 בנובמבר», а день недели короче всего одной буквой: «ג׳».
+        let hebrew = language == .he
+        dayF.dateFormat = hebrew ? "EEEE, d בMMMM" : "EEEE, d MMMM"
+        shortDayF.dateFormat = hebrew ? "d בMMMM" : "d MMMM"
+        fullDayF.dateFormat = hebrew ? "d בMMMM yyyy" : "d MMMM yyyy"
+        weekdayF.dateFormat = hebrew ? "EEEEE" : "EE"
     }
 
     /// Сумма в валюте страны. Знак валюты узкий (₪ ₴ £ $), а не код (ILS, UAH) — в любом языке.

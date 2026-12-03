@@ -103,13 +103,13 @@ struct ExtraEditSheet: View {
                             .accessibilityIdentifier("extraAmountField")
                     }
                     HStack {
-                        Button { draft.month = draft.month.adding(months: -1) } label: { Image(systemName: "chevron.left") }
+                        Button { draft.month = draft.month.adding(months: -1) } label: { Image(systemName: "chevron.backward") }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Предыдущий месяц"))
                         Spacer()
                         Text(Fmt.month(draft.month))
                         Spacer()
-                        Button { draft.month = draft.month.adding(months: 1) } label: { Image(systemName: "chevron.right") }
+                        Button { draft.month = draft.month.adding(months: 1) } label: { Image(systemName: "chevron.forward") }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Следующий месяц"))
                     }

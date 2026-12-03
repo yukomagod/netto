@@ -137,6 +137,8 @@ public enum AppLanguage: String, Codable, CaseIterable, Sendable {
     case ruIsrael
     case en
     case uk
+    /// Иврит: единственный язык с письмом справа налево.
+    case he
 }
 
 extension AppLanguage {
@@ -149,6 +151,8 @@ extension AppLanguage {
             case "ru": return .ru
             case "uk": return .uk
             case "en": return .en
+            // «iw» — старый код иврита, его до сих пор отдают некоторые системы.
+            case "he", "iw": return .he
             default: continue
             }
         }

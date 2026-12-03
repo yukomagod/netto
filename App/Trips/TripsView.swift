@@ -37,7 +37,7 @@ enum TripText {
         case .toHome: return L("не оплачивается")
         case .fixed: return L("цена места")
         case .noRate: return L("впиши ставку за км в настройках поездок")
-        case .perKm: return "\(CoreText.number(price.formula)) = \(Fmt.money(price.amount))"
+        case .perKm: return "\(CoreText.number(price.formula).leftToRightIsolated) = \(Fmt.money(price.amount))"
         }
     }
 }
@@ -72,7 +72,7 @@ struct TripCard: View {
                         }
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.forward").foregroundStyle(.tertiary)
                 }
             }
         }
@@ -464,14 +464,14 @@ struct TripsView: View {
         let total = TripPay.total(model.data.trips, in: range, settings: settings)
         return Section {
             HStack {
-                Button { shownMonth = listMonth.adding(months: -1) } label: { Image(systemName: "chevron.left") }
+                Button { shownMonth = listMonth.adding(months: -1) } label: { Image(systemName: "chevron.backward") }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(L("Предыдущий месяц"))
                     .accessibilityIdentifier("previousTripsMonth")
                 Spacer()
                 Text("\(Fmt.month(listMonth)) · \(Fmt.money(total.amount))").font(.headline)
                 Spacer()
-                Button { shownMonth = listMonth.adding(months: 1) } label: { Image(systemName: "chevron.right") }
+                Button { shownMonth = listMonth.adding(months: 1) } label: { Image(systemName: "chevron.forward") }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(L("Следующий месяц"))
             }

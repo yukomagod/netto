@@ -46,7 +46,9 @@ final class SettingsModelTests: XCTestCase {
     func testFirstLanguageFollowsThePhone() {
         XCTAssertEqual(AppLanguage.preferred(["en-US", "ru-RU"]), .en)
         XCTAssertEqual(AppLanguage.preferred(["uk-UA"]), .uk)
-        XCTAssertEqual(AppLanguage.preferred(["he-IL", "ru-IL"]), .ru)
+        XCTAssertEqual(AppLanguage.preferred(["he-IL", "ru-IL"]), .he)
+        XCTAssertEqual(AppLanguage.preferred(["iw_IL"]), .he)
+        XCTAssertEqual(AppLanguage.preferred(["ar-IL", "ru-IL"]), .ru)
         XCTAssertEqual(AppLanguage.preferred(["fr-FR", "en_GB"]), .en)
         XCTAssertEqual(AppLanguage.preferred(["fr-FR"]), .ru)
         XCTAssertEqual(AppLanguage.preferred([]), .ru)

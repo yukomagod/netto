@@ -59,6 +59,7 @@ final class AppModel {
         Fmt.currencyCode = data.settings.currencyCode
         L10n.language = data.settings.language
         Fmt.apply(language: data.settings.language)
+        L10n.applyDirectionToUIKit()
     }
 
     // MARK: - Активная смена
@@ -189,6 +190,7 @@ final class AppModel {
         Fmt.currencyCode = settings.currencyCode
         L10n.language = settings.language
         Fmt.apply(language: settings.language)
+        L10n.applyDirectionToUIKit()
         scheduleSave()
     }
 

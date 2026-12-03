@@ -71,6 +71,7 @@ struct TripLockScreenView: View {
         .padding(16)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .languageEnvironment()
     }
 }
 

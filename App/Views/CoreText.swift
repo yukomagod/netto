@@ -41,9 +41,9 @@ enum CoreText {
         return source
     }
 
-    /// Десятичная запятая ядра → точка в английском.
+    /// Десятичная запятая ядра → точка в английском и в иврите.
     static func number(_ value: String) -> String {
-        guard L10n.language == .en else { return value }
+        guard L10n.language == .en || L10n.language == .he else { return value }
         return value.replacingOccurrences(of: #"(\d),(\d{1,2})(?!\d)"#, with: "$1.$2", options: .regularExpression)
     }
 
@@ -61,6 +61,14 @@ enum CoreText {
         case .travel: return L("Проезд")
         case .extra: return L("Доплата")
         }
+    }
+}
+
+extension String {
+    /// В иврите — кусок, который читается слева направо (формула из чисел): U+2066…U+2069 не дают
+    /// соседнему тексту переставить его части. В остальных языках — как есть.
+    var leftToRightIsolated: String {
+        L10n.isRightToLeft ? "\u{2066}\(self)\u{2069}" : self
     }
 }
 
@@ -89,7 +97,7 @@ extension PayLine {
         text = text.replacingOccurrences(of: " ч × ", with: " " + L("ч") + " × ")
         text = text.replacingOccurrences(of: " дн. × ", with: " " + L("дн.") + " × ")
         text = text.replacingOccurrences(of: "поездок: ", with: L("поездок: "))
-        // В английском — точка в дробях: «13.82 h × 45», а не «13,82».
+        // В английском и в иврите — точка в дробях: «13.82 h × 45», а не «13,82».
         return CoreText.number(CoreText.text(text))
     }
 }

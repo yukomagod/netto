@@ -95,6 +95,7 @@ struct ShiftLockScreenView: View {
         .padding(16)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .languageEnvironment()
     }
 
     /// Во время перерыва полоска стоит: iOS умеет двигать её только без пауз.

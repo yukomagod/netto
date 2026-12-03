@@ -66,6 +66,8 @@ struct RootView: View {
         .tint(model.data.settings.accent.color)
         .accentColor(model.data.settings.accent.color)
         .environment(\.locale, Fmt.locale)
+        // Иврит — справа налево: всё приложение, вместе с листами, которые открываются отсюда.
+        .environment(\.layoutDirection, L10n.layoutDirection)
         .environment(\.timeZone, IsraelCalendar.shared.calendar.timeZone)
         .environment(\.calendar, IsraelCalendar.shared.calendar)
         .onOpenURL { url in

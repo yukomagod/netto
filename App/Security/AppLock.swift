@@ -282,7 +282,8 @@ final class AppLockController {
         scene.windows.forEach { $0.endEditing(true) }
         previousKeyWindow = scene.keyWindow
         let current = settings()
-        let host = UIHostingController(rootView: LockScreen(lock: self, accent: current.accent.color))
+        // Окно замка — отдельное от приложения: язык и направление письма задаются ему заново.
+        let host = UIHostingController(rootView: LockScreen(lock: self, accent: current.accent.color).languageEnvironment())
         // Непрозрачный фон сразу, ещё до первой отрисовки SwiftUI.
         host.view.backgroundColor = .systemBackground
         let lockWindow = UIWindow(windowScene: scene)

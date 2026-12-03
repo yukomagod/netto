@@ -49,7 +49,8 @@ enum MonthReportPDF {
             let renderer = ImageRenderer(content: page
                 .frame(width: pageSize.width, height: pageSize.height)
                 .environment(\.colorScheme, .light)
-                .environment(\.locale, Fmt.locale))
+                .environment(\.locale, Fmt.locale)
+                .environment(\.layoutDirection, L10n.layoutDirection))
             renderer.render { _, draw in
                 pdf.beginPDFPage(nil)
                 draw(pdf)

@@ -214,6 +214,7 @@ enum ClaudeClient {
         case .ru, .ruIsrael: return "Russian"
         case .en: return "English"
         case .uk: return "Ukrainian"
+        case .he: return "Hebrew"
         }
     }
 
