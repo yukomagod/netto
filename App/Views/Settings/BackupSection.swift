@@ -21,15 +21,15 @@ struct BackupDocument: FileDocument {
     }
 }
 
-/// Копия для «Поделиться»: файл создаётся в момент отправки.
+/// Копия для «Поделиться»: данные берутся и файл создаётся в момент отправки, а не когда рисуется экран.
 struct BackupShare: Transferable {
-    let backup: BackupFile
     let fileName: String
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .json) { item in
+            let backup = await MainActor.run { AppModel.shared.makeBackup() }
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(item.fileName + ".json")
-            try item.backup.encoded().write(to: url, options: .atomic)
+            try backup.encoded().write(to: url, options: .atomic)
             return SentTransferredFile(url)
         }
     }
@@ -97,7 +97,7 @@ struct BackupSection: View {
                     }
                 }
             }
-            ShareLink(item: BackupShare(backup: model.makeBackup(), fileName: BackupText.fileName(model.clock.now)),
+            ShareLink(item: BackupShare(fileName: BackupText.fileName(model.clock.now)),
                       preview: SharePreview(BackupText.fileName(model.clock.now))) {
                 Label(L("Поделиться копией"), systemImage: "square.and.arrow.up")
             }
