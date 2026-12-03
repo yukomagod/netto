@@ -36,13 +36,13 @@ struct ShiftsView: View {
             List {
                 Section {
                     HStack {
-                        Button { month = month.adding(months: -1) } label: { Image(systemName: "chevron.left") }
+                        Button { month = month.adding(months: -1) } label: { Image(systemName: "chevron.backward") }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Предыдущий месяц"))
                         Spacer()
                         Text(Fmt.month(month)).font(.headline)
                         Spacer()
-                        Button { month = month.adding(months: 1) } label: { Image(systemName: "chevron.right") }
+                        Button { month = month.adding(months: 1) } label: { Image(systemName: "chevron.forward") }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Следующий месяц"))
                     }

@@ -1,10 +1,12 @@
 import XCTest
+import SwiftUI
 import NettoCore
 @testable import Netto
 
 final class LocalizationTests: XCTestCase {
     override func tearDown() {
         L10n.language = .ru
+        Fmt.apply(language: .ru)
         super.tearDown()
     }
 
@@ -55,7 +57,7 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testNoTableValueIsEmpty() {
-        for (name, table) in [("en", L10n.en), ("uk", L10n.uk), ("ruIsrael", L10n.ruIsrael)] {
+        for (name, table) in [("en", L10n.en), ("uk", L10n.uk), ("he", L10n.he), ("ruIsrael", L10n.ruIsrael)] {
             for (key, value) in table {
                 XCTAssertFalse(value.trimmingCharacters(in: .whitespaces).isEmpty, "\(name): empty value for \(key)")
             }
@@ -63,7 +65,7 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testPlaceholdersMatchTheKey() {
-        for (name, table) in [("en", L10n.en), ("uk", L10n.uk), ("ruIsrael", L10n.ruIsrael)] {
+        for (name, table) in [("en", L10n.en), ("uk", L10n.uk), ("he", L10n.he), ("ruIsrael", L10n.ruIsrael)] {
             for (key, value) in table {
                 XCTAssertEqual(key.components(separatedBy: "%@").count, value.components(separatedBy: "%@").count,
                                "\(name): placeholders differ for \(key)")
@@ -104,7 +106,105 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(JobRules(hourlyRate: 45).displayName, "Робота")
     }
 
+    // MARK: - Иврит
+
+    private let cyrillic = CharacterSet(charactersIn: "\u{0400}"..."\u{052F}")
+
+    func testHebrewTranslates() {
+        L10n.language = .he
+        XCTAssertEqual(L("Сегодня"), "היום")
+        XCTAssertEqual(L("Зарплата"), "שכר")
+        XCTAssertEqual(L("Подоходный налог"), "מס הכנסה")
+        XCTAssertEqual(L("Битуах Леуми"), "ביטוח לאומי")
+        XCTAssertEqual(L("Налог на здоровье"), "מס בריאות")
+        XCTAssertEqual(L("Смен: %@", 3), "משמרות: 3")
+        XCTAssertEqual(AppLanguage.he.nativeName, "עברית")
+        XCTAssertEqual(L10n.locale.identifier, "he_IL")
+    }
+
+    /// Иврит переводит всё, что переведено на английский: ни одной русской строки в интерфейсе.
+    func testHebrewCoversEveryEnglishKey() {
+        let missing = L10n.en.keys.filter { L10n.he[$0] == nil }.sorted()
+        XCTAssertEqual(missing, [], "нет перевода на иврит")
+    }
+
+    func testHebrewTableHasNoCyrillic() {
+        for (key, value) in L10n.he {
+            XCTAssertNil(value.rangeOfCharacter(from: cyrillic), "he: кириллица в переводе «\(key)»: \(value)")
+        }
+    }
+
+    /// Справа налево — только иврит; стрелка «дальше» смотрит по ходу чтения.
+    func testOnlyHebrewIsRightToLeft() {
+        for language in AppLanguage.allCases {
+            L10n.language = language
+            XCTAssertEqual(L10n.isRightToLeft, language == .he, language.rawValue)
+            XCTAssertEqual(L10n.layoutDirection, language == .he ? LayoutDirection.rightToLeft : .leftToRight)
+        }
+        L10n.language = .he
+        XCTAssertTrue(L10n.arrow.contains("←"))
+        XCTAssertTrue(L("Правило →").contains("←"))
+        XCTAssertFalse(L("Правило →").contains("→"))
+        XCTAssertEqual("5 × 2".leftToRightIsolated, "\u{2066}5 × 2\u{2069}")
+        L10n.language = .en
+        XCTAssertEqual(L10n.arrow, "→")
+        XCTAssertEqual("5 × 2".leftToRightIsolated, "5 × 2")
+    }
+
+    func testHebrewCoreText() {
+        L10n.language = .he
+        Fmt.apply(language: .he)
+        XCTAssertEqual(CoreText.payTitle(.base, percent: 100), "שעות רגילות")
+        XCTAssertEqual(CoreText.payTitle(.ot125, percent: 125), "שעות נוספות 125%")
+        XCTAssertEqual(CoreText.payTitle(.ot150, percent: 150), "שעות נוספות 150%")
+        XCTAssertEqual(CoreText.payTitle(.travel, percent: 0), "דמי נסיעה")
+        XCTAssertEqual(CoreText.text("Выходное пособие (פיצויים)"), "פיצויים")
+        XCTAssertEqual(CoreText.text("Керен иштальмут"), "קרן השתלמות")
+        XCTAssertEqual(CoreText.text("шкала − 2,25 נקודות זיכוי − кредит за пенсию 30 ₪"),
+                       "מדרגות המס − 2.25 נקודות זיכוי − זיכוי בגין פנסיה 30 ₪")
+        XCTAssertEqual(CoreText.text("от базы 6443,85 ₪"), "מבסיס של 6443.85 ₪")
+        XCTAssertEqual(CoreText.number("13,82 ч × 45"), "13.82 ч × 45")
+        XCTAssertEqual(JobRules(hourlyRate: 45).displayName, "עבודה")
+    }
+
+    /// Иврит: всё, что ядро отдаёт по-русски, — законы, источники, начисления, удержания — показывается без кириллицы.
+    func testHebrewCoreTextsHaveNoCyrillic() {
+        L10n.language = .he
+        Fmt.apply(language: .he)
+        let c = IsraelCalendar.shared
+        var texts: [String] = []
+        let facts = LawParams.params(for: 2026).params.facts + Ukraine2026.facts + UK2026.facts + US2026.facts
+        for fact in facts {
+            texts += [fact.localizedTitle, fact.localizedValue, fact.localizedEffective]
+            texts += fact.sources.map { $0.localizedTitle }
+        }
+        let month = YearMonth(year: 2026, month: 11)
+        for country in Country.allCases {
+            var data = AppData(job: JobRules(hourlyRate: 60).adopting(country, state: country == .usa ? .california : nil))
+            // Длинные вечерние смены и суббота: переработки, ночные и выходные попадают в строки.
+            data.shifts = (1...28).map { day in
+                Shift.manual(start: c.date(2026, 11, day, 13, 0), end: c.date(2026, 11, day, 23, 59), breakMinutes: 30)
+            }
+            data.extras = ExtraKind.allCases.map { MonthExtra(month: month, title: "", amount: 100, kind: $0) }
+            let result = MonthCalculator.calculate(month: month, data: data, now: c.date(2026, 12, 1), calendar: c)
+            XCTAssertFalse(result.lines.isEmpty, country.rawValue)
+            for line in result.lines {
+                texts += [line.localizedTitle, line.localizedFormula]
+            }
+            for line in result.taxLines {
+                texts += [line.localizedTitle, line.localizedNote ?? ""]
+            }
+            texts += [country.title, country.minorUnit]
+        }
+        XCTAssertGreaterThan(texts.count, 100)
+        for text in texts {
+            XCTAssertNil(text.rangeOfCharacter(from: cyrillic), "he: кириллица в тексте ядра: \(text)")
+        }
+    }
+
     func testLanguageCodeApplies() {
+        L10n.apply(code: "he")
+        XCTAssertEqual(L10n.language, .he)
         L10n.apply(code: "uk")
         XCTAssertEqual(L10n.language, .uk)
         L10n.apply(code: nil)

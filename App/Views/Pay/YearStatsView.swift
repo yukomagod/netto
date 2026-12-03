@@ -65,14 +65,14 @@ struct YearStatsView: View {
             List {
                 Section {
                     HStack {
-                        Button { year -= 1 } label: { Image(systemName: "chevron.left") }
+                        Button { year -= 1 } label: { Image(systemName: "chevron.backward") }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Предыдущий год"))
                             .accessibilityIdentifier("previousYear")
                         Spacer()
                         Text(String(year)).font(.headline).accessibilityIdentifier("yearTitle")
                         Spacer()
-                        Button { year += 1 } label: { Image(systemName: "chevron.right") }
+                        Button { year += 1 } label: { Image(systemName: "chevron.forward") }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(L("Следующий год"))
                             .accessibilityIdentifier("nextYear")

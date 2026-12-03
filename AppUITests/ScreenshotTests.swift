@@ -170,6 +170,26 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "17-pay-ruIsrael")
     }
 
+    /// Иврит: справа налево — «Сегодня», «Зарплата», «Настройки» и плашки экрана блокировки.
+    func testHebrewRightToLeft() {
+        var app = launch("active", extra: ["-demoLanguage", "he"])
+        XCTAssertTrue(element(app, "ringElapsed").waitForExistence(timeout: 10))
+        attachScreenshot(named: "39-today-he")
+        let pay = app.tabBars.buttons["שכר"]
+        XCTAssertTrue(pay.waitForExistence(timeout: 10), "вкладка «Зарплата» на иврите")
+        pay.tap()
+        XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 5))
+        attachScreenshot(named: "40-pay-he")
+        let settings = app.tabBars.buttons["הגדרות"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "вкладка «Настройки» на иврите")
+        settings.tap()
+        XCTAssertTrue(element(app, "lawsRow").waitForExistence(timeout: 5))
+        attachScreenshot(named: "41-settings-he")
+        app = launch("liveActivity", extra: ["-demoLanguage", "he"])
+        XCTAssertTrue(element(app, "lockScreenPreview").waitForExistence(timeout: 10))
+        attachScreenshot(named: "42-lockscreen-he")
+    }
+
     func testCountriesPay() {
         var app = XCUIApplication()
         let cases: [(extra: [String], name: String)] = [

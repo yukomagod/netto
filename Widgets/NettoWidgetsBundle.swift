@@ -24,6 +24,7 @@ struct TripLiveActivity: Widget {
                     Label(L("Поездка"), systemImage: "car.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.blue)
+                        .languageEnvironment()
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.moneyText)
@@ -47,6 +48,7 @@ struct TripLiveActivity: Widget {
                         }
                         .tint(.blue)
                     }
+                    .languageEnvironment()
                 }
             } compactLeading: {
                 Image(systemName: "car.fill").foregroundStyle(.blue)
@@ -76,6 +78,7 @@ struct ShiftLiveActivity: Widget {
                     Label(L("Смена"), systemImage: "clock.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.green)
+                        .languageEnvironment()
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.rateLabel)
@@ -100,6 +103,7 @@ struct ShiftLiveActivity: Widget {
                         }
                         .tint(.blue)
                     }
+                    .languageEnvironment()
                 }
             } compactLeading: {
                 Image(systemName: "clock.fill").foregroundStyle(.green)

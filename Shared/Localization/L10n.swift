@@ -1,8 +1,9 @@
-import Foundation
+import SwiftUI
+import UIKit
 import NettoCore
 
 /// Перевод интерфейса. Исходный язык — русский: ключ таблицы — это точный русский текст из кода.
-/// Нет перевода — показывается русский. Таблицы: `en`, `uk` и `ruIsrael` (только замены слов).
+/// Нет перевода — показывается русский. Таблицы: `en`, `uk`, `he` и `ruIsrael` (только замены слов).
 enum L10n {
     /// Текущий язык. Меняется в `AppModel` (приложение) и по `ShiftActivityAttributes.language` (расширение плашки).
     static var language: AppLanguage = .ru
@@ -14,6 +15,7 @@ enum L10n {
         case .ruIsrael: return ruIsrael[ru]
         case .en: return en[ru]
         case .uk: return uk[ru]
+        case .he: return he[ru]
         }
     }
 
@@ -32,8 +34,21 @@ enum L10n {
         case .ru, .ruIsrael: return Locale(identifier: "ru_RU")
         case .en: return Locale(identifier: "en_US")
         case .uk: return Locale(identifier: "uk_UA")
+        case .he: return Locale(identifier: "he_IL")
         }
     }
+
+    /// Письмо справа налево: только иврит.
+    static var isRightToLeft: Bool { language == .he }
+
+    /// Стрелка «дальше» по ходу чтения: «было → стало», в иврите — «←» (со знаками направления, чтобы латиница
+    /// по бокам не развернула её обратно).
+    static var arrow: String { isRightToLeft ? "\u{200F}←\u{200F}" : "→" }
+
+    /// Начало строки, собранной из дат, чисел и названий без единого слова: в иврите — знак «справа налево»,
+    /// иначе такая строка встанет слева направо. Строку показывать как `Text(verbatim:)`: в `Text("\(a) · \(b)")`
+    /// система изолирует каждую подстановку, и порядок частей снова становится левым.
+    static var directionMark: String { isRightToLeft ? "\u{200F}" : "" }
 
     /// Подставляет аргументы вместо `%@` по порядку (и `%1$@`, `%2$@` — по номеру).
     /// Свой разбор вместо `String(format:)`: числа и проценты в тексте не ломают строку, а неверный тип не роняет приложение.
@@ -93,6 +108,33 @@ extension AppLanguage {
         case .ruIsrael: return "Русский (израильский)"
         case .en: return "English"
         case .uk: return "Українська"
+        case .he: return "עברית"
         }
+    }
+}
+
+extension L10n {
+    /// Направление письма языка приложения — для `.environment(\.layoutDirection, …)`.
+    static var layoutDirection: LayoutDirection {
+        isRightToLeft ? .rightToLeft : .leftToRight
+    }
+
+    #if !WIDGET_EXTENSION
+    /// Части UIKit внутри SwiftUI — панель вкладок, заголовок навигации, жест «назад» — берут направление
+    /// не из окружения SwiftUI, а отсюда. Действует на то, что создаётся после вызова: при смене языка
+    /// приложение перерисовывается целиком (см. `RootView`).
+    @MainActor
+    static func applyDirectionToUIKit() {
+        UIView.appearance().semanticContentAttribute = isRightToLeft ? .forceRightToLeft : .forceLeftToRight
+    }
+    #endif
+}
+
+extension View {
+    /// Локаль и направление письма языка приложения — для видов, которые живут отдельно от корня приложения:
+    /// окно замка, плашки экрана блокировки.
+    func languageEnvironment() -> some View {
+        environment(\.locale, L10n.locale)
+            .environment(\.layoutDirection, L10n.layoutDirection)
     }
 }

@@ -58,6 +58,33 @@ final class FormattingTests: XCTestCase {
         XCTAssertEqual(Fmt.hours(516), "8,6 ч")
     }
 
+    /// Иврит: локаль he_IL — точка в дробях, запятая в тысячах, ₪ после числа, месяцы и дни недели на иврите.
+    func testHebrewFormats() {
+        L10n.language = .he
+        Fmt.apply(language: .he)
+        /// Без знаков направления письма, которые локаль ставит вокруг суммы.
+        func bare(_ text: String) -> String {
+            plain(text).replacingOccurrences(of: "\u{200F}", with: "").replacingOccurrences(of: "\u{200E}", with: "")
+        }
+        let money = bare(Fmt.money(Decimal(string: "1234.56")!))
+        XCTAssertTrue(money.contains("1,234.56"), money)
+        XCTAssertTrue(money.hasSuffix("₪"), money)
+        XCTAssertEqual(Fmt.number(Decimal(string: "8.6")!), "8.6")
+        XCTAssertEqual(Fmt.hours(516), "8.6 ש׳")
+        XCTAssertEqual(Fmt.percent(100, night: 20), "100% + 20%")
+        let c = IsraelCalendar.shared
+        XCTAssertEqual(Fmt.month(YearMonth(year: 2026, month: 12)), "דצמבר 2026")
+        XCTAssertEqual(Fmt.time(c.date(2026, 12, 2, 8, 30)), "08:30")
+        XCTAssertEqual(Fmt.day(c.date(2026, 12, 2, 0, 30)), "יום רביעי, 2 בדצמבר")
+        XCTAssertEqual(Fmt.shortDay(c.date(2026, 12, 2, 0, 30)), "2 בדצמבר")
+        XCTAssertEqual(Fmt.fullDay(c.date(2026, 12, 2, 0, 30)), "2 בדצמבר 2026")
+        XCTAssertTrue(Fmt.weekday(c.date(2026, 12, 2, 0, 30)).hasPrefix("ד"), Fmt.weekday(c.date(2026, 12, 2, 0, 30)))
+        // Обратно на русский — прежние шаблоны дат.
+        Fmt.apply(language: .ru)
+        XCTAssertEqual(Fmt.day(c.date(2026, 12, 2, 0, 30)), "Среда, 2 декабря")
+        XCTAssertEqual(Fmt.weekday(c.date(2026, 12, 2, 0, 30)), "СР")
+    }
+
     /// Симулятор CI живёт по UTC: даты всё равно показываются по времени Израиля, как и считаются.
     func testDatesUseIsraelTime() {
         let c = IsraelCalendar.shared

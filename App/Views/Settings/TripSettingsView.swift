@@ -161,7 +161,8 @@ struct TripSettingsView: View {
         let km: Decimal = 150
         let price = TripPay.price(km: km, place: nil, toHome: false, settings: settings)
         let legs = settings.paidLegs == .roundTrip ? L("туда и обратно") : L("туда")
-        return L("Пример: место в %@ км, платят за «%@»: %@ = %@.", Fmt.number(km, fraction: 0), legs, price.formula,
+        return L("Пример: место в %@ км, платят за «%@»: %@ = %@.", Fmt.number(km, fraction: 0), legs,
+                 CoreText.number(price.formula).leftToRightIsolated,
                  Fmt.money(price.amount))
     }
 

@@ -36,7 +36,7 @@ targets:
       properties:
         CFBundleDisplayName: Netto
         # Языки интерфейса: системные части (выбор фото и файлов, «Поделиться») — на языке телефона, если он здесь есть.
-        CFBundleLocalizations: [ru, en, uk]
+        CFBundleLocalizations: [ru, en, uk, he]
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -51,7 +51,7 @@ targets:
             LSItemContentTypes: [com.adobe.pdf, public.image, public.comma-separated-values-text, public.plain-text]
         LSSupportsOpeningDocumentsInPlace: false
         ITSAppUsesNonExemptEncryption: false
-        # Окно «Разрешить Netto использовать Face ID?». Переводы — в App/en.lproj и App/uk.lproj.
+        # Окно «Разрешить Netto использовать Face ID?». Переводы — в App/en.lproj, App/uk.lproj и App/he.lproj.
         NSFaceIDUsageDescription: "Face ID открывает Netto: зарплату и смены видишь только ты."
         # Км поездки по GPS, пока она идёт (в фоне — с синим значком), и «Я сейчас дома».
         NSLocationWhenInUseUsageDescription: "Netto считает километры поездки, пока она идёт, и находит адрес дома. Точки маршрута никуда не отправляются."
