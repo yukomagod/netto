@@ -11,14 +11,17 @@ enum Palette {
     static let travel = Color(hex: 0x14B8A6)
     static let extra = Color(hex: 0x64748B)
     static let positive = Color(hex: 0x16A34A)
+    /// Брутто на графиках года — нейтральный: синий там уже значит обычные часы.
+    static let gross = Color(hex: 0x94A3B8)
 
-    /// Цвет строки удержаний: налоги — красные, взносы — янтарные, пенсия и накопления — синие.
+    /// Цвет строки удержаний: налоги — красные, взносы — светло-серые, пенсия и накопления — тёмно-серые.
+    /// Цвета начислений (синий — обычные часы, янтарный — переработка) здесь не повторяются.
     static func deduction(_ id: String) -> Color {
         switch id {
         case "income_tax", "federal_tax", "pdfo": return Color(hex: 0xE11D48)
         case "state_tax", "local_tax", "military_levy": return Color(hex: 0xBE185D)
-        case "pension", "keren", "student_loan", "retirement": return base
-        default: return ot1
+        case "pension", "keren", "student_loan", "retirement": return Color(hex: 0x57534E)
+        default: return Color(hex: 0xA8A29E)
         }
     }
 
@@ -31,7 +34,7 @@ enum Palette {
         case .nightBonus: return night
         case .hashlama: return base.opacity(0.55)
         case .vacation, .holidayPay: return positive
-        case .sick: return Color(hex: 0xE11D48)
+        case .sick: return Color(hex: 0xEC4899)
         case .travel: return travel
         case .extra: return extra
         }

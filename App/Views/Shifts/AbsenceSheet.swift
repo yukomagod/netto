@@ -68,7 +68,7 @@ struct AbsenceRow: View {
         HStack(spacing: 12) {
             Image(systemName: absence.kind == .vacation ? "beach.umbrella" : "cross.case")
                 .font(.title3)
-                .foregroundStyle(absence.kind == .vacation ? Palette.positive : Palette.color(.sick))
+                .foregroundStyle(Palette.color(absence.kind == .vacation ? .vacation : .sick))
                 .frame(width: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(absence.kind == .vacation ? L("Отпуск") : L("Больничный")).font(.body.weight(.semibold))

@@ -219,7 +219,7 @@ struct YearStatsView: View {
         Section {
             StatChart(bars: Self.bars(stats, [gross, net]) { item in
                 [Self.number(item.gross), Self.number(item.net)]
-            }, series: [gross, net], colors: [Palette.base, Palette.positive], grouped: true)
+            }, series: [gross, net], colors: [Palette.gross, Palette.positive], grouped: true)
         } header: {
             Text(L("Брутто и на руки"))
         }
