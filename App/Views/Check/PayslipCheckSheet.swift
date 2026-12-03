@@ -10,6 +10,8 @@ struct PayslipCheckSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var month: YearMonth
+    /// Месяц по умолчанию — к нему возвращает «Другой тлуш».
+    private let defaultMonth: YearMonth
     @State private var figures = PayslipFigures()
     @State private var step = Step.source
     @State private var readByClaude = false
@@ -34,6 +36,7 @@ struct PayslipCheckSheet: View {
     }
 
     init(month: YearMonth) {
+        defaultMonth = month
         _month = State(initialValue: month)
     }
 
@@ -59,6 +62,7 @@ struct PayslipCheckSheet: View {
                     monthPicker
                     entry
                 case .result:
+                    monthPicker
                     results
                 }
                 if let error {
@@ -204,7 +208,7 @@ struct PayslipCheckSheet: View {
                 Text(L("Есть расхождения, но не в убыток тебе."))
             }
         } header: {
-            Text(Fmt.month(month))
+            Text(L("Итог"))
         } footer: {
             Text(readByClaude ? L("Тлуш прочитал Claude — сверь цифры с тлушем.") : L("Цифры вписаны вручную."))
         }
@@ -226,6 +230,7 @@ struct PayslipCheckSheet: View {
             Button(L("Поправить цифры")) { step = .entry }
             Button(L("Другой тлуш")) {
                 figures = PayslipFigures()
+                month = defaultMonth
                 readByClaude = false
                 error = nil
                 step = .source

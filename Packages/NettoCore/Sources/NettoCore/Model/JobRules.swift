@@ -88,6 +88,8 @@ public struct JobRules: Codable, Equatable, Sendable {
     /// У работодателя действует приказ 1990 года о пятидневке (промышленность, охрана, уборка и др., от 4 работников):
     /// больше дней отпуска с 6-го года. nil — нет.
     public var vacationOrder1990: Bool?
+    /// Остатки отпуска и больничных из тлуша на дату; nil — считать с начала работы по сменам Netto.
+    public var leaveOpening: LeaveOpening?
 
     public init(name: String = "Работа",
                 hourlyRate: Decimal,

@@ -87,6 +87,6 @@ enum ReportReader {
 
     /// Текст PDF и распознанные фото: таблица на иврите читается справа налево — «выход» мог стать раньше «входа».
     private static func parse(_ text: String, monthFirst: Bool) -> [ImportedShift] {
-        ShiftTableParser.parse(text, monthFirst: monthFirst).map { $0.likelyOrder() }
+        AttendanceCheck.rows(fromText: text, monthFirst: monthFirst)
     }
 }

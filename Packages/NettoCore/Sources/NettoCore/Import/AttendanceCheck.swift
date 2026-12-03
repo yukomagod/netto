@@ -31,8 +31,11 @@ public struct AttendanceComparison: Equatable, Sendable {
 
     public var reportMinutes: Int { days.reduce(0) { $0 + $1.reportMinutes } }
     public var nettoMinutes: Int { days.reduce(0) { $0 + $1.nettoMinutes } }
-    /// Минуты, которые Netto насчитал сверх отчёта: их нет в отчёте работодателя — и в зарплате, скорее всего, тоже.
-    public var missingFromReport: Int { days.reduce(0) { $0 + max(0, $1.difference) } }
+    /// Минуты, которые Netto насчитал сверх отчёта в днях с расхождением: их нет в отчёте работодателя — и в зарплате,
+    /// скорее всего, тоже. Пара минут в совпадающие дни не в счёт.
+    public var missingFromReport: Int {
+        days.filter { $0.status != .same }.reduce(0) { $0 + max(0, $1.difference) }
+    }
     /// Дни, где что-то не так.
     public var problems: Int { days.filter { $0.status != .same }.count }
 }
@@ -41,8 +44,8 @@ public enum AttendanceCheck {
     /// Разница в минутах, которая ещё «совпадает» (отметился на пару минут раньше или позже).
     public static let tolerance = 5
 
-    /// Отчёт против закрытых смен Netto по дням — от первого до последнего дня отчёта. Строки отчёта с нечитаемой
-    /// датой или годом далеко от `now` не участвуют.
+    /// Отчёт против смен Netto по дням — от первого до последнего дня отчёта. Идущая смена — минуты до `now`; смена
+    /// без оплаченных минут — не работа. Строки отчёта с нечитаемой датой или годом далеко от `now` не участвуют.
     public static func compare(report: [ImportedShift], shifts: [Shift], now: Date,
                                calendar: IsraelCalendar = .shared) -> AttendanceComparison {
         let rows = report.compactMap { row in row.shift(calendar: calendar, now: now).map { (row: row, shift: $0) } }
@@ -60,10 +63,11 @@ public enum AttendanceCheck {
             byDay[day] = value
         }
         for shift in shifts where shift.start >= first && shift.start < upper {
-            guard let end = shift.end else { continue }
+            let minutes = PaidMinutes.minuteStarts(of: shift, now: shift.end ?? now).count
+            guard minutes > 0 else { continue }
             let day = calendar.workDay(of: shift.start)
             var value = byDay[day] ?? ([], 0, 0)
-            value.netto += PaidMinutes.minuteStarts(of: shift, now: end).count
+            value.netto += minutes
             byDay[day] = value
         }
         let days = byDay.map { day, value -> AttendanceDay in
@@ -84,17 +88,41 @@ public enum AttendanceCheck {
     }
 }
 
-extension ImportedShift {
-    /// Таблица на иврите, прочитанная слева направо, даёт «выход» раньше «входа»: смена длиннее `maxHours`, которая
-    /// в обратную сторону короче, — переставить. Только для разбора на телефоне: Claude читает колонки сам.
-    public func likelyOrder(maxHours: Int = 14) -> ImportedShift {
-        guard let from = Self.minutes(start), let to = Self.minutes(end) else { return self }
-        let forward = (to - from + 1440) % 1440
-        let backward = (from - to + 1440) % 1440
-        guard forward > maxHours * 60, backward <= maxHours * 60 else { return self }
-        var swapped = self
-        swapped.start = end
-        swapped.end = start
-        return swapped
+extension AttendanceCheck {
+    /// Строки отчёта из текста PDF или распознанного фото. Таблица на иврите, прочитанная слева направо, идёт задом
+    /// наперёд: «всего, выход, вход, дата». Строка, где дата после времени, переворачивается — и «всего» не становится
+    /// сменой; потом весь отчёт ставится в ту сторону, где смены короче (`likelyOrdered`).
+    public static func rows(fromText text: String, monthFirst: Bool) -> [ImportedShift] {
+        let lines = text.components(separatedBy: .newlines).map { line -> String in
+            let tokens = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            let times = tokens.indices.filter { !ShiftTableParser.clockTimes(in: tokens[$0]).isEmpty }
+            guard let lastTime = times.last,
+                  let date = tokens.indices.first(where: { ShiftTableParser.date(in: tokens[$0], monthFirst: monthFirst) != nil }),
+                  date > lastTime else { return line }
+            return tokens.reversed().joined(separator: " ")
+        }
+        return ShiftTableParser.parse(lines.joined(separator: "\n"), monthFirst: monthFirst).likelyOrdered()
+    }
+}
+
+extension Array where Element == ImportedShift {
+    /// Весь отчёт — в ту сторону, где смены в сумме короче: дневная смена «выходом» вперёд выглядит ночной на 13–16 ч,
+    /// а ночная в правильную сторону — короче, чем наоборот. Поровну (смены по 12 ч) — как прочитано. Только для
+    /// разбора на телефоне: Claude читает колонки сам.
+    public func likelyOrdered() -> [ImportedShift] {
+        var forward = 0
+        var backward = 0
+        for row in self {
+            guard let from = ImportedShift.minutes(row.start), let to = ImportedShift.minutes(row.end) else { continue }
+            forward += (to - from + 1440) % 1440
+            backward += (from - to + 1440) % 1440
+        }
+        guard backward < forward else { return self }
+        return map { row in
+            var swapped = row
+            swapped.start = row.end
+            swapped.end = row.start
+            return swapped
+        }
     }
 }

@@ -16,11 +16,8 @@ struct AbsenceSheet: View {
         _to = State(initialValue: day)
     }
 
-    /// Сколько рабочих дней отметится (уже отмеченные не повторяются).
-    private var days: Int {
-        let marked = Set(model.data.absences.map { model.calendar.workDay(of: $0.day) })
-        return LeaveCalculator.markableDays(from: from, to: to, calendar: model.calendar).filter { !marked.contains($0) }.count
-    }
+    /// Сколько рабочих дней отметится (уже отмеченные и дни со сменой — нет).
+    private var days: Int { model.absenceDaysToMark(from: from, to: to).count }
 
     var body: some View {
         NavigationStack {
@@ -36,7 +33,7 @@ struct AbsenceSheet: View {
                     DatePicker(L("По"), selection: $to, in: from..., displayedComponents: .date)
                     TextField(L("Заметка"), text: $note)
                 } footer: {
-                    Text(L("Будет отмечено рабочих дней: %@. Пятницы, субботы и праздники не отмечаются.", String(days)))
+                    Text(L("Будет отмечено рабочих дней: %@. Пятницы, субботы, праздники и дни со сменой не отмечаются.", String(days)))
                 }
             }
             .navigationTitle(L("Отпуск или больничный"))

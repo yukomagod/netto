@@ -12,6 +12,7 @@ struct LeaveView: View {
         List {
             jobSection
             if let summary {
+                openingSection(summary)
                 vacationSection(summary)
                 sickSection(summary)
                 havraaSection(summary)
@@ -73,21 +74,94 @@ struct LeaveView: View {
         }
     }
 
+    // MARK: - Остатки из тлуша
+
+    private var openingDate: Binding<Date> {
+        Binding(get: { model.data.job.leaveOpening?.date ?? model.calendar.workDay(of: model.clock.now) },
+                set: { date in updateOpening { $0.date = model.calendar.workDay(of: date) } })
+    }
+
+    private var openingVacation: Binding<Decimal> {
+        Binding(get: { model.data.job.leaveOpening?.vacationDays ?? 0 },
+                set: { value in updateOpening { $0.vacationDays = value } })
+    }
+
+    private var openingSick: Binding<Decimal> {
+        Binding(get: { model.data.job.leaveOpening?.sickDays ?? 0 },
+                set: { value in updateOpening { $0.sickDays = value } })
+    }
+
+    private func updateOpening(_ change: (inout LeaveOpening) -> Void) {
+        guard var opening = model.data.job.leaveOpening else { return }
+        change(&opening)
+        setOpening(opening)
+    }
+
+    private func setOpening(_ opening: LeaveOpening?) {
+        var job = model.data.job
+        job.leaveOpening = opening
+        model.update(job: job)
+    }
+
+    /// Остатки отпуска и больничных из тлуша: от них Netto досчитывает сам, а без них предупреждает, если смен за
+    /// прошлое в Netto нет.
+    private func openingSection(_ s: LeaveSummary) -> some View {
+        Section {
+            if model.data.job.leaveOpening != nil {
+                DatePicker(L("На дату"), selection: openingDate, in: ...model.clock.now, displayedComponents: .date)
+                HStack {
+                    Text(L("Отпуск, дн."))
+                    Spacer()
+                    NumberField("0", value: openingVacation).frame(maxWidth: 110)
+                }
+                HStack {
+                    Text(L("Больничные, дн."))
+                    Spacer()
+                    NumberField("0", value: openingSick).frame(maxWidth: 110)
+                }
+                Button(L("Убрать остатки"), role: .destructive) { setOpening(nil) }
+            } else {
+                if s.historyMissing {
+                    Text(s.dataFrom.map { L("Смены в Netto — только с %@. Что набралось раньше, Netto не знает: остатки ниже меньше настоящих.", Fmt.day($0)) }
+                         ?? L("В Netto ещё нет смен. Что набралось раньше, Netto не знает: остатки ниже меньше настоящих."))
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                        .accessibilityIdentifier("leaveHistoryMissing")
+                }
+                Button(L("Вписать остатки из тлуша")) {
+                    let month = model.calendar.yearMonth(model.clock.now)
+                    setOpening(LeaveOpening(date: model.calendar.date(month.year, month.month, 1),
+                                            vacationDays: s.vacation.balance, sickDays: s.sick.balance))
+                }
+                .accessibilityIdentifier("addLeaveOpening")
+            }
+        } header: {
+            Text(L("Остатки из тлуша"))
+        } footer: {
+            Text(L("В тлуше это строки יתרת חופשה и יתרת מחלה на конец месяца: впиши их с датой 1-го числа следующего месяца. Дальше Netto считает сам."))
+        }
+    }
+
     // MARK: - Разделы
 
     private func vacationSection(_ s: LeaveSummary) -> some View {
         Section {
             row(L("Стаж"), L("%@-й год", String(s.vacation.seniority)))
             row(L("Положено за год"), days(Decimal(s.vacation.yearDays)))
-            row(L("Набрано в этом году"), days(s.vacation.accruedThisYear))
-            row(L("Взято в этом году"), days(Decimal(s.vacation.takenThisYear)))
+            if let from = s.vacation.countedFrom {
+                row(L("Набрано с %@", Fmt.shortDay(from)), days(s.vacation.accruedThisYear))
+                row(L("Взято с %@", Fmt.shortDay(from)), days(Decimal(s.vacation.takenThisYear)))
+            } else {
+                row(L("Набрано в этом году"), days(s.vacation.accruedThisYear))
+                row(L("Взято в этом году"), days(Decimal(s.vacation.takenThisYear)))
+            }
             row(L("Осталось"), days(s.vacation.balance) + " ≈ " + Fmt.money(s.vacation.balanceValue), bold: true)
                 .accessibilityIdentifier("vacationBalance")
             ruleButton("vacation")
         } header: {
             Text(L("Отпуск"))
         } footer: {
-            Text(L("Полный отпуск — за 200 отработанных дней в году (240, если начал работать в этом году), меньше — пропорционально. Остаток — за этот и 2 прошлых года; сверь с тлушем (יתרת חופשה)."))
+            Text(L("Полный отпуск — за 200 отработанных дней в году (240, если начал работать в этом году), меньше — пропорционально. Остаток — от остатка из тлуша или за этот и 2 прошлых года; сверь с тлушем (יתרת חופשה)."))
         }
     }
 
@@ -107,7 +181,7 @@ struct LeaveView: View {
     private func havraaSection(_ s: LeaveSummary) -> some View {
         Section {
             if s.havraa.eligible {
-                row(L("Дней за этот год стажа"), String(s.havraa.days))
+                row(L("Дней за %@-й год работы", String(s.havraa.yearOfWork)), String(s.havraa.days))
                 row(L("Доля ставки"), Fmt.number(s.havraa.fraction * 100, fraction: 0) + "%")
                 row(L("Ставка дня"), Fmt.money(s.havraa.rate))
                 row(L("Положено"), Fmt.money(s.havraa.amount), bold: true)
@@ -121,7 +195,7 @@ struct LeaveView: View {
         } header: {
             Text(L("Хавраа (оздоровительные)"))
         } footer: {
-            Text(L("Платят раз в год, обычно с июня по сентябрь, отдельной строкой в тлуше. Почасовым — по доле ставки: часы в месяц за год ÷ 182."))
+            Text(L("Платят раз в год, обычно с июня по сентябрь, отдельной строкой в тлуше. Почасовым — по доле ставки: средние часы в месяц за последний год (сколько его есть в Netto) ÷ 182."))
         }
     }
 

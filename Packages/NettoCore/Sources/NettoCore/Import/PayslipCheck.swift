@@ -70,6 +70,15 @@ public struct PayslipFigures: Codable, Equatable, Sendable {
         case health, pension, net, notes
     }
 
+    /// Те же цифры до сотых: из JSON число может прийти как 8,6000000000000001.
+    public func rounded() -> PayslipFigures {
+        var copy = self
+        for field in PayslipDifference.Field.allCases {
+            copy[keyPath: field.figure] = self[keyPath: field.figure].map(Money.round2)
+        }
+        return copy
+    }
+
     /// Месяц тлуша, если он читается («2026-11»).
     public var yearMonth: YearMonth? {
         guard let month else { return nil }
@@ -114,7 +123,7 @@ public struct PayslipDifference: Equatable, Identifiable, Sendable {
     public var field: Field
     public var payslip: Decimal
     public var netto: Decimal
-    /// Совпадает: часы — до 0,1 ч, деньги — до 1 (округления).
+    /// Совпадает: ставка — до агоры, часы — до 0,1 ч, деньги — до 1 (округления).
     public var matches: Bool
     /// Похоже на недоплату: начисление в тлуше меньше, чем у Netto, или удержание (кроме пенсии) больше.
     public var againstWorker: Bool
@@ -139,6 +148,8 @@ public struct PayslipDifference: Equatable, Identifiable, Sendable {
 public enum PayslipCheck {
     public static let hoursTolerance = Decimal(string: "0.1")!
     public static let moneyTolerance: Decimal = 1
+    /// Ставка в час — до агоры: 34,50 вместо 35,40 — это уже ≈ 160 ₪ за месяц.
+    public static let rateTolerance = Decimal(string: "0.01")!
 
     /// Строки, которые есть в тлуше, — против расчёта Netto того же месяца, в порядке полей.
     public static func compare(_ figures: PayslipFigures, with month: MonthResult, rules: JobRules) -> [PayslipDifference] {
@@ -146,7 +157,8 @@ public enum PayslipCheck {
             guard let payslip = figures[keyPath: field.figure] else { return nil }
             let netto = value(of: field, in: month, rules: rules)
             let difference = payslip - netto
-            let matches = abs(difference) <= (field.isHours ? hoursTolerance : moneyTolerance)
+            let tolerance = field == .hourlyRate ? rateTolerance : field.isHours ? hoursTolerance : moneyTolerance
+            let matches = abs(difference) <= tolerance
             let against = !matches && (field.isDeduction ? field != .pension && difference > 0 : difference < 0)
             return PayslipDifference(field: field, payslip: payslip, netto: netto, matches: matches, againstWorker: against)
         }

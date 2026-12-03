@@ -60,6 +60,23 @@ final class PayslipCheckTests: XCTestCase {
         XCTAssertTrue(rest.matches)
     }
 
+    /// Ставку сверяют до агоры: 49,10 вместо 50 — расхождение не в пользу работника, хоть разница и меньше 1 ₪.
+    func testRateIsComparedToTheAgora() throws {
+        let (result, job) = month()
+        let lower = try XCTUnwrap(PayslipCheck.compare(PayslipFigures(hourlyRate: d("49.10")), with: result, rules: job).first)
+        XCTAssertFalse(lower.matches)
+        XCTAssertTrue(lower.againstWorker)
+        XCTAssertTrue(try XCTUnwrap(PayslipCheck.compare(PayslipFigures(hourlyRate: 50), with: result, rules: job).first).matches)
+    }
+
+    /// Числа из ответа — до сотых: 8,6000000000000001 — это 8,6, а 6 331,705 — 6 331,71.
+    func testFiguresAreRoundedToHundredths() {
+        let figures = PayslipFigures(hours100: d("8.6000000000000001"), net: d("6331.705")).rounded()
+        XCTAssertEqual(figures.hours100, d("8.6"))
+        XCTAssertEqual(figures.net, d("6331.71"))
+        XCTAssertNil(figures.gross)
+    }
+
     /// Ответ Claude читается: ключи как в схеме запроса, нет строки — null.
     func testDecodesClaudeAnswer() throws {
         let json = #"{"document_kind":"payslip","month":"2026-11","hourly_rate":52,"hours_100":120.5,"hours_125":10,"hours_150":null,"hours_rest":null,"travel":300.4,"vacation_pay":null,"sick_pay":null,"holiday_pay":null,"gross":7012.3,"income_tax":0,"bituach_leumi":73.1,"health":226.5,"pension":381,"net":6331.7,"notes":["премия не найдена"]}"#

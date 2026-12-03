@@ -205,7 +205,7 @@ enum ClaudeClient {
         if figures.documentKind == "other" {
             throw ClaudeError.wrongDocument
         }
-        return figures
+        return figures.rounded()
     }
 
     static func error(status: Int) -> ClaudeError? {

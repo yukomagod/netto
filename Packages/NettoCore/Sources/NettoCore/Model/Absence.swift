@@ -32,3 +32,18 @@ public struct Absence: Codable, Equatable, Identifiable, Sendable {
         note = (try? c.decodeIfPresent(String.self, forKey: .note)) ?? ""
     }
 }
+
+/// Остатки отпуска и больничных из тлуша (יתרת חופשה, יתרת מחלה) на дату. От неё Netto досчитывает сам: смен
+/// до неё в Netto может и не быть.
+public struct LeaveOpening: Codable, Equatable, Sendable {
+    /// Начало дня, на который остатки, — обычно 1-е число месяца после тлуша.
+    public var date: Date
+    public var vacationDays: Decimal
+    public var sickDays: Decimal
+
+    public init(date: Date, vacationDays: Decimal, sickDays: Decimal) {
+        self.date = date
+        self.vacationDays = vacationDays
+        self.sickDays = sickDays
+    }
+}

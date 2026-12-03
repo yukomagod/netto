@@ -281,6 +281,14 @@ final class AppModelTests: XCTestCase {
     }
 
     @MainActor
+    /// Отпуск на день со сменой не отмечается: этот день уже оплачен работой.
+    func testAbsenceSkipsDaysWithShifts() throws {
+        let model = model(FixedClock(c.date(2026, 12, 20, 12, 0)))
+        try model.save(Shift.manual(start: c.date(2026, 12, 7, 8, 0), end: c.date(2026, 12, 7, 16, 0), breakMinutes: 0))
+        XCTAssertEqual(model.addAbsences(.vacation, from: c.date(2026, 12, 6), to: c.date(2026, 12, 8), note: ""), 2)
+        XCTAssertEqual(model.data.absences.map(\.day), [c.date(2026, 12, 6), c.date(2026, 12, 8)])
+    }
+
     func testUnreadableDataIsKeptAside() throws {
         try "{oops".write(to: dir.appendingPathComponent("data.json"), atomically: true, encoding: .utf8)
         let m = model(FixedClock(c.date(2026, 12, 2, 9, 0)))

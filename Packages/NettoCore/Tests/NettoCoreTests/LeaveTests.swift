@@ -173,7 +173,7 @@ final class LeaveTests: XCTestCase {
                        [1, 5, 6, 7, 9].map { c.date(2026, 4, $0) })
     }
 
-    /// «На руки за час» за год считает и дни отпуска в доходе, а время — только работы и дороги.
+    /// Итог года: отпускные и праздничные апреля — в строке «Отпуск, больничные, праздничные».
     func testYearLeaveTotal() {
         let first = shifts(from: c.date(2026, 1, 1), count: 80).filter { c.yearMonth($0.start).month <= 3 }
         let stats = YearCalculator.calculate(
@@ -182,6 +182,122 @@ final class LeaveTests: XCTestCase {
                        absences: [20, 21].map { Absence(day: c.date(2026, 4, $0), kind: .vacation) }),
             now: c.date(2026, 5, 1), calendar: c)
         XCTAssertEqual(stats.leave, 720 + 1080, "отпуск 2 дня и праздничные апреля")
+    }
+
+    // MARK: - Остатки из тлуша и данные Netto
+
+    /// Работает с 2023, а смены в Netto — только с ноября 2026: остатки из тлуша на 1 ноября + набранное после.
+    func testOpeningBalancesFromPayslip() throws {
+        var data = data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 11, 1), count: 20))
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 11, 1), vacationDays: 10, sickDays: 30)
+        let summary = try XCTUnwrap(LeaveCalculator.summary(data: data, now: c.date(2026, 12, 3, 12, 0), calendar: c))
+        XCTAssertEqual(summary.vacation.accruedThisYear, d("1.2"), "12 дн. × 20 ÷ 200 — с 1 ноября")
+        XCTAssertEqual(summary.vacation.countedFrom, c.date(2026, 11, 1))
+        XCTAssertEqual(summary.vacation.balance, d("11.2"))
+        XCTAssertEqual(summary.sick.balance, d("31.38"), "30 + 1,5 × 20 ÷ 21,67")
+        XCTAssertFalse(summary.historyMissing)
+    }
+
+    /// Без остатков из тлуша, а смены — только за последний месяц из почти четырёх лет: Netto предупреждает.
+    func testMissingHistoryIsFlagged() throws {
+        let summary = try XCTUnwrap(LeaveCalculator.summary(
+            data: data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 11, 1), count: 20)),
+            now: c.date(2026, 12, 3, 12, 0), calendar: c))
+        XCTAssertTrue(summary.historyMissing)
+        XCTAssertNil(summary.vacation.countedFrom)
+    }
+
+    /// Остаток больничных 2,9 дня, болел 4 дня подряд: 0 + 50% + 50% × 0,9 — на 4-й день остатка уже нет.
+    func testSickPayUsesTheFractionLeft() throws {
+        var data = data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 9, 1), count: 60))
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 12, 1), vacationDays: 0, sickDays: d("2.9"))
+        data.absences = LeaveCalculator.markableDays(from: c.date(2026, 12, 6), to: c.date(2026, 12, 9), calendar: c)
+            .map { Absence(day: $0, kind: .sick) }
+        let december = YearMonth(year: 2026, month: 12)
+        let now = c.date(2026, 12, 20)
+        let sick = try XCTUnwrap(LeaveCalculator.monthLines(december, data: data, now: now, calendar: c)
+            .first { $0.category == .sick })
+        let daily = LeaveCalculator.dailyValue(before: december, data: data, now: now, calendar: c)
+        XCTAssertEqual(sick.amount, Money.round2(daily * d("0.95")))
+    }
+
+    /// Отпуск сверх остатка не оплачивается: остаток 2 дня + набранные за эти же 5 дней 0,3 — оплачено 2,3 из 5.
+    func testVacationPaidUpToTheBalance() throws {
+        var data = data(start: c.date(2023, 1, 1))
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 12, 1), vacationDays: 2, sickDays: 0)
+        data.absences = LeaveCalculator.markableDays(from: c.date(2026, 12, 6), to: c.date(2026, 12, 10), calendar: c)
+            .map { Absence(day: $0, kind: .vacation) }
+        let vacation = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data,
+                                                                now: c.date(2026, 12, 20), calendar: c)
+            .first { $0.category == .vacation })
+        XCTAssertEqual(vacation.amount, Money.round2(try XCTUnwrap(vacation.rate) * d("2.3")))
+        XCTAssertTrue(vacation.formula.hasPrefix(Format.number(d("2.3")) + " из 5 дн. × "), vacation.formula)
+    }
+
+    /// День со сменой оплачен работой: отпуск, отмеченный на тот же день, второй раз не платится.
+    func testAbsenceOnAWorkedDayIsNotPaid() throws {
+        var data = data(start: c.date(2023, 1, 1),
+                        shifts: [Shift.manual(start: c.date(2026, 12, 7, 8, 0), end: c.date(2026, 12, 7, 16, 0), breakMinutes: 0)],
+                        absences: [7, 8].map { Absence(day: c.date(2026, 12, $0), kind: .vacation) })
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 12, 1), vacationDays: 10, sickDays: 0)
+        let vacation = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data,
+                                                                now: c.date(2026, 12, 20), calendar: c)
+            .first { $0.category == .vacation })
+        XCTAssertTrue(vacation.formula.hasPrefix("1 дн. × "), vacation.formula)
+    }
+
+    /// Хавраа: доля ставки — только за месяцы, где в Netto есть данные (160 ч за ноябрь ÷ 182 = 0,88), а не за 12.
+    func testHavraaShareCountsOnlyMonthsWithData() throws {
+        let summary = try XCTUnwrap(LeaveCalculator.summary(
+            data: data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 11, 1), count: 20)),
+            now: c.date(2026, 12, 3, 12, 0), calendar: c))
+        XCTAssertEqual(summary.havraa.fraction, d("0.88"))
+        XCTAssertEqual(summary.havraa.yearOfWork, 4)
+        XCTAssertEqual(summary.havraa.days, 7)
+    }
+
+    /// Данные с 16 ноября — ноябрь считается за полмесяца: 80 ч ÷ (0,5 × 182) = 0,88.
+    func testHavraaPartialFirstMonthCountsItsShare() throws {
+        let summary = try XCTUnwrap(LeaveCalculator.summary(
+            data: data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 11, 16), count: 10)),
+            now: c.date(2026, 12, 3, 12, 0), calendar: c))
+        XCTAssertEqual(summary.havraa.fraction, d("0.88"))
+    }
+
+    /// Дни отпуска в доле ставки — как средний день работы: 15 смен по 8 ч и 5 дней отпуска = 160 ч → 0,88.
+    func testHavraaShareCountsLeaveDays() throws {
+        let summary = try XCTUnwrap(LeaveCalculator.summary(
+            data: data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 11, 1), count: 15),
+                       absences: (22...26).map { Absence(day: c.date(2026, 11, $0), kind: .vacation) }),
+            now: c.date(2026, 12, 3, 12, 0), calendar: c))
+        XCTAssertEqual(summary.havraa.fraction, d("0.88"))
+    }
+
+    /// Праздники — по еврейскому календарю на любой год; 2026 и 2027 — как в прежней таблице (hebcal + Kol-Zchut).
+    func testHolidaysFollowTheHebrewCalendar() {
+        func days(_ year: Int) -> [String] {
+            (Holidays.restDays(year: year) ?? []).map { String(format: "%02d-%02d", $0.month ?? 0, $0.day ?? 0) }
+        }
+        XCTAssertEqual(days(2026), ["04-02", "04-08", "04-22", "05-22", "09-12", "09-13", "09-21", "09-26", "10-03"])
+        XCTAssertEqual(days(2027), ["04-22", "04-28", "05-12", "06-11", "10-02", "10-03", "10-11", "10-16", "10-23"])
+        // 2025: День независимости с субботы 3 мая переносится на четверг 1 мая.
+        XCTAssertEqual(days(2025), ["04-13", "04-19", "05-01", "06-02", "09-23", "09-24", "10-02", "10-07", "10-14"])
+        // 2028: с понедельника 1 мая — на вторник 2 мая; и это день отдыха.
+        XCTAssertTrue(days(2028).contains("05-02"), days(2028).joined(separator: " "))
+        XCTAssertTrue(LeaveCalculator.isDayOff(c.date(2028, 5, 2), calendar: c))
+    }
+
+    /// На руки за час — за работу: доля отпускных в «на руки» на часы работы не делится.
+    func testNetPerHourLeavesOutLeavePay() throws {
+        var data = data(start: c.date(2023, 1, 1), shifts: shifts(from: c.date(2026, 12, 1), count: 10))
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 12, 1), vacationDays: 10, sickDays: 0)
+        data.absences = [c.date(2026, 12, 20), c.date(2026, 12, 21)].map { Absence(day: $0, kind: .vacation) }
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 12), data: data,
+                                               now: c.date(2026, 12, 31, 20, 0), calendar: c)
+        let leave = result.lines.filter { $0.category == .vacation }.reduce(Decimal(0)) { $0 + $1.amount }
+        XCTAssertGreaterThan(leave, 0)
+        let work = result.net * (result.gross - leave) / result.gross
+        XCTAssertEqual(result.netPerHour, Money.perHour(work, minutes: result.paidMinutes + result.tripMinutes))
     }
 
     // MARK: - Данные

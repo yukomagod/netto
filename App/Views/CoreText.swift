@@ -99,6 +99,8 @@ extension PayLine {
         var text = formula
         text = text.replacingOccurrences(of: " ч × ", with: " " + L("ч") + " × ")
         text = text.replacingOccurrences(of: " дн. × ", with: " " + L("дн.") + " × ")
+        // «2,3 из 5 дн.» — отпуск сверх остатка оплачен не весь.
+        text = text.replacingOccurrences(of: " из ", with: " " + L("из") + " ")
         text = text.replacingOccurrences(of: "поездок: ", with: L("поездок: "))
         // В английском и в иврите — точка в дробях: «13.82 h × 45», а не «13,82».
         return CoreText.number(CoreText.text(text))

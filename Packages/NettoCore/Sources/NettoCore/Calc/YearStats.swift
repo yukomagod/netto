@@ -85,10 +85,12 @@ public struct YearStats: Equatable, Sendable {
 
     public var tripMinutes: Int { months.reduce(0) { $0 + $1.tripMinutes } }
 
-    /// В среднем на руки за час — работы и дороги на поездках; nil — меньше часа (см. `MonthResult.perHourAfterMinutes`).
+    /// В среднем на руки за час — работы и дороги на поездках, без доли отпускных, больничных и праздничных;
+    /// nil — меньше часа (см. `MonthResult.perHourAfterMinutes`).
     public var netPerHour: Decimal? {
         let minutes = paidMinutes + tripMinutes
-        return minutes >= MonthResult.perHourAfterMinutes ? Money.perHour(net, minutes: minutes) : nil
+        guard minutes >= MonthResult.perHourAfterMinutes else { return nil }
+        return Money.perHour(MonthResult.workNet(net: net, gross: gross, leave: leave), minutes: minutes)
     }
 
     public var paidMinutes: Int { months.reduce(0) { $0 + $1.paidMinutes } }
@@ -129,9 +131,19 @@ extension MonthResult {
     /// огромную сумму за час.
     public static let perHourAfterMinutes = 60
 
-    /// В среднем на руки за час — работы и дороги на поездках (деньги за поездки уже в «на руки»); nil — меньше часа.
+    /// В среднем на руки за час — работы и дороги на поездках (деньги за поездки уже в «на руки»); без доли
+    /// отпускных, больничных и праздничных — за эти дни не работал. nil — меньше часа.
     public var netPerHour: Decimal? {
         let minutes = paidMinutes + tripMinutes
-        return minutes >= Self.perHourAfterMinutes ? Money.perHour(net, minutes: minutes) : nil
+        guard minutes >= Self.perHourAfterMinutes else { return nil }
+        let leave = lines.filter { [.vacation, .sick, .holidayPay].contains($0.category) }
+            .reduce(Decimal(0)) { $0 + $1.amount }
+        return Money.perHour(Self.workNet(net: net, gross: gross, leave: leave), minutes: minutes)
+    }
+
+    /// «На руки» без доли отпускных, больничных и праздничных: на руки × (брутто − они) ÷ брутто.
+    static func workNet(net: Decimal, gross: Decimal, leave: Decimal) -> Decimal {
+        guard leave > 0, gross > 0 else { return net }
+        return net * (gross - leave) / gross
     }
 }

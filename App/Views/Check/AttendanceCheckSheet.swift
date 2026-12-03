@@ -13,6 +13,8 @@ struct AttendanceCheckSheet: View {
     @State private var reading = false
     @State private var error: String?
     @State private var comparison: AttendanceComparison?
+    /// Строки прочитанного отчёта — чтобы пересчитать сверку, когда смены из него добавлены.
+    @State private var reportRows: [ImportedShift] = []
     @State private var readByClaude = false
     /// Дни, смены которых уже добавлены из отчёта.
     @State private var added: Set<Date> = []
@@ -127,6 +129,7 @@ struct AttendanceCheckSheet: View {
         Section {
             Button(L("Другой отчёт")) {
                 comparison = nil
+                reportRows = []
                 added = []
                 error = nil
             }
@@ -227,27 +230,33 @@ struct AttendanceCheckSheet: View {
         if check.days.isEmpty {
             error = L("Смен в отчёте не нашлось. Пришли PDF или фото, где видны даты и время входа и выхода.")
         } else {
+            reportRows = rows
             comparison = check
         }
     }
 
-    /// Смены дня из отчёта — в Netto (пересекающиеся с другими не добавятся).
+    /// Смены дня из отчёта — в Netto (пересекающиеся с другими не добавятся); сверка пересчитывается.
     private func add(_ day: AttendanceDay) {
         var saved = 0
         for row in day.report {
             guard let shift = row.shift(calendar: model.calendar, now: Date()) else { continue }
             if (try? model.save(shift)) != nil { saved += 1 }
         }
-        if saved > 0 {
-            added.insert(day.day)
-            LiveActivityController.shared.syncSoon(model: model)
-        } else {
+        guard saved > 0 else {
             error = L("Не получилось добавить: смена пересекается с другой.")
+            return
         }
+        added.insert(day.day)
+        error = saved < day.report.count ? L("Добавлено не всё: часть смен пересекается с другими.") : nil
+        comparison = AttendanceCheck.compare(report: reportRows, shifts: model.data.shifts, now: Date(),
+                                             calendar: model.calendar)
+        LiveActivityController.shared.syncSoon(model: model)
     }
 
     private func loadPhoto(_ item: PhotosPickerItem?) async {
         guard let item else { return }
+        // Сбросить выбор, чтобы то же фото можно было выбрать ещё раз.
+        photo = nil
         guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data),
               let jpeg = ImagePrep.jpeg(image) else {
             error = ClaudeError.unreadable.message
