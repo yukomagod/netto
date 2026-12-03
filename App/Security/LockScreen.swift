@@ -23,9 +23,8 @@ struct LockScreen: View {
             Button {
                 Task { await lock.unlock() }
             } label: {
-                Label(lock.method.unlockTitle, systemImage: lock.method.symbol)
+                ButtonLabel(lock.method.unlockTitle, systemImage: lock.method.symbol)
                     .font(.headline)
-                    .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)

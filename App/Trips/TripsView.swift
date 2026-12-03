@@ -189,8 +189,8 @@ struct TripsView: View {
                         guard confirm.confirm("finish") else { return }
                         finishedID = tracker.finish()?.id
                     } label: {
-                        Label(confirm.isArmed("finish") ? L("Точно закончить поездку?") : L("Закончить поездку"),
-                              systemImage: "flag.checkered").frame(maxWidth: .infinity)
+                        ButtonLabel(confirm.isArmed("finish") ? L("Точно закончить поездку?") : L("Закончить поездку"),
+                                    systemImage: "flag.checkered")
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(confirm.isArmed("finish") ? Palette.ot1 : nil)
@@ -226,8 +226,8 @@ struct TripsView: View {
                         finishedID = nil
                         tracker.begin()
                     } label: {
-                        Label(confirm.isArmed("start") ? L("Точно начать поездку?") : L("Старт поездки"),
-                              systemImage: "car.fill").frame(maxWidth: .infinity)
+                        ButtonLabel(confirm.isArmed("start") ? L("Точно начать поездку?") : L("Старт поездки"),
+                                    systemImage: "car.fill")
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(confirm.isArmed("start") ? Palette.ot1 : nil)
@@ -343,9 +343,8 @@ struct TripsView: View {
                                 guard confirm.confirm("go") else { return }
                                 go(to: estimate, with: settings.navigator)
                             } label: {
-                                Label(confirm.isArmed("go") ? L("Точно поехать?") : L("Поехать: %@", settings.navigator.appTitle),
-                                      systemImage: "arrow.triangle.turn.up.right.circle.fill")
-                                    .frame(maxWidth: .infinity)
+                                ButtonLabel(confirm.isArmed("go") ? L("Точно поехать?") : L("Поехать: %@", settings.navigator.appTitle),
+                                            systemImage: "arrow.triangle.turn.up.right.circle.fill")
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(confirm.isArmed("go") ? Palette.ot1 : nil)

@@ -62,8 +62,7 @@ struct TripLockScreenView: View {
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(2)
             Button(intent: FinishTripIntent()) {
-                Label(L("Закончить поездку"), systemImage: "flag.checkered")
-                    .frame(maxWidth: .infinity)
+                ButtonLabel(L("Закончить поездку"), systemImage: "flag.checkered")
             }
             .buttonStyle(.borderedProminent)
             .tint(.blue)
