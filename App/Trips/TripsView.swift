@@ -469,7 +469,7 @@ struct TripsView: View {
                     .accessibilityLabel(L("Предыдущий месяц"))
                     .accessibilityIdentifier("previousTripsMonth")
                 Spacer()
-                Text("\(Fmt.month(listMonth)) · \(Fmt.money(total.amount))").font(.headline)
+                Text(verbatim: L10n.directionMark + "\(Fmt.month(listMonth)) · \(Fmt.money(total.amount))").font(.headline)
                 Spacer()
                 Button { shownMonth = listMonth.adding(months: 1) } label: { Image(systemName: "chevron.forward") }
                     .buttonStyle(.borderless)
@@ -505,7 +505,7 @@ struct TripRow: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(TripText.title(trip, price: price)).font(.body.weight(.semibold))
-                Text("\(Fmt.shortDay(trip.start)) · \(TripText.distance(trip, settings: settings)) · \(Fmt.hm(seconds: Int(trip.seconds)))")
+                Text(verbatim: L10n.directionMark + "\(Fmt.shortDay(trip.start)) · \(TripText.distance(trip, settings: settings)) · \(Fmt.hm(seconds: Int(trip.seconds)))")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(TripText.formula(price)).font(.caption).foregroundStyle(.secondary)

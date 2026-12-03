@@ -125,7 +125,7 @@ struct DocumentImportSheet: View {
                     set: { on in if on { selected.insert(field) } else { selected.remove(field) } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(row.title)
-                        Text("\(row.old) \(L10n.arrow) \(row.new)").font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: L10n.directionMark + "\(row.old) \(L10n.arrow) \(row.new)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }

@@ -144,7 +144,7 @@ struct SettingsView: View {
         Section {
             Picker(L("Страна"), selection: countryChoice) {
                 ForEach(Country.allCases, id: \.self) { item in
-                    Text("\(item.flag) \(item.title) · \(item.symbol)").tag(item)
+                    Text(verbatim: L10n.directionMark + "\(item.flag) \(item.title) · \(item.symbol)").tag(item)
                 }
             }
             .accessibilityIdentifier("countryPicker")

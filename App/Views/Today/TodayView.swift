@@ -232,7 +232,7 @@ struct TodayView: View {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("\(Fmt.month(currentMonth)) · \(Fmt.number(live.minutes / 60, fraction: 2))\(L(" ч"))")
+                        Text(verbatim: L10n.directionMark + "\(Fmt.month(currentMonth)) · \(Fmt.number(live.minutes / 60, fraction: 2))\(L(" ч"))")
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                         Spacer()
                         Text(L("брутто %@ ›", Fmt.money(result.gross)))
