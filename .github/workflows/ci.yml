@@ -39,7 +39,7 @@ jobs:
   app:
     # Intel: на маки Apple Silicon у GitHub очередь бывает дольше самих тестов.
     runs-on: macos-15-intel
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
@@ -79,13 +79,15 @@ jobs:
             -derivedDataPath DerivedData -only-testing:NettoTests -resultBundlePath UnitResults.xcresult \
             2>&1 | tee unit-tests.log | xcbeautify --renderer github-actions
       - name: Screenshots (UI tests)
-        timeout-minutes: 45
+        # Медленные машины GitHub иногда не дожидаются ответа симулятора: упавший тест повторяется до 3 раз.
+        timeout-minutes: 60
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Netto.xcodeproj -scheme Netto -destination "id=$UDID" \
             -derivedDataPath DerivedData -only-testing:NettoUITests -resultBundlePath TestResults.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
             -maximum-test-execution-time-allowance 900 \
+            -retry-tests-on-failure -test-iterations 3 \
             2>&1 | tee ui-tests.log | xcbeautify --renderer github-actions
       - name: Export screenshots
         if: always()
