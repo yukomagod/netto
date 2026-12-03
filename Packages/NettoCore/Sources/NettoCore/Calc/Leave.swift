@@ -92,7 +92,7 @@ public enum LeaveCalculator {
         guard work.days > 0 else {
             return Money.amount(minutes: LeaveRules.defaultDayMinutes, rate: data.job.hourlyRate, percent: 100)
         }
-        return Money.round2(Decimal(work.minutes) / Decimal(work.days) / 60 * data.job.hourlyRate)
+        return Money.round2(Decimal(work.minutes) * data.job.hourlyRate / (Decimal(work.days) * 60))
     }
 
     /// Минуты по 100% (обычные, шабат без надбавки, השלמה) и дни с работой в промежутке.
@@ -159,7 +159,8 @@ public enum LeaveCalculator {
         let entitlement = Decimal(LeaveRules.vacationDays(seniority: year - startYear + 1,
                                                           order1990: data.job.vacationOrder1990 ?? false))
         let full = Decimal(LeaveRules.vacationFullYearDays(wholeYear: start <= range.lowerBound))
-        let accrued = entitlement * min(1, worked / full)
+        // Сначала умножить, потом делить: 12 × (100 ÷ 240) — это 4,999…, и округление вниз дало бы 4,9 вместо 5.
+        let accrued = worked >= full ? entitlement : entitlement * worked / full
         return rounded(accrued, places: year < calendar.yearMonth(now).year ? 0 : 1)
     }
 
@@ -176,7 +177,8 @@ public enum LeaveCalculator {
         while current < month {
             let range = calendar.monthRange(current)
             let worked = Decimal(workedDays(in: max(range.lowerBound, first)..<range.upperBound, data: data, calendar: calendar))
-            let accrual = LeaveRules.sickDaysPerFullMonth * min(1, worked / LeaveRules.workDaysPerFullMonth)
+            let accrual = worked >= LeaveRules.workDaysPerFullMonth ? LeaveRules.sickDaysPerFullMonth
+                : LeaveRules.sickDaysPerFullMonth * worked / LeaveRules.workDaysPerFullMonth
             accrued += accrual
             balance = min(LeaveRules.sickMaxBalance, balance + accrual)
             let sick = absences(.sick, in: range, data: data)
@@ -260,7 +262,7 @@ public enum LeaveCalculator {
                 .reduce(0) { $0 + PaidMinutes.minuteStarts(of: $1, now: now).count }
         }
         let fraction: Decimal = months == 0 ? 1
-            : min(1, Money.round2(Decimal(minutes) / 60 / Decimal(months) / LeaveRules.havraaFullMonthHours))
+            : min(1, Money.round2(Decimal(minutes) / (60 * Decimal(months) * LeaveRules.havraaFullMonthHours)))
         let rate = LawParams.params(for: current.year).params.havraaDaily
         return LeaveSummary.Havraa(eligible: eligible, eligibleFrom: eligibleFrom, days: days, fraction: fraction,
                                    rate: rate, amount: Money.round2(Decimal(days) * rate * fraction))
