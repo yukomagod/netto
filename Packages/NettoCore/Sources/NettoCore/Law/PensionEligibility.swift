@@ -7,4 +7,13 @@ public enum PensionEligibility {
         let start = calendar.yearMonth(employmentStart)
         return hadFundBefore ? start : start.adding(months: 6)
     }
+
+    /// Удерживается ли пенсия в месяце `month` по правилам работы: только Израиль; дата начала работы не задана —
+    /// да; задана — с первого пенсионного месяца. Один ответ для расчёта месяца и для порога «без налога».
+    public static func isActive(in month: YearMonth, rules: JobRules, calendar: IsraelCalendar) -> Bool {
+        guard rules.jurisdiction == .israel else { return false }
+        guard let start = rules.employmentStart else { return true }
+        return month >= firstPensionMonth(employmentStart: start, hadFundBefore: rules.hadPensionFundBefore,
+                                          calendar: calendar)
+    }
 }

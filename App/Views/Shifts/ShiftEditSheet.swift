@@ -15,6 +15,7 @@ struct ShiftEditSheet: View {
     @State private var error: String?
     /// «Сейчас» для идущей смены: «Как посчитается» тикает, как «Заработано» на «Сегодня».
     @State private var now = Date()
+    @State private var confirm = ConfirmState()
 
     init(shift: Shift, isNew: Bool) {
         self.isNew = isNew
@@ -99,17 +100,21 @@ struct ShiftEditSheet: View {
                 }
                 if !isNew {
                     Section {
-                        Button(L("Удалить смену"), role: .destructive) {
+                        Button(confirm.isArmed("delete") ? L("Точно удалить смену?") : L("Удалить смену")) {
+                            guard confirm.confirm("delete") else { return }
                             model.delete(original.id)
                             LiveActivityController.shared.syncSoon(model: model)
                             dismiss()
                         }
+                        .foregroundStyle(confirm.isArmed("delete") ? Palette.ot1 : Color.red)
+                        .accessibilityIdentifier("shiftDeleteButton")
                     }
                 }
             }
             .navigationTitle(isNew ? L("Новая смена") : L("Смена"))
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: start) { old, new in moveEnd(from: old, to: new) }
+            .sensoryFeedback(.impact(weight: .light), trigger: confirm.armed)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button(L("Готово")) { save() } }

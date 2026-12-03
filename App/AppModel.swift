@@ -260,10 +260,7 @@ final class AppModel {
         let safety = store.directory
             .appendingPathComponent("before-restore-\(Int(clock.now.timeIntervalSince1970)).json")
         try store.export(data, to: safety)
-        let old = ((try? fm.contentsOfDirectory(atPath: store.directory.path)) ?? [])
-            .filter { $0.hasPrefix("before-restore-") }
-            .sorted { $0.count != $1.count ? $0.count < $1.count : $0 < $1 }
-        for name in old.dropLast(Self.safetyCopiesKept) {
+        for name in safetyCopyNames().dropLast(Self.safetyCopiesKept) {
             try? fm.removeItem(at: store.directory.appendingPathComponent(name))
         }
 
@@ -277,6 +274,28 @@ final class AppModel {
         applyCountry()
         flush()
         return safety
+    }
+
+    /// Файлы копий «до восстановления», от старых к новым (в имени — время в секундах).
+    private func safetyCopyNames() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: store.directory.path)) ?? [])
+            .filter { $0.hasPrefix("before-restore-") && $0.hasSuffix(".json") }
+            .sorted { $0.count != $1.count ? $0.count < $1.count : $0 < $1 }
+    }
+
+    /// Последняя копия «до восстановления»: файл и когда он сделан. nil — восстановлений ещё не было.
+    func latestSafetyCopy() -> (url: URL, date: Date)? {
+        guard let name = safetyCopyNames().last,
+              let seconds = TimeInterval(name.dropFirst("before-restore-".count).dropLast(".json".count)) else { return nil }
+        return (store.directory.appendingPathComponent(name), Date(timeIntervalSince1970: seconds))
+    }
+
+    /// Прочитать последнюю копию «до восстановления» — чтобы показать, что в ней, и вернуть данные.
+    func readLatestSafetyCopy() throws -> BackupFile {
+        guard let copy = latestSafetyCopy() else { throw BackupError.notBackup }
+        var backup = try BackupFile.decode(try Data(contentsOf: copy.url))
+        backup.createdAt = backup.createdAt ?? copy.date
+        return backup
     }
 
     /// Приветственный экран пройден: страна (по валюте) задаёт законы, ставка — своя. Больше экран не показывается.

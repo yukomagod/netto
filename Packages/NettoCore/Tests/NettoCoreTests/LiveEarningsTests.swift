@@ -90,11 +90,33 @@ final class LiveEarningsTests: XCTestCase {
         let now = c.date(2026, 11, 12, 10, 0).addingTimeInterval(30)
         let result = MonthCalculator.calculate(month: month, data: data, now: now, calendar: c)
         let status = ShiftProjection.status(shift, among: [shift], rules: rules, now: now, calendar: c, display: .perSecond)
-        let living = result.living(minuteMoney: status.live - status.earned, category: status.current)
+        let living = result.living(minuteMoney: status.live - status.earned, category: status.current, rules: rules)
         XCTAssertEqual(living.gross, result.gross + d("0.5"))
         XCTAssertEqual(living.lines.reduce(Decimal(0)) { $0 + $1.amount }, living.gross, "строки складываются в брутто")
         XCTAssertGreaterThan(living.net, result.net)
         XCTAssertLessThan(living.net, result.net + d("0.5"))
-        XCTAssertEqual(result.living(minuteMoney: d("0.5"), category: nil), result, "перерыв — месяц как есть")
+        XCTAssertEqual(result.living(minuteMoney: d("0.5"), category: nil, rules: rules), result, "перерыв — месяц как есть")
+    }
+
+    /// Первая минута смены в месяце: строки её ставки ещё нет — деньги всё равно идут в брутто и «на руки»,
+    /// строка появляется с нулём минут, строки складываются в брутто.
+    func testLivingMonthAddsALineForTheFirstMinute() {
+        let rules = JobRules(hourlyRate: 60)
+        let shift = running(from: c.date(2026, 11, 12, 8, 0))
+        var data = AppData(job: rules, shifts: [shift])
+        let month = YearMonth(year: 2026, month: 11)
+        data.extras = [MonthExtra(month: month, title: "", amount: 100, kind: .bonus)]
+        let result = MonthCalculator.calculate(month: month, data: data, now: c.date(2026, 11, 12, 8, 0), calendar: c)
+        XCTAssertFalse(result.lines.contains { $0.category == .base }, "полных минут ещё нет")
+        let living = result.living(minuteMoney: d("0.5"), category: .base, rules: rules)
+        XCTAssertEqual(living.gross, result.gross + d("0.5"))
+        XCTAssertGreaterThan(living.net, result.net)
+        XCTAssertEqual(living.lines.reduce(Decimal(0)) { $0 + $1.amount }, living.gross, "строки складываются в брутто")
+        XCTAssertEqual(living.lines.first?.category, .base, "строка ставки — перед доплатами")
+        XCTAssertEqual(living.lines.first?.minutes, 0)
+        XCTAssertEqual(living.lines.first?.amount, d("0.5"))
+        XCTAssertEqual(living.lines.first?.percent, 100)
+        XCTAssertEqual(result.living(minuteMoney: d("0.5"), category: .travel, rules: rules), result,
+                       "ставки без процента нет — месяц как есть")
     }
 }

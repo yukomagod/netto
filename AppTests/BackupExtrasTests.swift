@@ -145,6 +145,34 @@ final class BackupExtrasTests: XCTestCase {
         XCTAssertEqual(safetyCopies("main").count, AppModel.safetyCopiesKept)
     }
 
+    /// Копию «до восстановления» можно вернуть: данные — как до восстановления, а заменённые ею — новой копией.
+    @MainActor
+    func testLatestSafetyCopyBringsOldDataBack() throws {
+        let clock = FixedClock(c.date(2026, 12, 3, 10, 0))
+        let m = try filled("main", clock)
+        XCTAssertNil(m.latestSafetyCopy(), "восстановлений ещё не было")
+        XCTAssertThrowsError(try m.readLatestSafetyCopy())
+        let before = m.data
+
+        var other = AppData(job: JobRules(name: "Другая", hourlyRate: 99))
+        other.settings.onboardingDone = true
+        try m.restore(BackupFile(data: other, createdAt: nil))
+        XCTAssertEqual(m.data.job.hourlyRate, 99)
+        let replaced = m.data
+
+        let copy = try XCTUnwrap(m.latestSafetyCopy())
+        XCTAssertEqual(copy.date, clock.now)
+        let kept = try m.readLatestSafetyCopy()
+        XCTAssertEqual(kept.data, before)
+        XCTAssertEqual(kept.createdAt, clock.now, "дата копии — из имени файла")
+
+        clock.now = c.date(2026, 12, 3, 10, 5)
+        try m.restore(kept)
+        XCTAssertEqual(m.data, before, "прежние данные вернулись")
+        XCTAssertEqual(try m.readLatestSafetyCopy().data, replaced, "а заменённые лежат новой копией")
+        XCTAssertEqual(safetyCopies("main").count, 2)
+    }
+
     func testBackupTexts() {
         XCTAssertEqual(BackupText.fileName(c.date(2026, 12, 3, 10, 0)), "Netto-копия-2026-12-03")
         var data = AppData(job: JobRules(hourlyRate: 45))
@@ -154,6 +182,12 @@ final class BackupExtrasTests: XCTestCase {
                        "Копия от 3 декабря 2026: смен 1, поездок 0, доплат 1")
         XCTAssertEqual(BackupText.summary(BackupFile(data: data, createdAt: nil)),
                        "Копия без даты: смен 1, поездок 0, доплат 1")
+        // Идущая смена в копии — сказано заранее, с датой и временем начала.
+        data.shifts.append(Shift(start: c.date(2026, 12, 3, 8, 15), end: nil, source: .timer,
+                                 updatedAt: c.date(2026, 12, 3, 8, 15)))
+        XCTAssertEqual(BackupText.summary(BackupFile(data: data, createdAt: c.date(2026, 12, 3, 10, 0))),
+                       "Копия от 3 декабря 2026: смен 2, поездок 0, доплат 1\n"
+                       + "В копии идёт смена: начата 3 декабря 2026 в 08:15. После восстановления она продолжит идти.")
         L10n.language = .en
         XCTAssertEqual(BackupText.fileName(c.date(2026, 12, 3, 10, 0)), "Netto-backup-2026-12-03")
     }
@@ -200,6 +234,17 @@ final class BackupExtrasTests: XCTestCase {
         let english = MonthReportCSV.text(result: result)
         XCTAssertTrue(english.contains("Tips;;;;200"), english)
         XCTAssertTrue(english.contains("Премия;;;;500"), "своё название не переводится")
+    }
+
+    /// Своё название доплаты с «;» и кавычками не ломает столбцы таблицы.
+    func testCSVEscapesExtraTitles() {
+        var data = AppData(job: JobRules(hourlyRate: 45))
+        data.extras = [MonthExtra(month: november, title: "Премия; за \"смену\"", amount: 500, kind: .bonus)]
+        let result = MonthCalculator.calculate(month: november, data: data, now: c.date(2026, 12, 1), calendar: c)
+        let text = MonthReportCSV.text(result: result)
+        XCTAssertTrue(text.contains("\"Премия; за \"\"смену\"\"\";;;;500"), text)
+        let rows = ReportTable.rows(from: text)
+        XCTAssertTrue(rows.contains { $0.first == "Премия; за \"смену\"" && $0.count == 5 }, text)
     }
 
     func testExtraCaptions() {

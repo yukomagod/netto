@@ -157,7 +157,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(CoreText.payTitle(.base, percent: 100), "שעות רגילות")
         XCTAssertEqual(CoreText.payTitle(.ot125, percent: 125), "שעות נוספות 125%")
         XCTAssertEqual(CoreText.payTitle(.ot150, percent: 150), "שעות נוספות 150%")
-        XCTAssertEqual(CoreText.payTitle(.travel, percent: 0), "דמי נסיעה")
+        XCTAssertEqual(CoreText.payTitle(.travel, percent: 0), "דמי נסיעות")
         XCTAssertEqual(CoreText.text("Выходное пособие (פיצויים)"), "פיצויים")
         XCTAssertEqual(CoreText.text("Керен иштальмут"), "קרן השתלמות")
         XCTAssertEqual(CoreText.text("шкала − 2,25 נקודות זיכוי − кредит за пенсию 30 ₪"),

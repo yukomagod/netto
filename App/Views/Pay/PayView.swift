@@ -14,8 +14,9 @@ struct PayView: View {
     @State private var cache = MonthCardCache()
     /// «Зарплата» на экране: только тогда цифры тикают каждую секунду.
     @State private var onScreen = true
-    /// Доплата, открытая в листе: новая или из списка.
-    @State private var editingExtra: MonthExtra?
+    /// Доплата, открытая в листе: новая или из списка. «Новая» запоминается при открытии: после сохранения
+    /// доплата уже в данных, и лист, закрываясь, показал бы «Удалить».
+    @State private var editingExtra: EditingExtra?
     /// Открыта статистика за год.
     @State private var showYear = false
 
@@ -74,10 +75,13 @@ struct PayView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if result.country == .israel,
                            let free = TaxFree.gross(year: month.year, pensionActive: result.pensionActive, profile: model.data.tax) {
-                            Text(L("Без подоходного налога — до ≈ %@ брутто в месяц.", Fmt.money(free)))
-                            if result.taxable < free, model.data.job.hourlyRate > 0 {
+                            Text(L("Без подоходного налога — до ≈ %@ брутто в месяц.", Fmt.wholeMoney(free)))
+                            // Порог считает пенсию со всего брутто, расчёт месяца — со своей базы: «ещё без налога»
+                            // показываем, только пока налога в расчёте нет, и только для идущего месяца.
+                            if month == model.calendar.yearMonth(context.date), result.deductions.incomeTax == 0,
+                               result.taxable < free, model.data.job.hourlyRate > 0 {
                                 let left = free - result.taxable
-                                Text(L("В этом месяце ещё ≈ %@ (≈ %@ ч) без налога.", Fmt.money(left),
+                                Text(L("В этом месяце ещё ≈ %@ (≈ %@ ч) без налога.", Fmt.wholeMoney(left),
                                        Fmt.number(left / model.data.job.hourlyRate, fraction: 0)))
                             }
                         }
@@ -96,13 +100,13 @@ struct PayView: View {
                 Section {
                     // Сначала посмотреть внутри Netto, «Экспорт» — уже из просмотра.
                     Button {
-                        openReport(.pdf, result: result)
+                        openReport(.pdf)
                     } label: {
                         Label(L("Отчёт PDF"), systemImage: "doc.richtext")
                     }
                     .accessibilityIdentifier("exportPDF")
                     Button {
-                        openReport(.csv, result: result)
+                        openReport(.csv)
                     } label: {
                         Label(L("Таблица CSV"), systemImage: "tablecells")
                     }
@@ -133,8 +137,8 @@ struct PayView: View {
             .sheet(item: $preview) { item in
                 ReportPreviewSheet(item: item)
             }
-            .sheet(item: $editingExtra) { extra in
-                ExtraEditSheet(extra: extra, isNew: !model.data.extras.contains { $0.id == extra.id })
+            .sheet(item: $editingExtra) { item in
+                ExtraEditSheet(extra: item.extra, isNew: item.isNew)
             }
             .sheet(isPresented: $showYear) {
                 YearStatsView(year: month.year)
@@ -151,7 +155,7 @@ struct PayView: View {
         return Section {
             ForEach(extras) { extra in
                 Button {
-                    editingExtra = extra
+                    editingExtra = EditingExtra(extra: extra, isNew: false)
                 } label: {
                     ExtraRow(extra: extra, showPension: showPension)
                 }
@@ -163,7 +167,7 @@ struct PayView: View {
                 }
             }
             Button {
-                editingExtra = MonthExtra(month: month, title: "", amount: 0, kind: .bonus)
+                editingExtra = EditingExtra(extra: MonthExtra(month: month, title: "", amount: 0, kind: .bonus), isNew: true)
             } label: {
                 Label(L("Добавить доплату"), systemImage: "plus.circle")
             }
@@ -175,17 +179,21 @@ struct PayView: View {
         }
     }
 
-    /// Идёт смена этого месяца и экран открыт — каждую секунду, как «Заработано»; иначе — раз в минуту
-    /// (так цифры не устаревают, даже если экран долго открыт). В демо (UI-тесты) — раз в минуту.
+    /// Экран открыт, идёт смена этого месяца (месяц её рабочего дня), не перерыв и в настройках «каждую секунду» —
+    /// каждую секунду, как «Заработано»; иначе — раз в минуту (так цифры не устаревают, даже если экран долго
+    /// открыт). В демо (UI-тесты) — раз в минуту.
     private var tickSeconds: Double {
-        let live = onScreen && model.activeShift != nil && month == model.calendar.yearMonth(Date())
+        let live = onScreen && MonthCardCache.ticks(model: model, month: month)
             && !ProcessInfo.processInfo.arguments.contains("-demoScenario")
         return live ? 1 : 60
     }
 
     /// Сделать файл отчёта за выбранный месяц и открыть его в просмотре.
     @MainActor
-    private func openReport(_ kind: ReportPreviewItem.Kind, result: MonthResult) {
+    private func openReport(_ kind: ReportPreviewItem.Kind) {
+        // Точный расчёт месяца по полным минутам, а не «живой» с долей идущей минуты: в отчёте — те же цифры,
+        // что и в расчёте, и строки складываются в брутто до копейки.
+        let result = model.month(month)
         do {
             switch kind {
             case .pdf:
@@ -253,6 +261,13 @@ struct PayView: View {
             Text(Fmt.money(amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
     }
+}
+
+/// Доплата в листе правки и то, новая ли она, — как было, когда лист открыли.
+struct EditingExtra: Identifiable {
+    let extra: MonthExtra
+    let isNew: Bool
+    var id: UUID { extra.id }
 }
 
 /// Строка начисления: раскрывается до формулы и ссылки на правило.

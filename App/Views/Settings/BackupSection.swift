@@ -45,11 +45,19 @@ enum BackupText {
     /// Что в копии — перед тем как заменить ею данные.
     static func summary(_ backup: BackupFile) -> String {
         let data = backup.data
+        var text: String
         if let date = backup.createdAt {
-            return L("Копия от %@: смен %@, поездок %@, доплат %@", Fmt.fullDay(date),
+            text = L("Копия от %@: смен %@, поездок %@, доплат %@", Fmt.fullDay(date),
                      data.shifts.count, data.trips.count, data.extras.count)
+        } else {
+            text = L("Копия без даты: смен %@, поездок %@, доплат %@", data.shifts.count, data.trips.count, data.extras.count)
         }
-        return L("Копия без даты: смен %@, поездок %@, доплат %@", data.shifts.count, data.trips.count, data.extras.count)
+        // Идущая смена из копии после восстановления снова пойдёт — с её начала: сказать об этом заранее.
+        if let running = data.shifts.last(where: { $0.end == nil }) {
+            text += "\n" + L("В копии идёт смена: начата %@ в %@. После восстановления она продолжит идти.",
+                             Fmt.fullDay(running.start), Fmt.time(running.start))
+        }
+        return text
     }
 
     /// Почему файл не подошёл — понятными словами.
@@ -78,7 +86,9 @@ struct BackupSection: View {
     @State private var confirm = ConfirmState()
 
     var body: some View {
-        Section {
+        // Копия «до восстановления» лежит в папке приложения: есть — её можно вернуть.
+        let safety = model.latestSafetyCopy()
+        return Section {
             Button {
                 startExport()
             } label: {
@@ -129,6 +139,18 @@ struct BackupSection: View {
                     self.pending = nil
                 }
             }
+            if pending == nil, let safety {
+                Button(confirm.isArmed("undo") ? L("Точно вернуть прежние данные?") : L("Вернуть данные до восстановления")) {
+                    guard confirm.confirm("undo") else { return }
+                    undoRestore()
+                }
+                .foregroundStyle(confirm.isArmed("undo") ? Palette.ot1 : Color.red)
+                .accessibilityIdentifier("backupUndoButton")
+                Text(L("Перед последним восстановлением (%@, %@) Netto сохранил прежние данные. Их можно вернуть: нынешние данные тоже сохранятся отдельной копией.",
+                       Fmt.fullDay(safety.date), Fmt.time(safety.date)))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if let message {
                 Text(message)
                     .font(.footnote)
@@ -177,6 +199,18 @@ struct BackupSection: View {
             if (error as? CocoaError)?.code != .userCancelled {
                 show(BackupText.message(error), failed: true)
             }
+        }
+    }
+
+    /// Вернуть данные из последней копии «до восстановления».
+    @MainActor
+    private func undoRestore() {
+        do {
+            try model.restore(try model.readLatestSafetyCopy())
+            show(L("Прежние данные возвращены."), failed: false)
+            LiveActivityController.shared.syncSoon(model: model)
+        } catch {
+            show(L("Не получилось вернуть данные: %@. Данные не тронуты.", error.localizedDescription), failed: true)
         }
     }
 

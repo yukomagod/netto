@@ -140,6 +140,12 @@ enum Fmt {
         number(Decimal(minutes) / 60, fraction: 2) + L(" ч")
     }
 
+    /// Примерная сумма — целыми, без копеек: «≈ 7 522 ₪».
+    static func wholeMoney(_ value: Decimal, currency: String? = nil) -> String {
+        value.formatted(.currency(code: currency ?? currencyCode).presentation(.narrow)
+            .precision(.fractionLength(0)).locale(locale))
+    }
+
     /// Ставка: целая — без копеек («45 ₪»), иначе всегда две цифры («35,40 ₪», «56,25 ₪»).
     static func rate(_ value: Decimal, currency: String? = nil) -> String {
         var input = value
@@ -226,6 +232,10 @@ struct FilledButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
+            // «Точно закончить?» и длинные переводы — в одну строку, чуть мельче, а не в две.
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 50)
             .foregroundStyle(foreground)
             .background(background.opacity(configuration.isPressed ? 0.8 : 1), in: RoundedRectangle(cornerRadius: 14))

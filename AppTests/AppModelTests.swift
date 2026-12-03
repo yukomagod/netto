@@ -207,6 +207,38 @@ final class AppModelTests: XCTestCase {
         XCTAssertGreaterThan(withNew.result.gross, halfway.result.gross, "новая смена — сразу, не через минуту")
     }
 
+    /// Ночная смена через конец месяца: расчёт кладёт её в месяц начала — там же тикают и секунды,
+    /// а не в месяце, который идёт на часах.
+    @MainActor
+    func testNightShiftAcrossMonthEndTicksInItsStartMonth() throws {
+        let clock = FixedClock(c.date(2026, 11, 30, 22, 0))
+        let m = model(clock)
+        try m.startShift()
+        clock.now = c.date(2026, 12, 1, 1, 0)
+        let november = YearMonth(year: 2026, month: 11)
+        let december = YearMonth(year: 2026, month: 12)
+        XCTAssertEqual(MonthCardCache.shiftMonth(model: m), november)
+        XCTAssertTrue(MonthCardCache.ticks(model: m, month: november))
+        XCTAssertFalse(MonthCardCache.ticks(model: m, month: december))
+        let cache = MonthCardCache()
+        let atMinute = cache.live(model: m, month: november, now: clock.now)
+        let halfway = cache.live(model: m, month: november, now: clock.now.addingTimeInterval(30))
+        XCTAssertGreaterThan(atMinute.result.gross, 0, "смена посчитана в ноябре")
+        XCTAssertGreaterThan(halfway.result.gross, atMinute.result.gross, "и ноябрь растёт с долей минуты")
+        let next = MonthCardCache().live(model: m, month: december, now: clock.now.addingTimeInterval(30))
+        XCTAssertEqual(next.minutes, Decimal(next.result.paidMinutes), "декабрь от этой смены не тикает")
+        XCTAssertEqual(next.result.gross, m.month(december).gross)
+
+        // Перерыв и «по минутам» — секунды не тикают.
+        m.toggleBreak()
+        XCTAssertFalse(MonthCardCache.ticks(model: m, month: november))
+        m.toggleBreak()
+        var settings = m.data.settings
+        settings.earningsDisplay = .perMinute
+        m.update(settings: settings)
+        XCTAssertFalse(MonthCardCache.ticks(model: m, month: november))
+    }
+
     @MainActor
     func testStartRefusedInsideRecordedShift() throws {
         let m = model(FixedClock(c.date(2026, 11, 12, 9, 0)))

@@ -397,10 +397,14 @@ struct SettingsView: View {
                         .keyboardType(.decimalPad)
                         .multilineTextAlignment(.trailing)
                 }
-                // Порог считается по этим пунктам и пенсии — меняется сразу, как поменяешь пункты.
-                if let free = TaxFree.gross(year: Calendar.current.component(.year, from: Date()),
-                                            pensionActive: tax.pensionEmployeePercent > 0, profile: tax) {
-                    LabeledContent(L("Без подоходного до"), value: L("≈ %@ брутто в месяц", Fmt.money(free)))
+                // Порог считается по этим пунктам и пенсии — меняется сразу, как поменяешь пункты. Месяц и
+                // «пенсия уже удерживается» — как в расчёте идущего месяца: в «Зарплате» тот же порог.
+                let thisMonth = model.calendar.yearMonth(model.clock.now)
+                if let free = TaxFree.gross(year: thisMonth.year,
+                                            pensionActive: PensionEligibility.isActive(in: thisMonth, rules: job,
+                                                                                       calendar: model.calendar),
+                                            profile: tax) {
+                    LabeledContent(L("Без подоходного до"), value: L("≈ %@ брутто в месяц", Fmt.wholeMoney(free)))
                 }
                 Stepper(L("Пенсия работника: %@%", Fmt.number(tax.pensionEmployeePercent)), value: $tax.pensionEmployeePercent, in: 0...10, step: 0.5)
                 Stepper(L("Керен иштальмут: %@%", Fmt.number(tax.kerenEmployeePercent)), value: $tax.kerenEmployeePercent, in: 0...5, step: 0.5)

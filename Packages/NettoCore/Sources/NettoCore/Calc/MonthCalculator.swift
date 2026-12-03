@@ -119,15 +119,7 @@ public enum MonthCalculator {
         let pensionBase = Money.amount(minutes: pensionMinutes, rate: rules.hourlyRate, percent: 100)
             + extras.filter(\.pensionable).reduce(Decimal(0)) { $0 + Money.round2($1.amount) }
         let country = rules.jurisdiction
-        let pensionActive: Bool
-        if country != .israel {
-            pensionActive = false
-        } else if let start = rules.employmentStart {
-            pensionActive = month >= PensionEligibility.firstPensionMonth(
-                employmentStart: start, hadFundBefore: rules.hadPensionFundBefore, calendar: calendar)
-        } else {
-            pensionActive = true
-        }
+        let pensionActive = PensionEligibility.isActive(in: month, rules: rules, calendar: calendar)
 
         let (params, fallback) = LawParams.params(for: month.year)
         let deductions: Deductions

@@ -170,7 +170,7 @@ struct WelcomeView: View {
                         Button {
                             withAnimation(.snappy) { country = item }
                         } label: {
-                            Text("\(item.flag) \(item.symbol) \(item.title)")
+                            Text(verbatim: L10n.directionMark + "\(item.flag) \(item.symbol) \(item.title)")
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)

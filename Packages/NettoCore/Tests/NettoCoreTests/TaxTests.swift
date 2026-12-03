@@ -45,6 +45,25 @@ final class TaxTests: XCTestCase {
                        YearMonth(year: 2026, month: 5))
     }
 
+    /// Пенсия в месяце — один ответ для расчёта месяца и порога «без налога»: без даты начала — да,
+    /// с датой — с первого пенсионного месяца, не в Израиле — нет.
+    func testPensionIsActiveMatchesTheMonthCalculation() {
+        var job = JobRules(hourlyRate: 45)
+        let october = YearMonth(year: 2026, month: 10)
+        let november = YearMonth(year: 2026, month: 11)
+        XCTAssertTrue(PensionEligibility.isActive(in: october, rules: job, calendar: c))
+        job.employmentStart = c.date(2026, 5, 15)
+        XCTAssertFalse(PensionEligibility.isActive(in: october, rules: job, calendar: c))
+        XCTAssertTrue(PensionEligibility.isActive(in: november, rules: job, calendar: c))
+        for month in [october, november] {
+            let result = MonthCalculator.calculate(month: month, data: AppData(job: job), now: c.date(2026, 12, 1), calendar: c)
+            XCTAssertEqual(result.pensionActive, PensionEligibility.isActive(in: month, rules: job, calendar: c))
+        }
+        job.hadPensionFundBefore = true
+        XCTAssertTrue(PensionEligibility.isActive(in: october, rules: job, calendar: c))
+        XCTAssertFalse(PensionEligibility.isActive(in: november, rules: job.adopting(.uk), calendar: c))
+    }
+
     func testFallback() {
         XCTAssertTrue(LawParams.params(for: 2027).isFallback)
         XCTAssertFalse(LawParams.params(for: 2026).isFallback)

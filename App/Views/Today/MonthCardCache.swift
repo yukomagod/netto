@@ -38,14 +38,26 @@ final class MonthCardCache {
         }
         guard minuteMoney > 0, category != nil else { return Live(result: result, minutes: Decimal(result.paidMinutes)) }
         let share = Decimal(position - Double(minute))
-        return Live(result: result.living(minuteMoney: minuteMoney * share, category: category),
+        return Live(result: result.living(minuteMoney: minuteMoney * share, category: category, rules: model.data.job),
                     minutes: Decimal(result.paidMinutes) + share)
+    }
+
+    /// Месяц, в который расчёт кладёт идущую смену: месяц её рабочего дня (дня начала). Ночная смена через
+    /// конец месяца остаётся в месяце начала — как в `MonthCalculator`.
+    static func shiftMonth(model: AppModel) -> YearMonth? {
+        guard let shift = model.activeShift else { return nil }
+        return model.calendar.yearMonth(model.calendar.workDay(of: shift.start))
+    }
+
+    /// Цифры месяца `month` растут каждую секунду: «каждую секунду» в настройках, идёт смена этого месяца, не перерыв.
+    static func ticks(model: AppModel, month: YearMonth) -> Bool {
+        model.data.settings.earningsDisplay == .perSecond && !model.isOnBreak && shiftMonth(model: model) == month
     }
 
     private static func runningMinute(model: AppModel, month: YearMonth,
                                       minuteStart: Date) -> (money: Decimal, category: PayCategory?) {
-        guard model.data.settings.earningsDisplay == .perSecond, let shift = model.activeShift, !model.isOnBreak,
-              minuteStart >= shift.start, model.calendar.yearMonth(minuteStart) == month else { return (0, nil) }
+        guard ticks(model: model, month: month), let shift = model.activeShift,
+              minuteStart >= shift.start else { return (0, nil) }
         let status = ShiftProjection.status(shift, among: model.data.shifts, rules: model.data.job,
                                             now: minuteStart.addingTimeInterval(30), calendar: model.calendar,
                                             display: .perSecond)

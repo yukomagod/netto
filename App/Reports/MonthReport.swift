@@ -80,11 +80,11 @@ enum MonthReportCSV {
             let hours = line.minutes.map { Fmt.number(Decimal($0) / 60) } ?? ""
             let rate = line.rate.map { Fmt.number($0) } ?? ""
             let percent = line.percent.map { Fmt.number($0) } ?? ""
-            lines.append("\(line.localizedTitle);\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
+            lines.append("\(field(line.localizedTitle));\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
         }
         lines.append(L("Брутто;;;;%@", Fmt.number(result.gross)))
         for tax in result.taxLines {
-            lines.append("\(tax.localizedTitle);;;;\(Fmt.number(tax.amount))")
+            lines.append("\(field(tax.localizedTitle));;;;\(Fmt.number(tax.amount))")
         }
         lines.append(L("На руки;;;;%@", Fmt.number(result.net)))
         let range = calendar.monthRange(result.month)
