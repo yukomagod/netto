@@ -14,7 +14,7 @@ final class MonthCardCache {
     }
 
     private var minute: Int?
-    private var data: AppData?
+    private var revision: Int?
     private var month: YearMonth?
     private var result: MonthResult?
     /// Сколько стоит целая идущая минута смены и её ставка; перерыв, «по минутам» или другой месяц — 0.
@@ -25,7 +25,7 @@ final class MonthCardCache {
         let position = now.timeIntervalSinceReferenceDate / 60
         let minute = Int(position.rounded(.down))
         let result: MonthResult
-        if let cached = self.result, minute == self.minute, month == self.month, model.data == data {
+        if let cached = self.result, minute == self.minute, month == self.month, model.revision == revision {
             result = cached
         } else {
             result = model.month(month)
@@ -34,7 +34,7 @@ final class MonthCardCache {
             self.result = result
             self.minute = minute
             self.month = month
-            data = model.data
+            revision = model.revision
         }
         guard minuteMoney > 0, category != nil else { return Live(result: result, minutes: Decimal(result.paidMinutes)) }
         let share = Decimal(position - Double(minute))

@@ -22,6 +22,9 @@ final class AppModel {
     /// Календарь страны из настроек (часовой пояс и начало недели).
     var calendar: IsraelCalendar { IsraelCalendar.shared }
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// Номер изменения данных: растёт при каждой правке. Расчёты «вживую» по нему видят, что данные
+    /// поменялись, не сравнивая их целиком каждую секунду.
+    @ObservationIgnored private(set) var revision = 0
 
     /// `preferredLanguages` — языки телефона: первый запуск (данных нет) открывается на первом из них,
     /// который есть в Netto. Сохранённые данные остаются на своём языке.
@@ -244,6 +247,7 @@ final class AppModel {
     }
 
     private func scheduleSave() {
+        revision &+= 1
         saveTask?.cancel()
         saveTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 500_000_000)
