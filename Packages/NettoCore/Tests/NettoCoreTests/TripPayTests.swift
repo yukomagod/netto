@@ -381,4 +381,26 @@ final class TripPayTests: XCTestCase {
         trip.cityPending = nil
         XCTAssertFalse(trip.needsRefine)
     }
+
+    /// Км от дома — самый короткий из вариантов дороги, а не тот, что Apple Карты дают первым: первым идёт
+    /// самый быстрый с учётом пробок — в час пик длинная дорога (132,7 км), утром короткая (124,7 км),
+    /// и одна и та же поездка стоила бы то 19,62 ₪, то 16,90 ₪.
+    func testShortestRouteCounts() {
+        XCTAssertEqual(TripPay.paidRouteMeters([132_700, 124_700, 140_100]), 124_700)
+        XCTAssertEqual(TripPay.paidRouteMeters([124_700]), 124_700)
+        XCTAssertNil(TripPay.paidRouteMeters([]))
+        XCTAssertNil(TripPay.paidRouteMeters([0, -5, .nan]), "пустой или битый маршрут — не маршрут")
+    }
+
+    /// Дорогу для км от дома Netto спрашивает на ближайшие 3 часа ночи: без пробок варианты дорог каждый раз
+    /// одни и те же, когда бы поездку ни считали.
+    func testRouteAskedForQuietNight() {
+        let c = IsraelCalendar.shared
+        XCTAssertEqual(TripPay.quietDeparture(after: c.date(2026, 12, 2, 17, 21), calendar: c.calendar),
+                       c.date(2026, 12, 3, 3), "вечером — на эту ночь")
+        XCTAssertEqual(TripPay.quietDeparture(after: c.date(2026, 12, 3, 1), calendar: c.calendar),
+                       c.date(2026, 12, 3, 3), "после полуночи — на ближайшие 3:00")
+        XCTAssertEqual(TripPay.quietDeparture(after: c.date(2026, 12, 3, 3), calendar: c.calendar),
+                       c.date(2026, 12, 4, 3), "ровно в 3:00 — на следующую ночь, не на «сейчас»")
+    }
 }

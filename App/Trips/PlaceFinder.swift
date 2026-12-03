@@ -63,19 +63,43 @@ enum PlaceFinder {
         }
     }
 
-    /// Маршрут на машине: метры и секунды.
-    static func route(from: GeoPoint, to: GeoPoint) async throws -> (meters: Double, seconds: Double) {
+    /// Км по дороге от дома до точки — за них платят. Самый короткий из вариантов дороги на машине, спрошенных
+    /// на ночь (`TripPay.quietDeparture`): первым Apple Карты дают самый быстрый с учётом пробок — в час пик
+    /// длинную объездную дорогу, утром короткую, — и одна и та же поездка стоила бы по-разному.
+    static func homeMeters(from: GeoPoint, to: GeoPoint) async throws -> Double {
+        let request = carRequest(from: from, to: to)
+        request.requestsAlternateRoutes = true
+        request.departureDate = TripPay.quietDeparture(after: Date(), calendar: IsraelCalendar.shared.calendar)
+        do {
+            let response = try await MKDirections(request: request).calculate()
+            guard let meters = TripPay.paidRouteMeters(response.routes.map(\.distance)) else {
+                throw PlaceFinderError.noRoute
+            }
+            return meters
+        } catch {
+            throw mapped(error, otherwise: .noRoute)
+        }
+    }
+
+    /// Прикидка заранее: км — те же, что заплатят за поездку (`homeMeters`); время в пути — сейчас, с пробками
+    /// (не узнали — без времени).
+    static func route(from: GeoPoint, to: GeoPoint) async throws -> (meters: Double, seconds: Double?) {
+        async let seconds = travelSeconds(from: from, to: to)
+        let meters = try await homeMeters(from: from, to: to)
+        return (meters, await seconds)
+    }
+
+    /// Сколько ехать, если выехать сейчас; nil — не узнали.
+    private static func travelSeconds(from: GeoPoint, to: GeoPoint) async -> Double? {
+        try? await MKDirections(request: carRequest(from: from, to: to)).calculateETA().expectedTravelTime
+    }
+
+    private static func carRequest(from: GeoPoint, to: GeoPoint) -> MKDirections.Request {
         let request = MKDirections.Request()
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: from.coordinate))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: to.coordinate))
         request.transportType = .automobile
-        do {
-            let response = try await MKDirections(request: request).calculate()
-            guard let route = response.routes.first else { throw PlaceFinderError.noRoute }
-            return (route.distance, route.expectedTravelTime)
-        } catch {
-            throw mapped(error, otherwise: .noRoute)
-        }
+        return request
     }
 
     /// Где я сейчас: одна точка не хуже 100 м. Через 20 секунд без точки — ошибка, даже если iOS молчит.

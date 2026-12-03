@@ -331,8 +331,9 @@ struct TripsView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
-                    if let meters = estimate.meters, let seconds = estimate.seconds {
-                        Text(L("≈ %@ от дома · ≈ %@ в пути", Fmt.km(meters), Fmt.hm(seconds: Int(seconds))))
+                    if let meters = estimate.meters {
+                        Text(verbatim: estimate.seconds.map { L("≈ %@ от дома · ≈ %@ в пути", Fmt.km(meters), Fmt.hm(seconds: Int($0))) }
+                            ?? "≈ " + L("%@ от дома", Fmt.km(meters)))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
@@ -375,7 +376,7 @@ struct TripsView: View {
         } header: {
             Text(L("Прикидка заранее"))
         } footer: {
-            Text(L("Место из списка — его цена. Другой адрес — км маршрута на машине от дома по Apple Картам."))
+            Text(L("Место из списка — его цена. Другой адрес — км самого короткого маршрута на машине от дома по Apple Картам."))
         }
     }
 

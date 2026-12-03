@@ -117,6 +117,20 @@ public enum TripPay {
         return distance(point, home) <= homeRadius
     }
 
+    /// Км от дома из вариантов дороги на машине — самый короткий. Первым Apple Карты дают самый быстрый
+    /// с учётом пробок: в час пик — длинную объездную дорогу, утром — короткую, и одна и та же поездка
+    /// стоила бы по-разному. nil — вариантов нет.
+    public static func paidRouteMeters(_ routes: [Double]) -> Double? {
+        routes.filter { $0.isFinite && $0 > 0 }.min()
+    }
+
+    /// На когда спрашивать дорогу для км от дома: ближайшие 3:00 ночи, а не «сейчас» — без пробок варианты
+    /// дорог каждый раз одни и те же, когда бы поездку ни считали.
+    public static func quietDeparture(after now: Date, calendar: Calendar) -> Date {
+        calendar.nextDate(after: now, matching: DateComponents(hour: 3, minute: 0, second: 0), matchingPolicy: .nextTime)
+            ?? now.addingTimeInterval(12 * 3600)
+    }
+
     /// Расстояние по поверхности Земли, в метрах (гаверсинус).
     public static func distance(_ a: GeoPoint, _ b: GeoPoint) -> Double {
         let radius = 6_371_000.0

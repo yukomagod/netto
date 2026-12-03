@@ -168,7 +168,7 @@ final class TripTracker {
         let settings = model.data.tripSettings
         var routeMeters: Double?
         if trip.needsHomeRoute, let home = settings.home {
-            routeMeters = try? await PlaceFinder.route(from: home, to: end).meters
+            routeMeters = try? await PlaceFinder.homeMeters(from: home, to: end)
         }
         let hasCities = settings.places.contains { $0.area == .city }
         var locality: String?
@@ -302,8 +302,8 @@ final class TripTracker {
         Task {
             defer { routing = false }
             // Ответ пришёл, когда идёт уже другая поездка, — это не её км.
-            if let route = try? await PlaceFinder.route(from: home, to: point), state == .running, start == tripStart {
-                homeMeters = route.meters
+            if let meters = try? await PlaceFinder.homeMeters(from: home, to: point), state == .running, start == tripStart {
+                homeMeters = meters
             }
         }
     }
