@@ -394,8 +394,13 @@ final class ScreenshotTests: XCTestCase {
         for _ in 0..<8 where !(open.exists && open.frame.maxY < tabBarTop - 8) { app.swipeUp() }
         XCTAssertTrue(open.exists)
         open.tap()
-        XCTAssertTrue(element(app, "vacationBalance").waitForExistence(timeout: 10), "остаток отпуска посчитан")
+        XCTAssertTrue(app.navigationBars["Отпуск и больничные"].waitForExistence(timeout: 10))
         attachScreenshot(named: "43-leave")
+        // Остатки из тлуша сверху — раздел отпуска ниже, а строки списка за экраном ещё не созданы.
+        let balance = element(app, "vacationBalance")
+        for _ in 0..<6 where !balance.exists { app.swipeUp() }
+        XCTAssertTrue(balance.exists, "остаток отпуска посчитан")
+        attachScreenshot(named: "43b-leave-vacation")
         app.swipeUp()
         app.swipeUp()
         attachScreenshot(named: "44-leave-holidays")
