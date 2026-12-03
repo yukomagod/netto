@@ -25,3 +25,6 @@ TestResults.xcresult/
 .superpowers/
 App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
 App/Assets.xcassets/AppIcon-*.appiconset/
+
+# Claude Code agent worktrees
+.claude/worktrees/
