@@ -199,6 +199,15 @@ final class ExtrasBackupYearTests: XCTestCase {
                      "ноябрь идёт, закончившихся месяцев с доходом нет")
     }
 
+    /// «Удержано по месяцам» — ровно подоходный тех месяцев, и с налогооблагаемой премией тоже.
+    func testYearTaxCheckWithheldMatchesMonths() throws {
+        var data = baseData()
+        data.extras = [MonthExtra(month: november, title: "Премия", amount: 8000, kind: .bonus)]
+        let check = try XCTUnwrap(YearCalculator.calculate(year: 2026, data: data, now: c.date(2026, 12, 3), calendar: c).taxCheck)
+        XCTAssertGreaterThan(check.withheld, 0)
+        XCTAssertEqual(check.withheld, month(data).deductions.incomeTax)
+    }
+
     /// Ставок прошлых лет в Netto нет: проверка говорит, по ставкам какого года посчитана.
     func testOldYearTaxCheckSaysWhichRates() {
         var data = AppData(job: JobRules(hourlyRate: 45))

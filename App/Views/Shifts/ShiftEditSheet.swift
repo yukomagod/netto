@@ -8,6 +8,9 @@ struct ShiftEditSheet: View {
 
     let isNew: Bool
     private let original: Shift
+    /// С чем сравниваются правки листа. Смену закончили с экрана блокировки, пока лист открыт, — лист берёт её конец
+    /// и перерывы, как будто его открыли уже после этого: «идёт сейчас» не висит, перерыв не обнуляется.
+    @State private var baseline: Shift
     @State private var start: Date
     @State private var end: Date?
     @State private var breakMinutes: Int
@@ -20,6 +23,7 @@ struct ShiftEditSheet: View {
     init(shift: Shift, isNew: Bool) {
         self.isNew = isNew
         original = shift
+        _baseline = State(initialValue: shift)
         _start = State(initialValue: shift.start)
         _end = State(initialValue: shift.end)
         _breakMinutes = State(initialValue: shift.closedBreakMinutes)
@@ -30,7 +34,7 @@ struct ShiftEditSheet: View {
     /// или поставить на перерыв с экрана блокировки, и это не должно потеряться.
     private var draft: Shift {
         let latest = isNew ? original : (model.data.shifts.first { $0.id == original.id } ?? original)
-        return latest.edited(from: original, start: start.flooredToMinute, end: end?.flooredToMinute,
+        return latest.edited(from: baseline, start: start.flooredToMinute, end: end?.flooredToMinute,
                              breakMinutes: breakMinutes, note: note,
                              rebuildBreaks: isNew || original.source == .manual)
     }
@@ -63,8 +67,8 @@ struct ShiftEditSheet: View {
                         LabeledContent(L("Конец"), value: L("идёт сейчас"))
                     }
                     Stepper(L("Перерыв: %@ мин", breakMinutes),
-                            onIncrement: { breakMinutes = StepGrid.up(breakMinutes, step: 15, range: 0...240) },
-                            onDecrement: { breakMinutes = StepGrid.down(breakMinutes, step: 15, range: 0...240) })
+                            onIncrement: { breakMinutes = StepGrid.up(breakMinutes, step: 15, range: 0...maxBreak) },
+                            onDecrement: { breakMinutes = StepGrid.down(breakMinutes, step: 15, range: 0...maxBreak) })
                         .disabled(end == nil)
                     TextField(L("Заметка"), text: $note)
                 }
@@ -112,6 +116,7 @@ struct ShiftEditSheet: View {
             .navigationTitle(isNew ? L("Новая смена") : L("Смена"))
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: start) { old, new in moveEnd(from: old, to: new) }
+            .onChange(of: storedEnd) { _, newEnd in adoptEnd(newEnd) }
             .sensoryFeedback(.impact(weight: .light), trigger: confirm.armed)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
@@ -126,6 +131,27 @@ struct ShiftEditSheet: View {
                 if end == nil { now = Date() }
             }
         }
+    }
+
+    /// Конец смены в данных (не на листе): у идущей смены он появляется, когда её заканчивают с экрана блокировки.
+    private var storedEnd: Date? {
+        model.data.shifts.first { $0.id == original.id }?.end
+    }
+
+    /// Перерыв не длиннее смены (до 4 ч).
+    private var maxBreak: Int {
+        guard let end else { return 240 }
+        return max(0, min(240, Int(end.timeIntervalSince(start) / 60)))
+    }
+
+    /// Смену, открытую идущей, закончили с экрана блокировки: показать её конец и перерыв.
+    private func adoptEnd(_ newEnd: Date?) {
+        guard end == nil, baseline.end == nil, let newEnd,
+              let stored = model.data.shifts.first(where: { $0.id == original.id }) else { return }
+        baseline.end = stored.end
+        baseline.breaks = stored.breaks
+        end = newEnd
+        breakMinutes = stored.closedBreakMinutes
     }
 
     private var endBinding: Binding<Date> {

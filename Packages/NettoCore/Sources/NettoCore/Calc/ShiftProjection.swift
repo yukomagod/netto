@@ -91,8 +91,16 @@ public enum ShiftProjection {
             let fraction = Decimal(now.timeIntervalSince(minuteStart) / 60)
             live = Money.round2(earned + (nextEarned - earned) * fraction)
         }
-        let nextChange = current == nil ? nil
-            : scanRateChange(from: minuteStart, day: daySplit, week: withSplit, rules: rules, calendar: calendar)
+        var nextChange: RateChange?
+        if current != nil {
+            // Ночные минуты дня до сих пор: с 2 ч с 22:00 до 06:00 день станет ночной сменой и норма — 7 ч.
+            let workDay = calendar.workDay(of: shift.start)
+            let dayPaid = (before + [shift]).filter { calendar.workDay(of: $0.start) == workDay }
+                .flatMap { PaidMinutes.minuteStarts(of: $0, now: now) }
+            let nightSoFar = rules.nightRule ? NightRule.nightMinutes(dayPaid, calendar: calendar) : 0
+            nextChange = scanRateChange(from: minuteStart, day: daySplit, week: withSplit, rules: rules,
+                                        nightMinutes: nightSoFar, calendar: calendar)
+        }
         return ShiftStatus(minutes: minutes, amounts: amounts, earned: earned, live: live,
                            current: current, nextChange: nextChange, isNight: isNight, nightPremium: nightPremium)
     }
@@ -189,12 +197,17 @@ public enum ShiftProjection {
     }
 
     /// Первая минута после идущей, где ставка станет другой, если работать без перерыва (до 24 ч вперёд).
-    /// При ночной надбавке начало и конец ночных часов (22:00, 06:00) — тоже смена ставки.
+    /// При ночной надбавке начало и конец ночных часов (22:00, 06:00) — тоже смена ставки. `nightMinutes` — ночные
+    /// минуты дня до идущей: когда их наберётся 2 ч, день станет ночной сменой (норма 7 ч) — с этой минуты пороги
+    /// переработки ночные (иначе вечерняя смена ждала бы 150% по дневной норме, а он наступает в полночь).
     static func scanRateChange(from minuteStart: Date, day: DaySplit?, week: [DaySplit], rules: JobRules,
-                               calendar: IsraelCalendar) -> RateChange? {
+                               nightMinutes: Int = 0, calendar: IsraelCalendar) -> RateChange? {
         let dayPaid = (day?.minutes ?? [:]).filter { $0.key != .hashlama && $0.key != .nightBonus }.values.reduce(0, +)
         let norm = rules.weeklyNormMinutes ?? WeeklyOvertime.weeklyNormMinutes
-        let thresholds = OvertimeThresholds(rules: rules, night: day?.isNight ?? false)
+        var isNightDay = day?.isNight ?? false
+        var thresholds = OvertimeThresholds(rules: rules, night: isNightDay)
+        let watchNightRule = rules.nightRule && !isNightDay
+        var nightCount = nightMinutes
         let firstBlock = WeeklyOvertime.firstBlock(rules)
         let premium = (rules.nightPremiumPercent ?? 0) > 0
         var weekBase = week.reduce(0) { $0 + ($1.minutes[.base] ?? 0) }
@@ -205,6 +218,20 @@ public enum ShiftProjection {
         var reference: (category: PayCategory, night: Bool)?
         for step in 0...(24 * 60) {
             let minute = minuteStart.addingTimeInterval(Double(step) * 60)
+            if premium || watchNightRule {
+                let hour = Int((minute.timeIntervalSinceReferenceDate / 3600).rounded(.down))
+                if hour != lastHour {
+                    lastHour = hour
+                    nightHour = NightRule.isNightMinute(minute, calendar: calendar)
+                }
+            }
+            if watchNightRule && !isNightDay && nightHour {
+                nightCount += 1
+                if nightCount >= 120 {
+                    isNightDay = true
+                    thresholds = OvertimeThresholds(rules: rules, night: true)
+                }
+            }
             var category = DaySplitter.category(tier: thresholds.tier(ordinal: dayPaid + 1 + step),
                                                 isRest: rest.isRest(minute))
             if category == .base {
@@ -212,13 +239,6 @@ public enum ShiftProjection {
                 let excess = weekBase - norm
                 if rules.weeklyOvertime && excess > 0 {
                     category = excess <= firstBlock ? .ot125 : .ot150
-                }
-            }
-            if premium {
-                let hour = Int((minute.timeIntervalSinceReferenceDate / 3600).rounded(.down))
-                if hour != lastHour {
-                    lastHour = hour
-                    nightHour = NightRule.isNightMinute(minute, calendar: calendar)
                 }
             }
             let night = premium && nightHour

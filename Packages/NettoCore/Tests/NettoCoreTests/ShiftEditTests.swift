@@ -36,6 +36,14 @@ final class ShiftEditTests: XCTestCase {
         XCTAssertEqual(paid(edited), 255)
     }
 
+    /// Перерыв не длиннее самой смены: 60 минут в получасовой смене — это вся смена, а не перерыв за её краями.
+    func testBreakNeverLongerThanShift() throws {
+        let shift = Shift.manual(start: c.date(2026, 12, 3, 8, 0), end: c.date(2026, 12, 3, 8, 30), breakMinutes: 60)
+        let end = try XCTUnwrap(shift.end)
+        XCTAssertEqual(shift.closedBreakMinutes, 30)
+        XCTAssertTrue(shift.breaks.allSatisfy { $0.start >= shift.start && ($0.end ?? $0.start) <= end })
+    }
+
     /// Начало раньше — настоящий перерыв остаётся, где был.
     func testEarlierStartKeepsRealBreak() {
         let original = timerShift()

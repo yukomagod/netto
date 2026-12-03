@@ -73,4 +73,12 @@ final class DaySplitterTests: XCTestCase {
         let days = daily([shift(2026, 11, 16, 8, 0, to: 16, 10, 30)], rules(hashlama: 240))
         XCTAssertEqual(days[0].minutes, [.base: 150, .hashlama: 90])
     }
+
+    /// «Начал и сразу закончил» (0 оплачиваемых минут) — минимальная оплата смены не положена: работы не было.
+    func testZeroLengthShiftGetsNoMinimum() {
+        let start = c.date(2026, 11, 16, 8, 0)
+        let days = DaySplitter.split([Shift(start: start, end: start, source: .timer)], rules: rules(hashlama: 240),
+                                     now: start, calendar: c)
+        XCTAssertEqual(days.first?.minutes[.hashlama] ?? 0, 0)
+    }
 }

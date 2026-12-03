@@ -53,7 +53,8 @@ public enum DaySplitter {
             for shift in sorted {
                 let minutes = PaidMinutes.minuteStarts(of: shift, now: now)
                 paid.append(contentsOf: minutes)
-                if rules.hashlamaMinMinutes > 0, shift.end != nil, minutes.count < rules.hashlamaMinMinutes {
+                // Смена без единой оплаченной минуты («начал и сразу закончил») — работы не было, минимум не положен.
+                if rules.hashlamaMinMinutes > 0, shift.end != nil, !minutes.isEmpty, minutes.count < rules.hashlamaMinMinutes {
                     hashlama += rules.hashlamaMinMinutes - minutes.count
                 }
             }

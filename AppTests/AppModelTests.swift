@@ -70,6 +70,39 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(second.activeShift?.start, c.date(2026, 11, 12, 8, 0))
     }
 
+    /// Записанная смена начинается через 5 минут — «Начать смену» отказывает и называет её время.
+    @MainActor
+    func testStartRefusedRightBeforeRecordedShift() throws {
+        let clock = FixedClock(c.date(2026, 12, 3, 7, 55))
+        let m = model(clock)
+        try m.save(Shift.manual(start: c.date(2026, 12, 3, 8, 0), end: c.date(2026, 12, 3, 17, 0), breakMinutes: 0))
+        XCTAssertThrowsError(try m.startShift()) { error in
+            XCTAssertTrue(m.startRefusal(error).contains(Fmt.time(c.date(2026, 12, 3, 8, 0))))
+        }
+        XCTAssertNil(m.activeShift)
+    }
+
+    /// Таймер забыли выключить, и он дошёл до заранее записанной вечерней смены — смена заканчивается на её начале.
+    @MainActor
+    func testEndStopsAtPlannedEveningShift() throws {
+        let clock = FixedClock(c.date(2026, 12, 3, 7, 0))
+        let m = model(clock)
+        try m.save(Shift.manual(start: c.date(2026, 12, 3, 18, 0), end: c.date(2026, 12, 3, 22, 0), breakMinutes: 0))
+        clock.now = c.date(2026, 12, 3, 8, 0)
+        try m.startShift()
+        clock.now = c.date(2026, 12, 3, 19, 0)
+        m.endShift()
+        XCTAssertEqual(m.data.shifts.first { $0.source == .timer }?.end, c.date(2026, 12, 3, 18, 0))
+    }
+
+    /// Демо на иврите или английском — и название работы на этом языке (скриншоты).
+    func testDemoJobNameFollowsLanguage() {
+        let data = DemoData.make(.active, now: c.date(2026, 12, 3, 12, 0))
+        XCTAssertEqual(DemoData.customized(data, language: .he, country: nil, state: nil).job.name, "מחסן")
+        XCTAssertEqual(DemoData.customized(data, language: .en, country: nil, state: nil).job.name, "Warehouse")
+        XCTAssertEqual(DemoData.customized(data, language: .ru, country: nil, state: nil).job.name, "Склад")
+    }
+
     @MainActor
     func testOverlappingShiftRejected() throws {
         let m = model(FixedClock(c.date(2026, 11, 20)))

@@ -32,6 +32,14 @@ struct ReportPreviewSheet: View {
             .navigationTitle(item.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Длинный заголовок («Отчёт Netto · Декабрь 2026») уменьшается, а не обрезается многоточием.
+                ToolbarItem(placement: .principal) {
+                    Text(item.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Готово")) { dismiss() }
                         .accessibilityIdentifier("reportDone")

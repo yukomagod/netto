@@ -44,6 +44,8 @@ public struct Shift: Codable, Identifiable, Equatable, Sendable {
     /// Смена, введённая вручную. Перерыв ставится в середину смены, с точностью до минуты.
     public static func manual(start: Date, end: Date, breakMinutes: Int, note: String = "") -> Shift {
         var breaks: [BreakPeriod] = []
+        // Перерыв не длиннее самой смены — иначе он вылез бы за её края.
+        let breakMinutes = min(breakMinutes, max(0, Int(end.timeIntervalSince(start) / 60)))
         if breakMinutes > 0 {
             let middle = start.addingTimeInterval(end.timeIntervalSince(start) / 2)
             let raw = middle.addingTimeInterval(-Double(breakMinutes) * 30)

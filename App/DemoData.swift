@@ -83,6 +83,12 @@ enum DemoData {
         var data = source
         if let language {
             data.settings.language = language
+            // Название работы вписывает человек — в демо оно на языке скриншота, а не кириллицей на иврите.
+            switch language {
+            case .en: data.job.name = "Warehouse"
+            case .he: data.job.name = "מחסן"
+            case .ru, .ruIsrael, .uk: data.job.name = "Склад"
+            }
         }
         if let country {
             data.job = data.job.adopting(country, state: country == .usa ? state : nil)

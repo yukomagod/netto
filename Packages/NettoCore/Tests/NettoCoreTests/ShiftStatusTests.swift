@@ -45,6 +45,18 @@ final class ShiftStatusTests: XCTestCase {
         XCTAssertEqual(status.nextChange, RateChange(at: c.date(2026, 11, 12, 16, 36), category: .ot125))
     }
 
+    /// Вечерняя смена с 15:00: в 00:00 набираются 2 ч ночи — день становится ночной сменой (норма 7 ч), и с этой минуты
+    /// ставка 150%. Подсказка «Ставка станет…» должна это знать, а не ждать 01:36 по дневной норме.
+    func testNightFlipPredictsTheRateAfterMidnight() {
+        var rules = job
+        rules.nightRule = true
+        let shift = running(from: c.date(2026, 11, 12, 15, 0))
+        let now = c.date(2026, 11, 12, 23, 40).addingTimeInterval(30)
+        let status = ShiftProjection.status(shift, among: [shift], rules: rules, now: now, calendar: c)
+        XCTAssertEqual(status.current, .ot125)
+        XCTAssertEqual(status.nextChange, RateChange(at: c.date(2026, 11, 13, 0, 0), category: .ot150))
+    }
+
     func testNextChangeIsShabbatOnFriday() {
         let shift = running(from: c.date(2026, 11, 13, 8, 0))
         let now = c.date(2026, 11, 13, 9, 0).addingTimeInterval(30)
