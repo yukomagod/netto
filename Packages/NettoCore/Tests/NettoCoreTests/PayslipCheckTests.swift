@@ -27,7 +27,7 @@ final class PayslipCheckTests: XCTestCase {
                                      bituachLeumi: result.deductions.bituachLeumi, health: result.deductions.health,
                                      pension: result.deductions.pensionEmployee, net: result.net)
         let check = PayslipCheck.compare(figures, with: result, rules: job)
-        XCTAssertEqual(check.count, 10)
+        XCTAssertEqual(check.count, 9, "ставка, часы 100 и 125, брутто, четыре удержания и нетто")
         XCTAssertTrue(check.allSatisfy(\.matches))
         XCTAssertNil(check.first { $0.field == .travel }, "проезда в тлуше нет — не сверяется")
         XCTAssertEqual(figures.yearMonth, november)
