@@ -23,6 +23,8 @@ struct TodayView: View {
     /// «Сегодня» на экране: только тогда таймер и месяц тикают каждую секунду; на других вкладках —
     /// редко, чтобы не занимать телефон тем, чего не видно.
     @State private var onScreen = true
+    /// Демо (UI-тесты, скриншоты): таймеры раз в минуту — робот на медленных машинах CI ждёт, пока экран затихнет.
+    private static let demo = ProcessInfo.processInfo.arguments.contains("-demoScenario")
     @State private var startError: String?
     /// Начать, перерыв, вернуться, закончить — подтверждаются вторым нажатием на ту же кнопку.
     @State private var confirm = ConfirmState()
@@ -37,14 +39,14 @@ struct TodayView: View {
                     if signing.showBanner, let days = signing.daysLeft {
                         signingBanner(days: days)
                     }
-                    TimelineView(.periodic(from: .now, by: onScreen ? 1 : 60)) { context in
+                    TimelineView(.periodic(from: .now, by: onScreen && !Self.demo ? 1 : 60)) { context in
                         shiftCard(now: context.date)
                     }
                     if model.data.job.travel == .trips || TripTracker.shared.state == .running {
                         TripCard()
                     }
                     // Месяц — в реальном времени, как «Заработано»: идёт смена — каждую секунду, иначе раз в полминуты.
-                    TimelineView(.periodic(from: .now, by: onScreen && model.activeShift != nil ? 1 : 30)) { context in
+                    TimelineView(.periodic(from: .now, by: onScreen && model.activeShift != nil && !Self.demo ? 1 : 30)) { context in
                         monthCard(now: context.date)
                     }
                     .offset(y: revealed ? 0 : 28)

@@ -70,4 +70,21 @@ final class TaxTests: XCTestCase {
             XCTAssertTrue(ids.contains(id), id)
         }
     }
+
+    /// Порог без подоходного налога 2026: 2,25 пункта × 242 ₪ = 544,50 ₪ гасят 10% до 5 445 ₪; с пенсией 6%
+    /// (кредит 35% от взноса) — до 6 892 ₪; 2,75 пункта с пенсией — до 7 948 ₪. Чуть выше порога налог уже есть.
+    func testTaxFreeGross() throws {
+        let params = LawParams.params(for: 2026).params
+        let men = TaxProfile()
+        XCTAssertEqual(TaxCalculator.taxFreeGross(pensionActive: false, profile: men, params: params), 5445)
+        let withPension = try XCTUnwrap(TaxCalculator.taxFreeGross(pensionActive: true, profile: men, params: params))
+        XCTAssertEqual(withPension, 6892)
+        let above = TaxCalculator.compute(taxable: withPension + 2, pensionBase: withPension + 2, pensionActive: true,
+                                          profile: men, params: params).0.incomeTax
+        XCTAssertGreaterThan(above, 0)
+        let women = TaxProfile(creditPoints: Decimal(string: "2.75")!)
+        XCTAssertEqual(TaxCalculator.taxFreeGross(pensionActive: true, profile: women, params: params), 7948)
+        XCTAssertNil(TaxCalculator.taxFreeGross(pensionActive: true, profile: TaxProfile(applyIsraeliTax: false),
+                                                params: params))
+    }
 }

@@ -84,8 +84,8 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project Netto.xcodeproj -scheme Netto -destination "id=$UDID" \
             -derivedDataPath DerivedData -only-testing:NettoUITests -resultBundlePath TestResults.xcresult \
-            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
-            -maximum-test-execution-time-allowance 420 \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 \
+            -maximum-test-execution-time-allowance 900 \
             2>&1 | tee ui-tests.log | xcbeautify --renderer github-actions
       - name: Export screenshots
         if: always()

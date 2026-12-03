@@ -71,8 +71,19 @@ struct PayView: View {
                 } header: {
                     Text(L("Удержано"))
                 } footer: {
-                    if result.country == .israel && !result.pensionActive {
-                        Text(L("Пенсия в этом месяце ещё не удерживается: без прежнего фонда она начинается с 7-го месяца работы."))
+                    VStack(alignment: .leading, spacing: 4) {
+                        if result.country == .israel,
+                           let free = TaxFree.gross(year: month.year, pensionActive: result.pensionActive, profile: model.data.tax) {
+                            Text(L("Без подоходного налога — до ≈ %@ брутто в месяц.", Fmt.money(free)))
+                            if result.taxable < free, model.data.job.hourlyRate > 0 {
+                                let left = free - result.taxable
+                                Text(L("В этом месяце ещё ≈ %@ (≈ %@ ч) без налога.", Fmt.money(left),
+                                       Fmt.number(left / model.data.job.hourlyRate, fraction: 0)))
+                            }
+                        }
+                        if result.country == .israel && !result.pensionActive {
+                            Text(L("Пенсия в этом месяце ещё не удерживается: без прежнего фонда она начинается с 7-го месяца работы."))
+                        }
                     }
                 }
                 if !result.employerLines.isEmpty {
