@@ -30,6 +30,8 @@ enum Palette {
         case .rest150, .rest175, .rest200: return rest
         case .nightBonus: return night
         case .hashlama: return base.opacity(0.55)
+        case .vacation, .holidayPay: return positive
+        case .sick: return Color(hex: 0xE11D48)
         case .travel: return travel
         case .extra: return extra
         }

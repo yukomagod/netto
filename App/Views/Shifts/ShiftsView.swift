@@ -9,6 +9,7 @@ struct ShiftsView: View {
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
     @State private var editing: EditRequest?
     @State private var importing = false
+    @State private var markingAbsence = false
 
     init() {}
 
@@ -21,13 +22,22 @@ struct ShiftsView: View {
     private struct DayGroup: Identifiable {
         let id: Date
         let shifts: [Shift]
+        /// Отпуск или больничный в этот день.
+        let absences: [Absence]
     }
 
     private var groups: [DayGroup] {
         let range = model.calendar.monthRange(month)
-        let shifts = model.data.shifts.filter { range.contains($0.start) && $0.end != nil }
-        return Dictionary(grouping: shifts) { model.calendar.workDay(of: $0.start) }
-            .map { DayGroup(id: $0.key, shifts: $0.value.sorted { $0.start < $1.start }) }
+        let shifts = Dictionary(grouping: model.data.shifts.filter { range.contains($0.start) && $0.end != nil }) {
+            model.calendar.workDay(of: $0.start)
+        }
+        let absences = Dictionary(grouping: model.data.absences.filter { range.contains($0.day) }) {
+            model.calendar.workDay(of: $0.day)
+        }
+        return Set(shifts.keys).union(absences.keys)
+            .map { day in
+                DayGroup(id: day, shifts: (shifts[day] ?? []).sorted { $0.start < $1.start }, absences: absences[day] ?? [])
+            }
             .sorted { $0.id > $1.id }
     }
 
@@ -81,6 +91,15 @@ struct ShiftsView: View {
                                 }
                             }
                         }
+                        ForEach(group.absences) { absence in
+                            AbsenceRow(absence: absence)
+                                .accessibilityIdentifier("absenceRow")
+                                .swipeActions {
+                                    Button(role: .destructive) { model.deleteAbsence(absence.id) } label: {
+                                        Label(L("Удалить"), systemImage: "trash")
+                                    }
+                                }
+                        }
                     }
                 }
             }
@@ -94,6 +113,11 @@ struct ShiftsView: View {
                         Button { importing = true } label: {
                             Label(L("Импорт из другого приложения"), systemImage: "square.and.arrow.down")
                         }
+                        if model.data.job.jurisdiction == .israel {
+                            Button { markingAbsence = true } label: {
+                                Label(L("Отпуск или больничный"), systemImage: "beach.umbrella")
+                            }
+                        }
                     } label: {
                         Image(systemName: "plus")
                     }
@@ -105,6 +129,9 @@ struct ShiftsView: View {
             }
             .sheet(isPresented: $importing) {
                 ShiftImportSheet()
+            }
+            .sheet(isPresented: $markingAbsence) {
+                AbsenceSheet()
             }
         }
         .onAppear { onScreen = true }

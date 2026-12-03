@@ -58,6 +58,9 @@ enum CoreText {
         case .rest175, .rest200: return weekend ? L("Переработка в выходной %@%", p) : L("Переработка в шабат %@%", p)
         case .nightBonus: return L("Ночная надбавка %@%", p)
         case .hashlama: return L("Доплата до минимума (השלמה)")
+        case .vacation: return L("Отпуск")
+        case .sick: return L("Больничный")
+        case .holidayPay: return L("Праздничные")
         case .travel: return L("Проезд")
         case .extra: return L("Доплата")
         }

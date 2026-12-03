@@ -19,12 +19,17 @@ public struct MonthStat: Equatable, Identifiable, Sendable {
     public var travel: Decimal
     /// Бонусы, чаевые, разовые доплаты.
     public var extras: Decimal
+    /// Отпускные, больничные, праздничные.
+    public var leave: Decimal
+    /// Минуты в дороге (поездки вне смен).
+    public var tripMinutes: Int
 
     public var id: Int { month.month }
 
     public init(_ result: MonthResult) {
         month = result.month
         paidMinutes = result.paidMinutes
+        tripMinutes = result.tripMinutes
         gross = result.gross
         net = result.net
         var regular = 0
@@ -33,6 +38,7 @@ public struct MonthStat: Equatable, Identifiable, Sendable {
         var overtimeMoney: Decimal = 0
         var travelMoney: Decimal = 0
         var extraMoney: Decimal = 0
+        var leaveMoney: Decimal = 0
         for line in result.lines {
             switch line.category {
             case .base:
@@ -46,6 +52,8 @@ public struct MonthStat: Equatable, Identifiable, Sendable {
                 travelMoney += line.amount
             case .extra:
                 extraMoney += line.amount
+            case .vacation, .sick, .holidayPay:
+                leaveMoney += line.amount
             case .nightBonus, .hashlama:
                 break
             }
@@ -56,6 +64,7 @@ public struct MonthStat: Equatable, Identifiable, Sendable {
         overtimePay = overtimeMoney
         travel = travelMoney
         extras = extraMoney
+        leave = leaveMoney
     }
 }
 
@@ -74,9 +83,12 @@ public struct YearStats: Equatable, Sendable {
         self.taxCheck = taxCheck
     }
 
-    /// В среднем на руки за оплаченный час; nil — меньше часа работы (см. `MonthResult.perHourAfterMinutes`).
+    public var tripMinutes: Int { months.reduce(0) { $0 + $1.tripMinutes } }
+
+    /// В среднем на руки за час — работы и дороги на поездках; nil — меньше часа (см. `MonthResult.perHourAfterMinutes`).
     public var netPerHour: Decimal? {
-        paidMinutes >= MonthResult.perHourAfterMinutes ? Money.perHour(net, minutes: paidMinutes) : nil
+        let minutes = paidMinutes + tripMinutes
+        return minutes >= MonthResult.perHourAfterMinutes ? Money.perHour(net, minutes: minutes) : nil
     }
 
     public var paidMinutes: Int { months.reduce(0) { $0 + $1.paidMinutes } }
@@ -86,6 +98,7 @@ public struct YearStats: Equatable, Sendable {
     public var overtimePay: Decimal { months.reduce(Decimal(0)) { $0 + $1.overtimePay } }
     public var travel: Decimal { months.reduce(Decimal(0)) { $0 + $1.travel } }
     public var extras: Decimal { months.reduce(Decimal(0)) { $0 + $1.extras } }
+    public var leave: Decimal { months.reduce(Decimal(0)) { $0 + $1.leave } }
 
     /// В году нет ни часов, ни денег.
     public var isEmpty: Bool { paidMinutes == 0 && gross == 0 }
@@ -116,8 +129,9 @@ extension MonthResult {
     /// огромную сумму за час.
     public static let perHourAfterMinutes = 60
 
-    /// В среднем на руки за оплаченный час; nil — меньше часа работы.
+    /// В среднем на руки за час — работы и дороги на поездках (деньги за поездки уже в «на руки»); nil — меньше часа.
     public var netPerHour: Decimal? {
-        paidMinutes >= Self.perHourAfterMinutes ? Money.perHour(net, minutes: paidMinutes) : nil
+        let minutes = paidMinutes + tripMinutes
+        return minutes >= Self.perHourAfterMinutes ? Money.perHour(net, minutes: minutes) : nil
     }
 }

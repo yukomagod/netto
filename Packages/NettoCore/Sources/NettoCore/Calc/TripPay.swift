@@ -72,6 +72,17 @@ public enum TripPay {
                      settings: settings)
     }
 
+    /// Минуты в дороге за поездки месяца (по дате начала), кроме времени внутри смен — оно уже оплачено.
+    public static func travelMinutes(_ trips: [Trip], shifts: [Shift], in range: Range<Date>, now: Date) -> Int {
+        let worked = shifts.map { ($0.start, $0.end ?? max(now, $0.start)) }
+        return trips.filter { range.contains($0.start) }.reduce(0) { total, trip in
+            let overlap = worked.reduce(0.0) { sum, shift in
+                sum + max(0, min(trip.end, shift.1).timeIntervalSince(max(trip.start, shift.0)))
+            }
+            return total + max(0, Int((trip.seconds - overlap) / 60))
+        }
+    }
+
     /// Деньги за поездки месяца (по дате начала).
     public static func total(_ trips: [Trip], in range: Range<Date>, settings: TripSettings) -> (count: Int, amount: Decimal) {
         let inMonth = trips.filter { range.contains($0.start) }

@@ -385,6 +385,22 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "38-extra-sheet")
     }
 
+    /// «Зарплата» → «Отпуск, больничные, хавраа»: остатки по закону, хавраа, праздники года.
+    func testLeaveScreen() {
+        let app = launch("active", extra: [])
+        openTab(app, 2)
+        let open = element(app, "leaveButton")
+        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        for _ in 0..<8 where !(open.exists && open.frame.maxY < tabBarTop - 8) { app.swipeUp() }
+        XCTAssertTrue(open.exists)
+        open.tap()
+        XCTAssertTrue(element(app, "vacationBalance").waitForExistence(timeout: 10), "остаток отпуска посчитан")
+        attachScreenshot(named: "43-leave")
+        app.swipeUp()
+        app.swipeUp()
+        attachScreenshot(named: "44-leave-holidays")
+    }
+
     /// Отчёт открывается внутри Netto (PDF и таблица), «Экспорт» — из просмотра.
     func testReportOpensInApp() {
         let app = launch("active", extra: [])

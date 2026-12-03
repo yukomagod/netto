@@ -114,15 +114,14 @@ jobs:
 
   # Сборка для iPhone — своей машиной, параллельно с тестами: файл готов через ~8 минут, а не после UI-тестов.
   ipa:
-    # Две машины сразу (Intel и Apple Silicon): какая раньше получит место в очереди — та и даст файл.
+    # Только Intel: машин Apple Silicon у GitHub не хватает — задание по полчаса ждало в очереди, отменялось и
+    # красило весь прогон, хотя файл с Intel уже был готов.
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-15-intel
             artifact: Netto-ipa-intel
-          - os: macos-latest
-            artifact: Netto-ipa
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

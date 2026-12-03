@@ -194,10 +194,10 @@
   {
     "id": "sick",
     "official": {
-      "title": "Минтруда: отсутствие на работе по болезни",
-      "url": "https://www.gov.il/he/pages/paid-sick-leave",
+      "title": "Закон об оплате больничных (Битуах Леуми)",
+      "url": "https://www.btl.gov.il/Laws1/00_0098_000000.pdf",
       "official": true,
-      "status": "403-bot-blocked"
+      "status": "200"
     },
     "plain": {
       "title": "Коль-Зхут: больничные дни",
@@ -210,10 +210,10 @@
   {
     "id": "vacation",
     "official": {
-      "title": "Минтруда: ежегодный отпуск",
-      "url": "https://www.gov.il/he/pages/annual-vacations",
+      "title": "Закон о ежегодном отпуске с поправкой 2016 года (Битуах Леуми)",
+      "url": "https://www.btl.gov.il/Laws1/00_0082_000000.pdf",
       "official": true,
-      "status": "403-bot-blocked"
+      "status": "200"
     },
     "plain": {
       "title": "Коль-Зхут: расчёт дней отпуска при 5-дневной неделе",
@@ -221,7 +221,7 @@
       "lang": "ru",
       "status": "200"
     },
-    "notes": "Копия закона на btl.gov.il (Laws1/02_0082) устарела — без поправки 2016 (14 дней вместо 16), не использовать"
+    "notes": "Таблица по стажу — сводный текст закона (поправка 2016); приказ 1990 года — только часть отраслей. Проверено 03.12.2026."
   },
   {
     "id": "tax_refund",

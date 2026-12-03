@@ -140,7 +140,7 @@ struct YearStatsView: View {
         total(L("Брутто"), Fmt.money(stats.gross), id: "yearGross")
         total(L("На руки"), Fmt.money(stats.net))
         if let perHour = stats.netPerHour {
-            total(L("На руки за час"), Fmt.money(perHour))
+            total(stats.tripMinutes > 0 ? L("На руки за час с дорогой") : L("На руки за час"), Fmt.money(perHour))
         }
         if stats.overtimeMinutes > 0 {
             total(L("Переработка"), Fmt.hours(stats.overtimeMinutes) + " · " + Fmt.money(stats.overtimePay))
@@ -150,6 +150,9 @@ struct YearStatsView: View {
         }
         if stats.extras > 0 {
             total(L("Доплаты"), Fmt.money(stats.extras))
+        }
+        if stats.leave > 0 {
+            total(L("Отпуск, больничные, праздничные"), Fmt.money(stats.leave))
         }
     }
 

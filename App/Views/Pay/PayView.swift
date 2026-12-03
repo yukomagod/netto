@@ -19,6 +19,8 @@ struct PayView: View {
     @State private var editingExtra: EditingExtra?
     /// Открыта статистика за год.
     @State private var showYear = false
+    /// Открыт экран «Отпуск и больничные».
+    @State private var showLeave = false
 
     init() {}
 
@@ -62,6 +64,22 @@ struct PayView: View {
                     Text(L("Начислено"))
                 }
                 extrasSection
+                if result.country == .israel {
+                    Section {
+                        Button { showLeave = true } label: {
+                            HStack {
+                                Label(L("Отпуск, больничные, хавраа"), systemImage: "beach.umbrella")
+                                Spacer()
+                                Image(systemName: "chevron.forward")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .accessibilityIdentifier("leaveButton")
+                    } footer: {
+                        Text(L("Сколько набрано и положено по закону; отметить отпуск или больничный."))
+                    }
+                }
                 Section {
                     ForEach(result.taxLines) { line in
                         deduction(line.localizedTitle, line.amount, color: Palette.deduction(line.id), note: line.localizedNote, fact: line.factID)
@@ -123,6 +141,7 @@ struct PayView: View {
             }
             .navigationTitle(L("Зарплата"))
             .navigationDestination(for: String.self) { id in LawsView(focus: id) }
+            .navigationDestination(isPresented: $showLeave) { LeaveView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -222,7 +241,10 @@ struct PayView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if let perHour = result.netPerHour {
-                Text(L("≈ %@ на руки за час", Fmt.money(perHour)))
+                // С поездками — и время в дороге: деньги за них уже в «на руки».
+                Text(result.tripMinutes > 0
+                     ? L("≈ %@ на руки за час, с дорогой %@", Fmt.money(perHour), Fmt.hm(seconds: result.tripMinutes * 60))
+                     : L("≈ %@ на руки за час", Fmt.money(perHour)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("monthNetPerHour")

@@ -30,6 +30,8 @@ public struct MonthResult: Equatable, Sendable {
     public var paramsYear: Int
     public var paramsAreFallback: Bool
     public var paidMinutes: Int
+    /// Минуты в дороге за поездки месяца (вне смен), если поездки идут в зарплату.
+    public var tripMinutes: Int = 0
     /// Страна, по законам которой посчитан месяц.
     public var country: Country
     /// Удержания строками (для любой страны); `deductions` и `employer` — подробности для Израиля.
@@ -79,6 +81,10 @@ public enum MonthCalculator {
                 restIsWeekend: weekend))
         }
 
+        // Отпуск, больничные, праздничные — после часов, до проезда; в налог и в пенсию, как обычная оплата.
+        let leave = LeaveCalculator.monthLines(month, data: data, now: now, calendar: calendar)
+        lines.append(contentsOf: leave)
+
         let workDays = days.filter { $0.minutes.values.reduce(0, +) > 0 }
         switch rules.travel {
         case .none:
@@ -124,6 +130,7 @@ public enum MonthCalculator {
         let pensionMinutes = (minutesBy[.base] ?? 0) + (minutesBy[.rest150] ?? 0) + (minutesBy[.hashlama] ?? 0)
         let pensionBase = Money.amount(minutes: pensionMinutes, rate: rules.hourlyRate, percent: 100)
             + extras.filter(\.pensionable).reduce(Decimal(0)) { $0 + Money.round2($1.amount) }
+            + leave.reduce(Decimal(0)) { $0 + $1.amount }
         let country = rules.jurisdiction
         let pensionActive = PensionEligibility.isActive(in: month, rules: rules, calendar: calendar)
 
@@ -145,10 +152,14 @@ public enum MonthCalculator {
         let paid = days.reduce(0) { total, day in
             total + day.minutes.filter { $0.key != .hashlama && $0.key != .nightBonus }.values.reduce(0, +)
         }
+        // Время в дороге — для «на руки за час»: деньги за поездки уже в зарплате, а часы дороги — свои.
+        let tripMinutes = rules.travel == .trips
+            ? TripPay.travelMinutes(data.trips, shifts: data.shifts, in: range, now: now) : 0
         return MonthResult(month: month, lines: lines, gross: gross, taxable: taxable, pensionBase: pensionBase,
                            pensionActive: pensionActive, deductions: deductions, net: gross - taxes.total,
                            employer: employer, paramsYear: params.year, paramsAreFallback: fallback,
-                           paidMinutes: paid, country: country, taxLines: taxes.lines, employerLines: taxes.employer)
+                           paidMinutes: paid, tripMinutes: tripMinutes, country: country, taxLines: taxes.lines,
+                           employerLines: taxes.employer)
     }
 
     /// Название строки. `weekend` — выходные суббота и воскресенье (Украина) вместо шабата и праздников.
@@ -161,6 +172,9 @@ public enum MonthCalculator {
         case .rest175, .rest200: return weekend ? "Переработка в выходной \(p)%" : "Переработка в шабат \(p)%"
         case .nightBonus: return "Ночная надбавка \(p)%"
         case .hashlama: return "Доплата до минимума (השלמה)"
+        case .vacation: return "Отпуск"
+        case .sick: return "Больничный"
+        case .holidayPay: return "Праздничные"
         case .travel: return "Проезд"
         case .extra: return "Доплата"
         }
@@ -171,6 +185,9 @@ public enum MonthCalculator {
         case .base, .ot125, .ot150: return "hours_overtime"
         case .rest150, .rest175, .rest200: return "rest_days"
         case .nightBonus: return "night"
+        case .vacation: return "vacation"
+        case .sick: return "sick"
+        case .holidayPay: return "holidays"
         case .travel: return "travel"
         case .hashlama, .extra: return nil
         }

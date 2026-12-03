@@ -99,7 +99,7 @@ public enum DaySplitter {
         case .rest150: return rules.percents.rest
         case .rest175: return rules.percents.restOt1
         case .rest200: return rules.percents.restOt2
-        case .travel, .extra: return nil
+        case .vacation, .sick, .holidayPay, .travel, .extra: return nil
         }
     }
 }

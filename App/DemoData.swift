@@ -47,6 +47,14 @@ enum DemoData {
         // Доплата этого месяца — для раздела «Доплаты» и графика года. Без своего названия: показывается вид
         // доплаты («Бонус») на языке приложения.
         data.extras = [MonthExtra(month: calendar.yearMonth(now), title: "", amount: 500, kind: .bonus)]
+        // Работает третий год, а пять-шесть недель назад — отпуск и больничный: для экрана «Отпуск и больничные».
+        data.job.employmentStart = calendar.calendar.date(byAdding: .month, value: -26, to: today)
+        func days(_ from: Int, _ to: Int) -> [Date] {
+            LeaveCalculator.markableDays(from: today.addingTimeInterval(-Double(from) * 86_400),
+                                         to: today.addingTimeInterval(-Double(to) * 86_400), calendar: calendar)
+        }
+        data.absences = days(44, 42).map { Absence(day: $0, kind: .vacation) }
+            + days(36, 35).map { Absence(day: $0, kind: .sick) }
         if scenario == .trips {
             addTrips(to: &data, today: today, calendar: calendar)
         }

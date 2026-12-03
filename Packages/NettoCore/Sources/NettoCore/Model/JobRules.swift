@@ -85,6 +85,9 @@ public struct JobRules: Codable, Equatable, Sendable {
     public var weeklyOvertimePercent: Decimal?
     /// Надбавка за ночные часы 22:00–06:00 в процентах (Украина — 20%); nil — нет.
     public var nightPremiumPercent: Decimal?
+    /// У работодателя действует приказ 1990 года о пятидневке (промышленность, охрана, уборка и др., от 4 работников):
+    /// больше дней отпуска с 6-го года. nil — нет.
+    public var vacationOrder1990: Bool?
 
     public init(name: String = "Работа",
                 hourlyRate: Decimal,

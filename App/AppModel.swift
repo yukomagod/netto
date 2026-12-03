@@ -169,6 +169,26 @@ final class AppModel {
         scheduleSave()
     }
 
+    // MARK: - Отпуск и больничные
+
+    /// Отметить отпуск или больничный на рабочие дни промежутка (без пятниц, суббот и праздников), кроме уже
+    /// отмеченных. Возвращает, сколько дней отмечено.
+    @discardableResult
+    func addAbsences(_ kind: AbsenceKind, from: Date, to: Date, note: String) -> Int {
+        let marked = Set(data.absences.map { calendar.workDay(of: $0.day) })
+        let days = LeaveCalculator.markableDays(from: from, to: to, calendar: calendar).filter { !marked.contains($0) }
+        guard !days.isEmpty else { return 0 }
+        data.absences += days.map { Absence(day: $0, kind: kind, note: note) }
+        data.absences.sort { $0.day < $1.day }
+        scheduleSave()
+        return days.count
+    }
+
+    func deleteAbsence(_ id: UUID) {
+        data.absences.removeAll { $0.id == id }
+        scheduleSave()
+    }
+
     // MARK: - Расчёты
 
     func month(_ month: YearMonth) -> MonthResult {

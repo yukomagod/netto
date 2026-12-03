@@ -382,6 +382,27 @@ final class TripPayTests: XCTestCase {
         XCTAssertFalse(trip.needsRefine)
     }
 
+    /// «На руки за час» с поездками: деньги за поездки уже в «на руки», а время в дороге добавляется к часам.
+    /// Поездка в рабочее время (между объектами) часов не добавляет — это время уже оплачено сменой.
+    func testPerHourCountsTripTime() {
+        let c = IsraelCalendar.shared
+        var job = JobRules(hourlyRate: 50)
+        job.travel = .trips
+        var data = AppData(job: job)
+        data.tripSettings = TripSettings(ratePerKm: Decimal(string: "0.34")!, thresholdKm: 75)
+        data.shifts = [Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 16, 0), breakMinutes: 0)]
+        data.trips = [
+            Trip(start: c.date(2026, 11, 12, 6, 0), end: c.date(2026, 11, 12, 8, 0), meters: 125_000),
+            Trip(start: c.date(2026, 11, 12, 15, 0), end: c.date(2026, 11, 12, 17, 0), meters: 80_000)
+        ]
+        let month = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 11), data: data,
+                                              now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertEqual(month.tripMinutes, 120 + 60, "вторая поездка — час в смене, час после")
+        XCTAssertEqual(month.netPerHour, Money.perHour(month.net, minutes: 480 + 180))
+        let year = YearCalculator.calculate(year: 2026, data: data, now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertEqual(year.tripMinutes, 180)
+    }
+
     /// Км от дома — самый короткий из вариантов дороги, а не тот, что Apple Карты дают первым: первым идёт
     /// самый быстрый с учётом пробок — в час пик длинная дорога (132,7 км), утром короткая (124,7 км),
     /// и одна и та же поездка стоила бы то 19,62 ₪, то 16,90 ₪.
