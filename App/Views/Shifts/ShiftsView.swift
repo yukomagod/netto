@@ -3,6 +3,8 @@ import NettoCore
 
 /// Смены месяца по дням. Правка и удаление — бесплатно и без ограничений.
 struct ShiftsView: View {
+    /// «Смены» на экране: только тогда идущая смена тикает каждую секунду.
+    @State private var onScreen = true
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
     @State private var editing: EditRequest?
@@ -48,7 +50,11 @@ struct ShiftsView: View {
                 if let active = model.activeShift, model.calendar.yearMonth(active.start) == month {
                     Section(L("Сейчас")) {
                         Button { editing = EditRequest(shift: active, isNew: false) } label: {
-                            ShiftRow(shift: active, among: model.data.shifts, rules: model.data.job, calendar: model.calendar)
+                            // Идущая смена тикает, как «Заработано» на «Сегодня», — те же часы и деньги.
+                            TimelineView(.periodic(from: .now, by: Self.tick(onScreen: onScreen))) { context in
+                                ShiftRow(shift: active, among: model.data.shifts, rules: model.data.job, calendar: model.calendar,
+                                         now: context.date, display: model.data.settings.earningsDisplay)
+                            }
                         }
                         // Без стиля кнопки строка красилась в цвет акцента целиком.
                         .buttonStyle(.plain)
@@ -101,6 +107,13 @@ struct ShiftsView: View {
                 ShiftImportSheet()
             }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
+    }
+
+    /// Каждую секунду, пока экран открыт; в демо (UI-тесты) и на других вкладках — раз в минуту.
+    static func tick(onScreen: Bool) -> Double {
+        onScreen && !ProcessInfo.processInfo.arguments.contains("-demoScenario") ? 1 : 60
     }
 
     /// Новая смена с 8:00 длиной в обычный день страны (Израиль 8:36, остальные 8 ч).
@@ -120,10 +133,14 @@ struct ShiftRow: View {
     let among: [Shift]
     let rules: JobRules
     let calendar: IsraelCalendar
+    /// Идущая смена: «сейчас» от таймлайна экрана (строка тикает); у закрытой — её конец.
+    var now: Date? = nil
+    /// Как считать «Заработано» идущей смены — как на «Сегодня» (каждую секунду или по минутам).
+    var display: EarningsDisplay = .perMinute
 
     var body: some View {
-        let now = shift.end ?? Date()
-        let status = ShiftProjection.status(shift, among: among, rules: rules, now: now, calendar: calendar)
+        let now = shift.end ?? self.now ?? Date()
+        let status = ShiftProjection.status(shift, among: among, rules: rules, now: now, calendar: calendar, display: display)
         let minutes = status.minutes
         let paid = PaidMinutes.minuteStarts(of: shift, now: now).count
         let overtime = [PayCategory.ot125, .ot150, .rest175, .rest200].reduce(0) { $0 + (minutes[$1] ?? 0) }
@@ -156,7 +173,7 @@ struct ShiftRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(Fmt.money(status.earned)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            Text(Fmt.money(shift.end == nil ? status.live : status.earned)).font(.subheadline.weight(.semibold)).monospacedDigit()
         }
         .foregroundStyle(Color.primary)
         // Вся строка нажимается, и пустое место между временем и суммой тоже.

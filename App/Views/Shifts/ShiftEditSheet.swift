@@ -13,6 +13,8 @@ struct ShiftEditSheet: View {
     @State private var breakMinutes: Int
     @State private var note: String
     @State private var error: String?
+    /// «Сейчас» для идущей смены: «Как посчитается» тикает, как «Заработано» на «Сегодня».
+    @State private var now = Date()
 
     init(shift: Shift, isNew: Bool) {
         self.isNew = isNew
@@ -68,7 +70,7 @@ struct ShiftEditSheet: View {
                     TextField(L("Заметка"), text: $note)
                 }
                 Section(L("Как посчитается")) {
-                    let preview = self.preview
+                    let preview = self.preview(now: now)
                     ForEach(preview.lines) { line in
                         HStack {
                             Circle().fill(line.color).frame(width: 8, height: 8)
@@ -113,6 +115,14 @@ struct ShiftEditSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button(L("Готово")) { save() } }
             }
         }
+        .task {
+            // Идущая смена — каждую секунду (в демо — раз в минуту), закрытая — не тикает.
+            let step: Duration = ProcessInfo.processInfo.arguments.contains("-demoScenario") ? .seconds(60) : .seconds(1)
+            while !Task.isCancelled {
+                try? await Task.sleep(for: step)
+                if end == nil { now = Date() }
+            }
+        }
     }
 
     private var endBinding: Binding<Date> {
@@ -148,14 +158,19 @@ struct ShiftEditSheet: View {
         let color: Color
     }
 
-    private var preview: (lines: [PreviewLine], total: Decimal) {
+    private func preview(now: Date) -> (lines: [PreviewLine], total: Decimal) {
         let rules = model.data.job
         let shift = draft
-        let status = ShiftProjection.status(shift, among: model.data.shifts, rules: rules, now: shift.end ?? Date(),
-                                            calendar: model.calendar)
+        let status = ShiftProjection.status(shift, among: model.data.shifts, rules: rules, now: shift.end ?? now,
+                                            calendar: model.calendar, display: model.data.settings.earningsDisplay)
+        // Идущая смена: доля идущей минуты — в строку её ставки, итог — как «Заработано» на «Сегодня».
+        var amounts = status.amounts
+        if shift.end == nil, let current = status.current, status.live > status.earned {
+            amounts[current, default: 0] += status.live - status.earned
+        }
         var lines: [PreviewLine] = []
         for category in PayCategory.allCases {
-            guard let amount = status.amounts[category], let percent = DaySplitter.percent(category, rules: rules) else { continue }
+            guard let amount = amounts[category], let percent = DaySplitter.percent(category, rules: rules) else { continue }
             let minutes = status.minutes[category] ?? 0
             lines.append(PreviewLine(id: category.rawValue,
                                      title: CoreText.payTitle(category, percent: percent, weekend: rules.restWindow == .weekend),
