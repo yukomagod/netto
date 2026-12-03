@@ -73,10 +73,13 @@ extension JobRules {
 }
 
 extension PayLine {
-    /// Разовая доплата называется так, как её ввёл пользователь.
+    /// Доплата называется так, как её ввёл пользователь; без названия — по виду, на языке приложения.
     var localizedTitle: String {
         if id == "trips" { return L("Поездки") }
-        return category == .extra ? title : CoreText.payTitle(category, percent: percent ?? 0, weekend: restIsWeekend)
+        if category == .extra {
+            return ExtraKind.allCases.first { $0.defaultTitle == title }?.title ?? title
+        }
+        return CoreText.payTitle(category, percent: percent ?? 0, weekend: restIsWeekend)
     }
 
     /// В формуле цифры не меняются, переводятся только единицы.

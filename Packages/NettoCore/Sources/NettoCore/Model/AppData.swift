@@ -64,7 +64,33 @@ public struct TaxProfile: Codable, Equatable, Sendable {
     }
 }
 
-/// Разовая доплата месяца (бонус, «день выборов» и т. п.).
+/// Вид доплаты: бонус, чаевые или разовая доплата («день выборов» и т. п.).
+public enum ExtraKind: String, Codable, CaseIterable, Sendable {
+    case bonus
+    case tips
+    case oneTime
+
+    /// Название строки, если своё не введено.
+    public var defaultTitle: String {
+        switch self {
+        case .bonus: return "Бонус"
+        case .tips: return "Чаевые"
+        case .oneTime: return "Разовая доплата"
+        }
+    }
+
+    /// Подпись под строкой начисления.
+    public var formula: String {
+        switch self {
+        case .bonus: return "бонус"
+        case .tips: return "чаевые"
+        case .oneTime: return "разовая доплата"
+        }
+    }
+}
+
+/// Доплата месяца: бонус, чаевые или разовая доплата. В брутто — всегда; в налоговую базу — если `taxable`,
+/// в базу пенсии — если `pensionable`.
 public struct MonthExtra: Codable, Identifiable, Equatable, Sendable {
     public var id: UUID
     public var month: YearMonth
@@ -72,15 +98,27 @@ public struct MonthExtra: Codable, Identifiable, Equatable, Sendable {
     public var amount: Decimal
     public var taxable: Bool
     public var pensionable: Bool
+    /// Вид доплаты. В файлах до экрана доплат его нет — тогда это разовая доплата.
+    public var kind: ExtraKind?
 
     public init(id: UUID = UUID(), month: YearMonth, title: String, amount: Decimal,
-                taxable: Bool = true, pensionable: Bool = false) {
+                taxable: Bool = true, pensionable: Bool = false, kind: ExtraKind? = nil) {
         self.id = id
         self.month = month
         self.title = title
         self.amount = amount
         self.taxable = taxable
         self.pensionable = pensionable
+        self.kind = kind
+    }
+
+    /// Вид доплаты; у старых записей без вида — разовая.
+    public var resolvedKind: ExtraKind { kind ?? .oneTime }
+
+    /// Название для строки начислений: своё, а если пусто — по виду.
+    public var lineTitle: String {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? resolvedKind.defaultTitle : name
     }
 }
 

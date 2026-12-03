@@ -221,6 +221,62 @@ final class AppModel {
         scheduleSave()
     }
 
+    // MARK: - Доплаты (бонусы, чаевые, разовые)
+
+    /// Новая доплата добавляется, прежняя (по `id`) — заменяется.
+    func saveExtra(_ extra: MonthExtra) {
+        if let index = data.extras.firstIndex(where: { $0.id == extra.id }) {
+            data.extras[index] = extra
+        } else {
+            data.extras.append(extra)
+        }
+        scheduleSave()
+    }
+
+    func deleteExtra(_ id: UUID) {
+        data.extras.removeAll { $0.id == id }
+        scheduleSave()
+    }
+
+    // MARK: - Резервная копия
+
+    /// Сколько копий «до восстановления» хранится в папке приложения.
+    static let safetyCopiesKept = 5
+
+    /// Копия всех данных на сейчас. Ключа Claude в ней нет: он в связке ключей, не в данных.
+    func makeBackup() -> BackupFile {
+        BackupFile(data: data, createdAt: clock.now)
+    }
+
+    /// Заменить данные копией. Сначала текущие данные сохраняются отдельным файлом
+    /// `before-restore-<время>.json` в папке приложения; не получилось — данные не трогаются.
+    /// Вход по Face ID остаётся как на этом iPhone: копия с другого телефона не должна закрыть или открыть Netto.
+    @discardableResult
+    func restore(_ backup: BackupFile) throws -> URL {
+        let fm = FileManager.default
+        try fm.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        let safety = store.directory
+            .appendingPathComponent("before-restore-\(Int(clock.now.timeIntervalSince1970)).json")
+        try store.export(data, to: safety)
+        let old = ((try? fm.contentsOfDirectory(atPath: store.directory.path)) ?? [])
+            .filter { $0.hasPrefix("before-restore-") }
+            .sorted { $0.count != $1.count ? $0.count < $1.count : $0 < $1 }
+        for name in old.dropLast(Self.safetyCopiesKept) {
+            try? fm.removeItem(at: store.directory.appendingPathComponent(name))
+        }
+
+        var restored = backup.data
+        restored.settings.appLock = data.settings.appLock
+        restored.settings.appLockDelaySeconds = data.settings.appLockDelaySeconds
+        saveTask?.cancel()
+        saveTask = nil
+        data = restored
+        revision &+= 1
+        applyCountry()
+        flush()
+        return safety
+    }
+
     /// Приветственный экран пройден: страна (по валюте) задаёт законы, ставка — своя. Больше экран не показывается.
     /// Цель дня — обычный день страны (Израиль 8:36, остальные 8 ч): своей цели у нового пользователя ещё нет.
     func completeOnboarding(hourlyRate: Decimal, country: Country = .israel, state: USState? = nil) {

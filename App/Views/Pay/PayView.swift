@@ -14,6 +14,10 @@ struct PayView: View {
     @State private var cache = MonthCardCache()
     /// «Зарплата» на экране: только тогда цифры тикают каждую секунду.
     @State private var onScreen = true
+    /// Доплата, открытая в листе: новая или из списка.
+    @State private var editingExtra: MonthExtra?
+    /// Открыта статистика за год.
+    @State private var showYear = false
 
     init() {}
 
@@ -56,6 +60,7 @@ struct PayView: View {
                 } header: {
                     Text(L("Начислено"))
                 }
+                extrasSection
                 Section {
                     ForEach(result.taxLines) { line in
                         deduction(line.localizedTitle, line.amount, color: Palette.deduction(line.id), note: line.localizedNote, fact: line.factID)
@@ -103,12 +108,60 @@ struct PayView: View {
             }
             .navigationTitle(L("Зарплата"))
             .navigationDestination(for: String.self) { id in LawsView(focus: id) }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showYear = true
+                    } label: {
+                        Label(L("Год"), systemImage: "chart.bar.xaxis")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .accessibilityIdentifier("yearStatsButton")
+                }
+            }
             .sheet(item: $preview) { item in
                 ReportPreviewSheet(item: item)
+            }
+            .sheet(item: $editingExtra) { extra in
+                ExtraEditSheet(extra: extra, isNew: !model.data.extras.contains { $0.id == extra.id })
+            }
+            .sheet(isPresented: $showYear) {
+                YearStatsView(year: month.year)
             }
         }
         .onAppear { onScreen = true }
         .onDisappear { onScreen = false }
+    }
+
+    /// Доплаты выбранного месяца: бонусы, чаевые, разовые. Нажатие — правка, свайп — удаление.
+    private var extrasSection: some View {
+        let extras = model.data.extras.filter { $0.month == month }
+        let showPension = model.data.job.jurisdiction == .israel
+        return Section {
+            ForEach(extras) { extra in
+                Button {
+                    editingExtra = extra
+                } label: {
+                    ExtraRow(extra: extra, showPension: showPension)
+                }
+                .accessibilityIdentifier("extraRow")
+            }
+            .onDelete { offsets in
+                for index in offsets where extras.indices.contains(index) {
+                    model.deleteExtra(extras[index].id)
+                }
+            }
+            Button {
+                editingExtra = MonthExtra(month: month, title: "", amount: 0, kind: .bonus)
+            } label: {
+                Label(L("Добавить доплату"), systemImage: "plus.circle")
+            }
+            .accessibilityIdentifier("addExtraButton")
+        } header: {
+            Text(L("Доплаты"))
+        } footer: {
+            Text(L("Бонус, чаевые или разовая доплата за этот месяц. Они входят в брутто; в налог и в пенсию — как отметишь."))
+        }
     }
 
     /// Идёт смена этого месяца и экран открыт — каждую секунду, как «Заработано»; иначе — раз в минуту
@@ -206,7 +259,9 @@ struct PayLineRow: View {
         DisclosureGroup(isExpanded: $open) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(line.localizedFormula).font(.footnote.monospacedDigit())
-                Text(L("Смен: %@", line.shiftIDs.count)).font(.caption).foregroundStyle(.secondary)
+                if line.category != .extra {
+                    Text(L("Смен: %@", line.shiftIDs.count)).font(.caption).foregroundStyle(.secondary)
+                }
                 if let fact = line.factID {
                     Button { openFact(fact) } label: { Text(L("Правило →")).font(.caption.weight(.semibold)) }
                         .buttonStyle(.borderless)

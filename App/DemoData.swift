@@ -44,6 +44,8 @@ enum DemoData {
             shifts.append(Shift(start: start, end: nil, source: .timer, updatedAt: now))
         }
         data.shifts = shifts.sorted { $0.start < $1.start }
+        // Доплата этого месяца — для раздела «Доплаты» и графика года.
+        data.extras = [MonthExtra(month: calendar.yearMonth(now), title: "Премия", amount: 500, kind: .bonus)]
         if scenario == .trips {
             addTrips(to: &data, today: today, calendar: calendar)
         }

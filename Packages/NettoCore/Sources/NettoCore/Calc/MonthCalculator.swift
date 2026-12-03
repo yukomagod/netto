@@ -107,16 +107,17 @@ public enum MonthCalculator {
         for extra in extras {
             lines.append(PayLine(
                 id: "extra-\(extra.id.uuidString)", category: .extra, minutes: nil, rate: nil, percent: nil,
-                amount: Money.round2(extra.amount), title: extra.title, formula: "разовая доплата",
+                amount: Money.round2(extra.amount), title: extra.lineTitle, formula: extra.resolvedKind.formula,
                 shiftIDs: [], factID: nil))
         }
 
         let gross = lines.reduce(Decimal(0)) { $0 + $1.amount }
-        let untaxed = extras.filter { !$0.taxable }.reduce(Decimal(0)) { $0 + $1.amount }
+        // Доплаты: в брутто — всегда (строками выше); «не в налог» — вычитаются из налоговой базы.
+        let untaxed = extras.filter { !$0.taxable }.reduce(Decimal(0)) { $0 + Money.round2($1.amount) }
         let taxable = gross - untaxed
         let pensionMinutes = (minutesBy[.base] ?? 0) + (minutesBy[.rest150] ?? 0) + (minutesBy[.hashlama] ?? 0)
         let pensionBase = Money.amount(minutes: pensionMinutes, rate: rules.hourlyRate, percent: 100)
-            + extras.filter(\.pensionable).reduce(Decimal(0)) { $0 + $1.amount }
+            + extras.filter(\.pensionable).reduce(Decimal(0)) { $0 + Money.round2($1.amount) }
         let country = rules.jurisdiction
         let pensionActive: Bool
         if country != .israel {

@@ -335,6 +335,36 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "32-trip-settings")
     }
 
+    /// Статистика за год («Год» на «Зарплате») и доплаты: демо-доплата в списке, лист «Добавить доплату».
+    func testYearStatsAndExtraSheet() {
+        let app = launch("active", extra: [])
+        openTab(app, 2)
+        XCTAssertTrue(element(app, "monthNet").waitForExistence(timeout: 10))
+        let year = element(app, "yearStatsButton")
+        XCTAssertTrue(year.waitForExistence(timeout: 10))
+        year.tap()
+        XCTAssertTrue(element(app, "yearGross").waitForExistence(timeout: 60), "итоги года посчитаны")
+        attachScreenshot(named: "35-year-stats")
+        app.swipeUp()
+        attachScreenshot(named: "36-year-charts")
+        let done = element(app, "yearStatsDone")
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: done)
+        wait(for: [closed], timeout: 10)
+
+        let add = element(app, "addExtraButton")
+        let tabBarTop = app.tabBars.firstMatch.frame.minY
+        for _ in 0..<8 where !(add.exists && add.frame.maxY < tabBarTop - 8) { app.swipeUp() }
+        XCTAssertTrue(add.exists)
+        XCTAssertTrue(element(app, "extraRow").waitForExistence(timeout: 5), "демо-доплата в списке")
+        attachScreenshot(named: "37-extras")
+        add.tap()
+        XCTAssertTrue(element(app, "extraAmountField").waitForExistence(timeout: 10), "лист доплаты открыт")
+        XCTAssertTrue(element(app, "extraSaveButton").exists)
+        attachScreenshot(named: "38-extra-sheet")
+    }
+
     /// Отчёт открывается внутри Netto (PDF и таблица), «Экспорт» — из просмотра.
     func testReportOpensInApp() {
         let app = launch("active", extra: [])
