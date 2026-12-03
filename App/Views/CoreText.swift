@@ -24,21 +24,31 @@ enum CoreText {
         pattern(#"Пенсия (.+)%"#, "Пенсия %@%")
     ]
 
-    /// Перевод строки ядра: точное совпадение в таблице, иначе шаблон с числами, иначе как есть.
+    /// Перевод строки ядра: точное совпадение в таблице, иначе шаблон с числами (числа — с разрядами, как суммы
+    /// в приложении), иначе как есть.
     static func text(_ source: String) -> String {
         if let found = L10n.translation(source) { return found }
-        if L10n.language == .ru && !source.contains(where: { ("\u{0590}"..."\u{05FF}").contains($0) }) { return source }
         let range = NSRange(source.startIndex..., in: source)
         for item in patterns {
             guard let match = item.regex.firstMatch(in: source, range: range) else { continue }
             var captured: [String] = []
             for index in 1..<match.numberOfRanges {
                 guard let part = Range(match.range(at: index), in: source) else { continue }
-                captured.append(number(String(source[part])))
+                captured.append(grouped(String(source[part])))
             }
             return L10n.format(L10n.text(item.key), captured)
         }
         return source
+    }
+
+    /// Число ядра («1008,75») — с разрядами и разделителем языка: «1 008,75», «1,008.75»; дробь — сколько было цифр.
+    /// Не число — как есть (запятая → точка в английском и в иврите).
+    static func grouped(_ text: String) -> String {
+        guard text.range(of: #"^\d+(,\d+)?$"#, options: .regularExpression) != nil,
+              let value = Decimal(string: text.replacingOccurrences(of: ",", with: "."),
+                                  locale: Locale(identifier: "en_US_POSIX")) else { return number(text) }
+        let fraction = text.split(separator: ",").dropFirst().first?.count ?? 0
+        return value.formatted(.number.precision(.fractionLength(fraction)).locale(Fmt.locale))
     }
 
     /// Десятичная запятая ядра → точка в английском и в иврите.

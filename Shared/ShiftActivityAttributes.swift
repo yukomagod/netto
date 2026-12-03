@@ -18,6 +18,9 @@ struct ShiftActivityAttributes: ActivityAttributes {
         var rateLabel: String
         /// Следующая ставка: «125% с 16:36».
         var nextRateText: String?
+        /// Цвет ставки идущей минуты, как на «Сегодня» (`PayColors`): синий — 100%, янтарный — 125%…
+        /// nil — плашка из старой версии.
+        var rateColor: UInt32?
     }
 
     var jobName: String

@@ -49,7 +49,7 @@ struct ShiftLockScreenView: View {
                     Text(L("ставка")).font(.caption2).foregroundStyle(.secondary)
                     Text(state.rateLabel)
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(state.rateColor.map(PayColors.color) ?? PayColors.blue)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -80,7 +80,7 @@ struct ShiftLockScreenView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.blue)
+                .tint(PayColors.blue)
                 if isStale {
                     Button(intent: ExtendActivityIntent()) {
                         Image(systemName: "arrow.clockwise")
@@ -104,14 +104,14 @@ struct ShiftLockScreenView: View {
         if let paused = state.pausedAt {
             let total = max(goal.timeIntervalSince(state.displayStart), 1)
             ProgressView(value: min(max(paused.timeIntervalSince(state.displayStart) / total, 0), 1))
-                .tint(.blue)
+                .tint(PayColors.blue)
         } else {
             ProgressView(timerInterval: state.displayStart...goal, countsDown: false) {
                 EmptyView()
             } currentValueLabel: {
                 EmptyView()
             }
-            .tint(.blue)
+            .tint(PayColors.blue)
         }
     }
 
@@ -130,6 +130,6 @@ struct ShiftLockScreenView: View {
 
     private var statusColor: Color {
         if isStale { return .orange }
-        return state.pausedAt == nil ? .green : .orange
+        return state.pausedAt == nil ? .green : .gray
     }
 }

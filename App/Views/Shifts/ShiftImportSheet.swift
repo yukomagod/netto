@@ -53,7 +53,7 @@ struct ShiftImportSheet: View {
                     Section { Text(error).foregroundStyle(.red) }
                 }
             }
-            .navigationTitle(L("Смены из другого приложения"))
+            .navigationTitle(L("Импорт смен"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }

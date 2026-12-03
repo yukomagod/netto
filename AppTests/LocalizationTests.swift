@@ -162,7 +162,7 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(CoreText.text("Керен иштальмут"), "קרן השתלמות")
         XCTAssertEqual(CoreText.text("шкала − 2,25 נקודות זיכוי − кредит за пенсию 30 ₪"),
                        "מדרגות המס − 2.25 נקודות זיכוי − זיכוי בגין פנסיה 30 ₪")
-        XCTAssertEqual(CoreText.text("от базы 6443,85 ₪"), "מבסיס של 6443.85 ₪")
+        XCTAssertEqual(CoreText.text("от базы 6443,85 ₪"), "מבסיס של 6,443.85 ₪", "с разрядами, как суммы в приложении")
         XCTAssertEqual(CoreText.number("13,82 ч × 45"), "13.82 ч × 45")
         XCTAssertEqual(JobRules(hourlyRate: 45).displayName, "עבודה")
     }
@@ -209,6 +209,30 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(L10n.language, .uk)
         L10n.apply(code: nil)
         XCTAssertEqual(L10n.language, .ru)
+    }
+
+    /// Числа в строках ядра на русском — с разрядами, как суммы в приложении: «от базы 1 008,75 ₪».
+    func testCoreNumbersAreGroupedInRussian() {
+        defer {
+            L10n.language = .ru
+            Fmt.apply(language: .ru)
+        }
+        L10n.language = .ru
+        Fmt.apply(language: .ru)
+        XCTAssertEqual(CoreText.text("от базы 1008,75 ₪"), "от базы " + Fmt.number(Decimal(string: "1008.75")!) + " ₪")
+        let seventy = Decimal(string: "1008.70")!.formatted(.number.precision(.fractionLength(2)).locale(Fmt.locale))
+        XCTAssertEqual(CoreText.text("от базы 1008,70 ₪"), "от базы " + seventy + " ₪", "агоры — обе цифры")
+        XCTAssertEqual(CoreText.text("код 1257L"), "код 1257L", "не число — как есть")
+    }
+
+    /// На обычном русском — «оздоровительные», израильское «хавраа» — только в израильском русском.
+    func testPlainRussianSaysRecoveryPay() {
+        defer { L10n.language = .ru }
+        L10n.language = .ru
+        XCTAssertEqual(L("Отпуск, больничные, хавраа"), "Отпуск, больничные, оздоровительные")
+        XCTAssertEqual(L("Хавраа (оздоровительные)"), "Оздоровительные")
+        L10n.language = .ruIsrael
+        XCTAssertEqual(L("Отпуск, больничные, хавраа"), "Отпуск, больничные, хавраа")
     }
 
     /// «Тлуш» — только в израильском русском; на обычном русском — «расчётный лист».

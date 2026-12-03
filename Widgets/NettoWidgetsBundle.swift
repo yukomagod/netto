@@ -46,7 +46,7 @@ struct TripLiveActivity: Widget {
                         Button(intent: FinishTripIntent()) {
                             Text(L("Закончить поездку")).frame(maxWidth: .infinity)
                         }
-                        .tint(.blue)
+                        .tint(PayColors.blue)
                     }
                     .languageEnvironment()
                 }
@@ -83,7 +83,7 @@ struct ShiftLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(context.state.rateLabel)
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(context.state.rateColor.map(PayColors.color) ?? PayColors.blue)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
@@ -101,7 +101,7 @@ struct ShiftLiveActivity: Widget {
                         Button(intent: EndShiftIntent()) {
                             Text(L("Закончить")).frame(maxWidth: .infinity)
                         }
-                        .tint(.blue)
+                        .tint(PayColors.blue)
                     }
                     .languageEnvironment()
                 }

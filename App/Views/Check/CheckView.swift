@@ -52,8 +52,9 @@ struct CheckView: View {
                 .foregroundStyle(Palette.base)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(title).font(.body.weight(.semibold))
+                // Серым, а не цветом кнопки: светло-голубой мелкий текст читается плохо.
+                Text(detail).font(.subheadline).foregroundStyle(Color.secondary)
             }
         }
         .padding(.vertical, 4)

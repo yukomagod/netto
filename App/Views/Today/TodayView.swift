@@ -102,15 +102,16 @@ struct TodayView: View {
             Card {
                 VStack(spacing: 12) {
                     HStack {
-                        Circle().fill(model.isOnBreak ? Palette.ot1 : Palette.positive).frame(width: 8, height: 8)
+                        // Перерыв — серым: янтарный в Netto — это переработка.
+                        Circle().fill(model.isOnBreak ? Color.secondary : Palette.positive).frame(width: 8, height: 8)
                         Text(model.isOnBreak ? L("Перерыв") : L("Идёт смена · с %@", Fmt.time(shift.start)))
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(model.isOnBreak ? Palette.ot1 : Palette.positive)
+                            .foregroundStyle(model.isOnBreak ? Color.secondary : Palette.positive)
                         Spacer()
                         Button(L("Изменить")) { editingStart = true }
                             .font(.subheadline.weight(.semibold))
                     }
-                    ShiftRing(arcs: status.arcs, reveal: revealed ? 1 : 0) {
+                    ShiftRing(arcs: status.arcs, reveal: revealed ? 1 : 0, paused: model.isOnBreak) {
                         VStack(spacing: 2) {
                             Text(Fmt.hms(seconds: status.elapsedSeconds))
                                 .font(.system(size: 30, weight: .bold).monospacedDigit())
@@ -229,7 +230,6 @@ struct TodayView: View {
     private func monthCard(now: Date) -> some View {
         let live = monthCache.live(model: model, month: currentMonth, now: now)
         let result = live.result
-        let total = max(result.lines.compactMap(\.minutes).reduce(0, +), 1)
         return Button(action: openPay) {
             Card {
                 VStack(alignment: .leading, spacing: 8) {
@@ -242,22 +242,15 @@ struct TodayView: View {
                             .foregroundStyle(.secondary)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("≈ \(Fmt.money(result.net))")
+                        // «≈» — отдельно от суммы: в иврите в одной строке он вставал после неё.
+                        Text(verbatim: "≈").font(.title2.bold())
+                        Text(Fmt.money(result.net))
                             .font(.title2.bold().monospacedDigit())
                             .contentTransition(.numericText())
                             .animation(.snappy(duration: 0.3), value: result.net)
                         Text(L("на руки")).font(.footnote).foregroundStyle(.secondary)
                     }
-                    GeometryReader { geo in
-                        HStack(spacing: 2) {
-                            ForEach(result.lines.filter { ($0.minutes ?? 0) > 0 }) { line in
-                                Palette.color(line.category)
-                                    .frame(width: max(2, geo.size.width * CGFloat(line.minutes ?? 0) / CGFloat(total)))
-                            }
-                        }
-                    }
-                    .frame(height: 8)
-                    .clipShape(Capsule())
+                    GrossStripe(lines: result.lines, height: 8)
                 }
             }
         }

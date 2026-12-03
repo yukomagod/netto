@@ -128,6 +128,10 @@ struct WelcomeView: View {
         .accessibilityIdentifier("welcomeScreen")
         // «Начать» всегда на экране, а не под сгибом.
         .safeAreaInset(edge: .bottom) { startBar }
+        // Прокрученный текст не залезает под часы и батарею: под строкой состояния — полоса фона.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(.bar)
+        }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .sensoryFeedback(.success, trigger: welcomed)
         .task { await play() }

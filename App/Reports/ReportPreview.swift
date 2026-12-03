@@ -78,8 +78,19 @@ struct PDFPreview: UIViewRepresentable {
 }
 
 /// Таблица CSV как таблица: первая колонка влево, числа вправо; пустая строка — разделитель между таблицами.
+/// Сумма показывается сразу после названия, чтобы на узком экране её было видно без прокрутки (файл — как был).
 struct CSVTable: View {
     let rows: [[String]]
+
+    /// Порядок колонок для экрана: «Сумма» (пятая колонка в обеих таблицах Netto) — второй.
+    static func displayRows(_ rows: [[String]]) -> [[String]] {
+        rows.map { row in
+            guard row.count >= 5 else { return row }
+            var reordered = row
+            reordered.insert(reordered.remove(at: 4), at: 1)
+            return reordered
+        }
+    }
 
     var body: some View {
         // Таблица меньше экрана — от верхнего левого угла, а не посередине.
@@ -95,8 +106,8 @@ struct CSVTable: View {
 
     private var table: some View {
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                ForEach(rows.indices, id: \.self) { index in
-                    let row = rows[index]
+                ForEach(displayed.indices, id: \.self) { index in
+                    let row = displayed[index]
                     if row.allSatisfy(\.isEmpty) {
                         Divider().gridCellUnsizedAxes(.horizontal)
                     } else {
@@ -114,6 +125,8 @@ struct CSVTable: View {
             }
             .padding()
     }
+
+    private var displayed: [[String]] { Self.displayRows(rows) }
 
     /// Заголовок — первая строка и строка сразу после пустой (начало таблицы поездок).
     private func isHeader(_ index: Int) -> Bool {

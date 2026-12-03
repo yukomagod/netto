@@ -55,11 +55,13 @@ struct ExtraRow: View {
                 .foregroundStyle(Palette.extra)
                 .frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
-                Text(extra.displayTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Text(extra.caption(showPension: showPension)).font(.caption).foregroundStyle(.secondary)
+                // Цвета текста — свои, а не кнопки: синий в Netto — это обычные часы.
+                Text(extra.displayTitle).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                Text(extra.caption(showPension: showPension)).font(.caption).foregroundStyle(Color.secondary)
             }
             Spacer()
-            Text(Fmt.money(extra.amount)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.primary)
+            Text(Fmt.money(extra.amount)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(Color.primary)
         }
     }
 }

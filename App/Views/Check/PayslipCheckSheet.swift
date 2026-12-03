@@ -73,6 +73,17 @@ struct PayslipCheckSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Закрыть")) { dismiss() } }
+                if step == .entry {
+                    // Наверху, а не под полями: клавиатура цифр её не закрывает.
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L("Сверить")) {
+                            error = nil
+                            step = .result
+                        }
+                        .disabled(Field.allCases.allSatisfy { figures[keyPath: $0.figure] == nil })
+                        .accessibilityIdentifier("payslipCompare")
+                    }
+                }
             }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image]) { result in
                 guard case let .success(url) = result else { return }
@@ -178,14 +189,6 @@ struct PayslipCheckSheet: View {
                     Text(L("Впиши только строки, которые есть в тлуше: пустые Netto не сверяет. Часы — десятичными: 8:30 — это 8,5."))
                 }
             }
-        }
-        Section {
-            Button(L("Сверить")) {
-                error = nil
-                step = .result
-            }
-            .disabled(Field.allCases.allSatisfy { figures[keyPath: $0.figure] == nil })
-            .accessibilityIdentifier("payslipCompare")
         }
     }
 

@@ -122,7 +122,7 @@ struct LeaveView: View {
                 Button(L("Убрать остатки"), role: .destructive) { setOpening(nil) }
             } else {
                 if s.historyMissing {
-                    Text(s.dataFrom.map { L("Смены в Netto — только с %@. Что набралось раньше, Netto не знает: остатки ниже меньше настоящих.", Fmt.day($0)) }
+                    Text(s.dataFrom.map { L("Смены в Netto — только с %@. Что набралось раньше, Netto не знает: остатки ниже меньше настоящих.", Fmt.fullDay($0)) }
                          ?? L("В Netto ещё нет смен. Что набралось раньше, Netto не знает: остатки ниже меньше настоящих."))
                         .font(.subheadline)
                         .foregroundStyle(.orange)
@@ -187,7 +187,7 @@ struct LeaveView: View {
                 row(L("Положено"), Fmt.money(s.havraa.amount), bold: true)
                     .accessibilityIdentifier("havraaAmount")
             } else {
-                Text(L("Положена после года работы — с %@. За первый год — %@ дн.", Fmt.day(s.havraa.eligibleFrom),
+                Text(L("Положена после года работы — с %@. За первый год — %@ дн.", Fmt.fullDay(s.havraa.eligibleFrom),
                        String(s.havraa.days)))
                     .font(.subheadline)
             }
@@ -201,7 +201,7 @@ struct LeaveView: View {
 
     private func holidaysSection(_ s: LeaveSummary) -> some View {
         Section {
-            row(L("Положены с"), Fmt.day(s.holidayPayFrom))
+            row(L("Положены с"), Fmt.fullDay(s.holidayPayFrom))
             ForEach(s.holidays, id: \.date) { holiday in
                 HStack {
                     Text(verbatim: L10n.directionMark + "\(Fmt.weekday(holiday.date)) \(Fmt.shortDay(holiday.date))")

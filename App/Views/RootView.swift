@@ -62,7 +62,9 @@ struct RootView: View {
         // Новый язык — всё приложение заново. На приветственном экране язык выбирают прямо на нём,
         // и он перерисовывается сам, не теряя выбранную страну и ставку.
         .id(model.data.settings.onboardingDone ? Optional(model.data.settings.language) : nil)
-        .preferredColorScheme(options.forcedScheme ?? model.data.settings.appearance.colorScheme)
+        // Превью экрана блокировки — всегда тёмное, со светлой строкой состояния.
+        .preferredColorScheme(options.demoScenario == .liveActivity ? .dark
+                              : options.forcedScheme ?? model.data.settings.appearance.colorScheme)
         .tint(model.data.settings.accent.color)
         .accentColor(model.data.settings.accent.color)
         .environment(\.locale, Fmt.locale)

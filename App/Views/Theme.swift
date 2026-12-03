@@ -1,15 +1,15 @@
 import SwiftUI
 import NettoCore
 
-/// Постоянные цвета категорий часов (одинаковые во всём приложении).
+/// Постоянные цвета категорий часов (одинаковые во всём приложении и на плашке — из `PayColors`).
 enum Palette {
-    static let base = Color(hex: 0x3B82F6)
-    static let ot1 = Color(hex: 0xF59E0B)
-    static let ot2 = Color(hex: 0xEA580C)
-    static let rest = Color(hex: 0xA855F7)
-    static let night = Color(hex: 0x6366F1)
-    static let travel = Color(hex: 0x14B8A6)
-    static let extra = Color(hex: 0x64748B)
+    static let base = Color(hex: PayColors.hex(.base))
+    static let ot1 = Color(hex: PayColors.hex(.ot125))
+    static let ot2 = Color(hex: PayColors.hex(.ot150))
+    static let rest = Color(hex: PayColors.hex(.rest150))
+    static let night = Color(hex: PayColors.hex(.nightBonus))
+    static let travel = Color(hex: PayColors.hex(.travel))
+    static let extra = Color(hex: PayColors.hex(.extra))
     static let positive = Color(hex: 0x16A34A)
     /// Брутто на графиках года — нейтральный: синий там уже значит обычные часы.
     static let gross = Color(hex: 0x94A3B8)
@@ -26,18 +26,7 @@ enum Palette {
     }
 
     static func color(_ category: PayCategory) -> Color {
-        switch category {
-        case .base: return base
-        case .ot125: return ot1
-        case .ot150: return ot2
-        case .rest150, .rest175, .rest200: return rest
-        case .nightBonus: return night
-        case .hashlama: return base.opacity(0.55)
-        case .vacation, .holidayPay: return positive
-        case .sick: return Color(hex: 0xEC4899)
-        case .travel: return travel
-        case .extra: return extra
-        }
+        category == .hashlama ? base.opacity(0.55) : Color(hex: PayColors.hex(category))
     }
 }
 

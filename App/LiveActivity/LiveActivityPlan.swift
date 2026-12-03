@@ -28,7 +28,8 @@ enum LiveActivityPlan {
             displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: goalEarned,
             rateLabel: L("%@ · %@/ч", Fmt.percent(percent, night: night),
                          Fmt.rate(rules.hourlyRate * (percent + (night ?? 0)) / 100)),
-            nextRateText: next)
+            nextRateText: next,
+            rateColor: PayColors.hex(status.current ?? .base))
     }
 
     /// С 7 ч 30 мин плашка помечается устаревшей и показывает «Продлить».

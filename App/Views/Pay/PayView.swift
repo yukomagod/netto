@@ -250,19 +250,7 @@ struct PayView: View {
                     .accessibilityIdentifier("monthNetPerHour")
             }
             // Из чего брутто — теми же цветами, что строки «Начислено» ниже и полоска месяца на «Сегодня».
-            GeometryReader { geo in
-                let parts = result.lines.filter { $0.amount > 0 }
-                let total = max(parts.reduce(0) { $0 + NSDecimalNumber(decimal: $1.amount).doubleValue }, 1)
-                HStack(spacing: 2) {
-                    ForEach(parts) { line in
-                        Palette.color(line.category)
-                            .frame(width: max(2, geo.size.width * NSDecimalNumber(decimal: line.amount).doubleValue / total))
-                    }
-                }
-            }
-            .frame(height: 12)
-            .clipShape(Capsule())
-            .accessibilityHidden(true)
+            GrossStripe(lines: result.lines)
         }
         .padding(.vertical, 4)
     }

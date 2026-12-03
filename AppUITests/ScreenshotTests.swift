@@ -300,7 +300,7 @@ final class ScreenshotTests: XCTestCase {
         let importItem = app.buttons["Импорт из другого приложения"].firstMatch
         XCTAssertTrue(importItem.waitForExistence(timeout: 5))
         importItem.tap()
-        XCTAssertTrue(app.navigationBars["Смены из другого приложения"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Импорт смен"].waitForExistence(timeout: 5))
         attachScreenshot(named: "26-import")
     }
 
@@ -320,7 +320,7 @@ final class ScreenshotTests: XCTestCase {
         let importItem = app.buttons["Импорт из другого приложения"].firstMatch
         XCTAssertTrue(importItem.waitForExistence(timeout: 5))
         importItem.tap()
-        let sheet = app.navigationBars["Смены из другого приложения"]
+        let sheet = app.navigationBars["Импорт смен"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
 
         XCUIDevice.shared.press(.home)
@@ -422,9 +422,7 @@ final class ScreenshotTests: XCTestCase {
         rate.tap()
         rate.typeText("40")
         attachScreenshot(named: "47-payslip-entry")
-        let compare = element(app, "payslipCompare")
-        for _ in 0..<8 where !(compare.exists && compare.isHittable) { app.swipeUp() }
-        compare.tap()
+        element(app, "payslipCompare").tap()
         XCTAssertTrue(element(app, "payslipAgainst").waitForExistence(timeout: 5), "ставка 40 ниже 45 у Netto")
         attachScreenshot(named: "48-payslip-result")
     }

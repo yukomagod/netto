@@ -49,6 +49,10 @@ enum DemoData {
         data.extras = [MonthExtra(month: calendar.yearMonth(now), title: "", amount: 500, kind: .bonus)]
         // Работает третий год, а пять-шесть недель назад — отпуск и больничный: для экрана «Отпуск и больничные».
         data.job.employmentStart = calendar.calendar.date(byAdding: .month, value: -26, to: today)
+        // Смены в демо — только за последние дни, поэтому остатки — из «тлуша» трёхмесячной давности.
+        let opening = calendar.yearMonth(today).adding(months: -3)
+        data.job.leaveOpening = LeaveOpening(date: calendar.date(opening.year, opening.month, 1), vacationDays: 9,
+                                             sickDays: 24)
         func days(_ from: Int, _ to: Int) -> [Date] {
             LeaveCalculator.markableDays(from: today.addingTimeInterval(-Double(from) * 86_400),
                                          to: today.addingTimeInterval(-Double(to) * 86_400), calendar: calendar)

@@ -65,7 +65,7 @@ struct TripLockScreenView: View {
                 ButtonLabel(L("Закончить поездку"), systemImage: "flag.checkered")
             }
             .buttonStyle(.borderedProminent)
-            .tint(.blue)
+            .tint(PayColors.blue)
         }
         .padding(16)
         .foregroundStyle(.white)

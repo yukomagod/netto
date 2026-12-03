@@ -282,7 +282,6 @@ extension L10n {
         "Конец смены раньше начала.": "The shift ends before it starts.",
         "Не получилось сохранить.": "Could not save.",
         "Claude читает файл… Обычно это 20–60 секунд.": "Claude is reading the file… This usually takes 20–60 seconds.",
-        "Смены из другого приложения": "Shifts from another app",
         "Файл: CSV, PDF или фото": "File: CSV, PDF or photo",
         "Скриншот другого приложения": "Screenshot of another app",
         "Откуда взять смены": "Where to get shifts from",
@@ -852,6 +851,7 @@ extension L10n {
         "Полный отпуск — за 200 отработанных дней в году (240, если начал работать в этом году), меньше — пропорционально. Остаток — от остатка из тлуша или за этот и 2 прошлых года; сверь с тлушем (יתרת חופשה).": "A full vacation takes 200 days worked in the year (240 if you started this year); fewer days give a proportional share. The balance starts from your payslip balance or covers this year and the 2 before; check it against your payslip (יתרת חופשה).",
         "Дней за %@-й год работы": "Days for work year %@",
         "Платят раз в год, обычно с июня по сентябрь, отдельной строкой в тлуше. Почасовым — по доле ставки: средние часы в месяц за последний год (сколько его есть в Netto) ÷ 182.": "Paid once a year, usually June to September, as a separate payslip line. Hourly workers get a share by their hours: average hours per month over the last year (as much of it as Netto has) ÷ 182.",
-        "из": "of"
+        "из": "of",
+        "Импорт смен": "Import shifts"
     ]
 }
