@@ -225,7 +225,8 @@ struct TodayView: View {
     private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }
 
     private func monthCard(now: Date) -> some View {
-        let (result, live) = monthCache.live(model: model, month: currentMonth, now: now)
+        let live = monthCache.live(model: model, month: currentMonth, now: now)
+        let result = live.result
         let total = max(result.lines.compactMap(\.minutes).reduce(0, +), 1)
         return Button(action: openPay) {
             Card {
@@ -234,15 +235,15 @@ struct TodayView: View {
                         Text("\(Fmt.month(currentMonth)) · \(Fmt.number(live.minutes / 60, fraction: 2))\(L(" ч"))")
                             .font(.subheadline.weight(.semibold).monospacedDigit())
                         Spacer()
-                        Text(L("брутто %@ ›", Fmt.money(live.gross)))
+                        Text(L("брутто %@ ›", Fmt.money(result.gross)))
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("≈ \(Fmt.money(live.net))")
+                        Text("≈ \(Fmt.money(result.net))")
                             .font(.title2.bold().monospacedDigit())
                             .contentTransition(.numericText())
-                            .animation(.snappy(duration: 0.3), value: live.net)
+                            .animation(.snappy(duration: 0.3), value: result.net)
                         Text(L("на руки")).font(.footnote).foregroundStyle(.secondary)
                     }
                     GeometryReader { geo in

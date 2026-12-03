@@ -18,4 +18,19 @@ extension MonthResult {
                                gross: gross + minuteMoney,
                                net: net + Money.round2(minuteMoney * ratio))
     }
+
+    /// Месяц «вживую» целиком — для экрана «Зарплата»: деньги прошедшей доли идущей минуты (`minuteMoney`) —
+    /// в строку её ставки (`category`) и в брутто, «на руки» — в той же доле от брутто, что и весь месяц;
+    /// удержания по строкам — по полным минутам. Строки по-прежнему складываются в брутто.
+    /// Нет строки этой ставки или минута не идёт (перерыв) — месяц как есть.
+    public func living(minuteMoney: Decimal, category: PayCategory?) -> MonthResult {
+        guard minuteMoney > 0, let category,
+              let index = lines.firstIndex(where: { $0.category == category && $0.minutes != nil }) else { return self }
+        let ratio = gross > 0 ? net / gross : 1
+        var copy = self
+        copy.lines[index].amount += minuteMoney
+        copy.gross += minuteMoney
+        copy.net += minuteMoney * ratio
+        return copy
+    }
 }

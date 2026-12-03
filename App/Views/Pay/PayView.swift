@@ -10,12 +10,17 @@ struct PayView: View {
     /// Отчёт, открытый в просмотре внутри Netto.
     @State private var preview: ReportPreviewItem?
     @State private var reportError: String?
+    /// Месяц «вживую», как на «Сегодня»: полный расчёт — раз в минуту, во время смены каждую секунду — доля минуты.
+    @State private var cache = MonthCardCache()
+    /// «Зарплата» на экране: только тогда цифры тикают каждую секунду.
+    @State private var onScreen = true
 
     init() {}
 
     var body: some View {
         NavigationStack(path: $path) {
-            let result = model.month(month)
+            TimelineView(.periodic(from: .now, by: tickSeconds)) { context in
+            let result = cache.live(model: model, month: month, now: context.date).result
             List {
                 Section {
                     HStack {
@@ -95,12 +100,23 @@ struct PayView: View {
                     Text(L("PDF: итоги, начисления, удержания и все смены. Это оценка по правилам и ставкам из раздела «Законы и ставки»."))
                 }
             }
+            }
             .navigationTitle(L("Зарплата"))
             .navigationDestination(for: String.self) { id in LawsView(focus: id) }
             .sheet(item: $preview) { item in
                 ReportPreviewSheet(item: item)
             }
         }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
+    }
+
+    /// Идёт смена этого месяца и экран открыт — каждую секунду, как «Заработано»; иначе — раз в минуту
+    /// (так цифры не устаревают, даже если экран долго открыт). В демо (UI-тесты) — раз в минуту.
+    private var tickSeconds: Double {
+        let live = onScreen && model.activeShift != nil && month == model.calendar.yearMonth(Date())
+            && !ProcessInfo.processInfo.arguments.contains("-demoScenario")
+        return live ? 1 : 60
     }
 
     /// Сделать файл отчёта за выбранный месяц и открыть его в просмотре.

@@ -79,4 +79,22 @@ final class LiveEarningsTests: XCTestCase {
         let next = MonthCalculator.calculate(month: month, data: data, now: c.date(2026, 11, 12, 10, 1), calendar: c)
         XCTAssertEqual(next.gross, result.gross + 1, "на границе минуты — ровно расчёт месяца")
     }
+
+    /// Экран «Зарплата» во время смены: деньги идущей минуты — в строку её ставки и в брутто, на руки растёт
+    /// в доле месяца; строки по-прежнему складываются в брутто; на перерыве — месяц как есть.
+    func testLivingMonthAddsTheRunningMinuteToItsLine() {
+        let rules = JobRules(hourlyRate: 60)
+        let shift = running(from: c.date(2026, 11, 12, 8, 0))
+        let data = AppData(job: rules, shifts: [shift])
+        let month = YearMonth(year: 2026, month: 11)
+        let now = c.date(2026, 11, 12, 10, 0).addingTimeInterval(30)
+        let result = MonthCalculator.calculate(month: month, data: data, now: now, calendar: c)
+        let status = ShiftProjection.status(shift, among: [shift], rules: rules, now: now, calendar: c, display: .perSecond)
+        let living = result.living(minuteMoney: status.live - status.earned, category: status.current)
+        XCTAssertEqual(living.gross, result.gross + d("0.5"))
+        XCTAssertEqual(living.lines.reduce(Decimal(0)) { $0 + $1.amount }, living.gross, "строки складываются в брутто")
+        XCTAssertGreaterThan(living.net, result.net)
+        XCTAssertLessThan(living.net, result.net + d("0.5"))
+        XCTAssertEqual(result.living(minuteMoney: d("0.5"), category: nil), result, "перерыв — месяц как есть")
+    }
 }
