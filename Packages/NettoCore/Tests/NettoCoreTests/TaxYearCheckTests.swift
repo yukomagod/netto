@@ -47,6 +47,14 @@ final class TaxYearCheckTests: XCTestCase {
         XCTAssertEqual(check.overpaid, 0)
     }
 
+    /// Округление по месяцам — копейки, а не переплата.
+    func testRoundingNoiseIsNoRefund() throws {
+        let check = try XCTUnwrap(TaxYearCheck.check(year: 2026, months: months([d("7000.05"), d("7000.05"), d("7000.05")]),
+                                                     profile: TaxProfile(), params: params))
+        XCTAssertEqual(check.withheld - check.due, d("0.01"))
+        XCTAssertEqual(check.overpaid, 0)
+    }
+
     /// Без израильского налога или без дохода проверки нет.
     func testNoCheckWithoutIsraeliTaxOrIncome() {
         XCTAssertNil(TaxYearCheck.check(year: 2026, months: [], profile: TaxProfile(), params: params))

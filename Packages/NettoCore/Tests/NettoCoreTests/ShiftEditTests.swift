@@ -59,20 +59,57 @@ final class ShiftEditTests: XCTestCase {
         XCTAssertEqual(saved.note, "склад")
     }
 
-    /// Начать таймером нельзя, если позже сегодня уже записана смена: идущая залезла бы на неё.
-    func testStartBlockedByShiftRecordedLaterToday() {
+    /// Записанная смена начинается через пару минут («как вчера» 8:00–17:00, а таймер в 7:55) — таймер не стартует:
+    /// это, скорее всего, та же смена, и часы посчитались бы дважды.
+    func testStartBlockedRightBeforeRecordedShift() {
         let recorded = Shift.manual(start: c.date(2026, 12, 3, 8, 0), end: c.date(2026, 12, 3, 17, 0), breakMinutes: 0)
-        XCTAssertEqual(StartConflict.find(at: c.date(2026, 12, 3, 7, 55), among: [recorded], calendar: c),
-                       .laterToday(recorded))
-        XCTAssertEqual(StartConflict.find(at: c.date(2026, 12, 3, 9, 0), among: [recorded], calendar: c),
+        XCTAssertEqual(StartConflict.find(at: c.date(2026, 12, 3, 7, 55), among: [recorded]),
+                       .startsSoon(recorded))
+        XCTAssertEqual(StartConflict.find(at: c.date(2026, 12, 3, 9, 0), among: [recorded]),
                        .inside(recorded))
+    }
+
+    /// И через полночь: смена записана на 0:30, таймер в 23:50.
+    func testStartBlockedAcrossMidnight() {
+        let night = Shift.manual(start: c.date(2026, 12, 4, 0, 30), end: c.date(2026, 12, 4, 8, 0), breakMinutes: 0)
+        XCTAssertEqual(StartConflict.find(at: c.date(2026, 12, 3, 23, 50), among: [night]),
+                       .startsSoon(night))
+    }
+
+    /// Запланированная вечерняя смена не мешает начать утреннюю, а закончившаяся ровно в эту минуту — тем более.
+    func testPlannedLaterShiftDoesNotBlockStart() {
+        let evening = Shift.manual(start: c.date(2026, 12, 3, 18, 0), end: c.date(2026, 12, 3, 22, 0), breakMinutes: 0)
+        let early = Shift.manual(start: c.date(2026, 12, 3, 6, 0), end: c.date(2026, 12, 3, 8, 0), breakMinutes: 0)
+        XCTAssertNil(StartConflict.find(at: c.date(2026, 12, 3, 8, 0), among: [early, evening]))
     }
 
     /// Смена раньше сегодня или завтра — не мешает.
     func testStartAllowedAroundOtherDays() {
         let morning = Shift.manual(start: c.date(2026, 12, 3, 6, 0), end: c.date(2026, 12, 3, 7, 0), breakMinutes: 0)
         let tomorrow = Shift.manual(start: c.date(2026, 12, 4, 8, 0), end: c.date(2026, 12, 4, 17, 0), breakMinutes: 0)
-        XCTAssertNil(StartConflict.find(at: c.date(2026, 12, 3, 7, 55), among: [morning, tomorrow], calendar: c))
+        XCTAssertNil(StartConflict.find(at: c.date(2026, 12, 3, 7, 55), among: [morning, tomorrow]))
+    }
+
+    /// Идущая смена дошла до записанной (вечерней) — заканчивается там, где та начинается: часы не считаются дважды.
+    func testEndStopsAtNextRecordedShift() {
+        let running = Shift(start: c.date(2026, 12, 3, 8, 0), end: nil, source: .timer)
+        let evening = Shift.manual(start: c.date(2026, 12, 3, 18, 0), end: c.date(2026, 12, 3, 22, 0), breakMinutes: 0)
+        XCTAssertEqual(running.clippedEnd(c.date(2026, 12, 3, 19, 0), among: [running, evening]), c.date(2026, 12, 3, 18, 0))
+        XCTAssertEqual(running.clippedEnd(c.date(2026, 12, 3, 17, 0), among: [running, evening]), c.date(2026, 12, 3, 17, 0))
+    }
+
+    /// Закончили раньше «сейчас» (на начале вечерней смены): открытый после этого перерыв не остаётся с концом
+    /// раньше начала, а открытый до — закрывается в конце смены.
+    func testEndingTrimsBreaks() {
+        var running = Shift(start: c.date(2026, 12, 3, 8, 0), end: nil, source: .timer)
+        running.breaks = [BreakPeriod(start: c.date(2026, 12, 3, 12, 0), end: c.date(2026, 12, 3, 12, 20)),
+                          BreakPeriod(start: c.date(2026, 12, 3, 18, 30))]
+        let ended = running.ended(at: c.date(2026, 12, 3, 18, 0))
+        XCTAssertEqual(ended.end, c.date(2026, 12, 3, 18, 0))
+        XCTAssertEqual(ended.breaks, [BreakPeriod(start: c.date(2026, 12, 3, 12, 0), end: c.date(2026, 12, 3, 12, 20))])
+        running.breaks = [BreakPeriod(start: c.date(2026, 12, 3, 13, 0))]
+        XCTAssertEqual(running.ended(at: c.date(2026, 12, 3, 13, 30)).breaks,
+                       [BreakPeriod(start: c.date(2026, 12, 3, 13, 0), end: c.date(2026, 12, 3, 13, 30))])
     }
 
     /// В отчёт идут все смены месяца, и идущая тоже: строки складываются в часы месяца.

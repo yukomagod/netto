@@ -25,14 +25,21 @@ public struct TaxYearCheck: Equatable, Sendable {
     public var withheld: Decimal
     /// Подоходный за те же месяцы, посчитанный вместе: шкала и налоговые пункты на все месяцы сразу.
     public var due: Decimal
+    /// По ставкам какого года посчитано: ставок прошлых лет в Netto нет — тогда это прикидка.
+    public var paramsYear: Int
     /// Переплата: её возвращают после конца года по заявлению, если работодатель не пересчитал сам.
-    public var overpaid: Decimal { max(0, withheld - due) }
+    /// Меньше шекеля — это округления по месяцам, а не переплата.
+    public var overpaid: Decimal {
+        let difference = withheld - due
+        return difference >= 1 ? difference : 0
+    }
 
-    public init(year: Int, months: Int, withheld: Decimal, due: Decimal) {
+    public init(year: Int, months: Int, withheld: Decimal, due: Decimal, paramsYear: Int? = nil) {
         self.year = year
         self.months = months
         self.withheld = withheld
         self.due = due
+        self.paramsYear = paramsYear ?? year
     }
 
     /// nil — израильский налог не считается или в году нет месяцев с доходом.
@@ -47,6 +54,6 @@ public struct TaxYearCheck: Equatable, Sendable {
         let points = profile.creditPoints * params.creditPointValue * Decimal(count)
         let scaleTax = TaxCalculator.bracketTax(taxable, params: params, months: count)
         let due = max(0, Money.round2(scaleTax - points - pensionCredit))
-        return TaxYearCheck(year: year, months: count, withheld: Money.round2(withheld), due: due)
+        return TaxYearCheck(year: year, months: count, withheld: Money.round2(withheld), due: due, paramsYear: params.year)
     }
 }

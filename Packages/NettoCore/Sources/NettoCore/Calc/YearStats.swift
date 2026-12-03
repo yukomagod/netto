@@ -74,8 +74,10 @@ public struct YearStats: Equatable, Sendable {
         self.taxCheck = taxCheck
     }
 
-    /// В среднем на руки за оплаченный час; nil — часов нет.
-    public var netPerHour: Decimal? { Money.perHour(net, minutes: paidMinutes) }
+    /// В среднем на руки за оплаченный час; nil — меньше часа работы (см. `MonthResult.perHourAfterMinutes`).
+    public var netPerHour: Decimal? {
+        paidMinutes >= MonthResult.perHourAfterMinutes ? Money.perHour(net, minutes: paidMinutes) : nil
+    }
 
     public var paidMinutes: Int { months.reduce(0) { $0 + $1.paidMinutes } }
     public var overtimeMinutes: Int { months.reduce(0) { $0 + $1.overtimeMinutes } }
@@ -97,7 +99,9 @@ public enum YearCalculator {
             MonthCalculator.calculate(month: YearMonth(year: year, month: number), data: data,
                                       now: now, calendar: calendar)
         }
-        let taxMonths = results.filter { $0.country == .israel }.map {
+        // Только закончившиеся месяцы: у идущего пункты ещё не «пропали» — переплата показалась бы зря.
+        let current = calendar.yearMonth(now)
+        let taxMonths = results.filter { $0.country == .israel && $0.month < current }.map {
             TaxYearCheck.Month(taxable: $0.taxable, incomeTax: $0.deductions.incomeTax,
                                pensionCredit: $0.deductions.pensionCredit)
         }
@@ -108,6 +112,12 @@ public enum YearCalculator {
 }
 
 extension MonthResult {
-    /// В среднем на руки за оплаченный час; nil — часов нет.
-    public var netPerHour: Decimal? { Money.perHour(net, minutes: paidMinutes) }
+    /// «За час» — не раньше первого часа работы: в первые минуты месяца поездка или проезд за день дали бы
+    /// огромную сумму за час.
+    public static let perHourAfterMinutes = 60
+
+    /// В среднем на руки за оплаченный час; nil — меньше часа работы.
+    public var netPerHour: Decimal? {
+        paidMinutes >= Self.perHourAfterMinutes ? Money.perHour(net, minutes: paidMinutes) : nil
+    }
 }

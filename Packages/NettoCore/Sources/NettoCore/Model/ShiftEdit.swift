@@ -37,29 +37,57 @@ extension Shift {
     }
 }
 
+extension Shift {
+    /// Конец идущей смены: `end`, но не позже начала записанной смены, которая началась после этой, — иначе одно
+    /// и то же время посчиталось бы дважды (вечерняя смена записана заранее, а таймер утренней забыли остановить).
+    public func clippedEnd(_ end: Date, among shifts: [Shift]) -> Date {
+        let next = shifts
+            .filter { $0.id != id && $0.end != nil && $0.start > start && $0.start < end }
+            .map(\.start)
+            .min()
+        return next ?? end
+    }
+
+    /// Идущая смена, законченная в `end`: открытый перерыв закрывается там же, перерывы после конца отбрасываются,
+    /// а залезающие за него — обрезаются.
+    public func ended(at end: Date) -> Shift {
+        var shift = self
+        shift.end = end
+        shift.breaks = breaks.compactMap { period in
+            guard period.start < end else { return nil }
+            var cut = period
+            cut.end = min(period.end ?? end, end)
+            return cut
+        }
+        return shift
+    }
+}
+
 /// Почему нельзя начать смену таймером в это время.
 public enum StartConflict: Equatable, Sendable {
     /// Это время уже занято записанной сменой.
     case inside(Shift)
-    /// Позже в этот день уже записана смена: идущая залезла бы на неё, и часы посчитались бы дважды.
-    case laterToday(Shift)
+    /// Записанная смена начинается совсем скоро — скорее всего, это та же смена, и с таймером её часы посчитались бы
+    /// дважды. Смены позже не мешают: идущая закончится там, где они начинаются (`Shift.clippedEnd`).
+    case startsSoon(Shift)
+
+    /// «Совсем скоро» — в ближайший час, и через полночь тоже.
+    public static let soon: TimeInterval = 3600
 
     public var shift: Shift {
         switch self {
-        case .inside(let shift), .laterToday(let shift): return shift
+        case .inside(let shift), .startsSoon(let shift): return shift
         }
     }
 
     /// nil — начать можно.
-    public static func find(at start: Date, among shifts: [Shift], calendar: IsraelCalendar) -> StartConflict? {
+    public static func find(at start: Date, among shifts: [Shift]) -> StartConflict? {
         if let other = shifts.first(where: { $0.start <= start && start < ($0.end ?? .distantFuture) }) {
             return .inside(other)
         }
-        let dayStart = calendar.workDay(of: start)
-        let dayEnd = calendar.calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
-        let later = shifts
-            .filter { $0.end != nil && $0.start > start && $0.start < dayEnd }
+        let next = shifts
+            .filter { $0.end != nil && $0.start > start && $0.start <= start.addingTimeInterval(soon) }
             .min { $0.start < $1.start }
-        return later.map { .laterToday($0) }
+        return next.map { .startsSoon($0) }
     }
 }

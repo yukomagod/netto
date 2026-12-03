@@ -189,6 +189,32 @@ final class ExtrasBackupYearTests: XCTestCase {
         XCTAssertNil(empty.netPerHour)
     }
 
+    /// Идущий месяц в проверку налога не входит: его налоговые пункты ещё не «пропали», и возврат показался бы зря.
+    func testYearTaxCheckSkipsUnfinishedMonth() {
+        var data = baseData()
+        data.shifts.append(Shift.manual(start: c.date(2026, 12, 2, 8, 0), end: c.date(2026, 12, 2, 16, 0), breakMinutes: 0))
+        let stats = YearCalculator.calculate(year: 2026, data: data, now: c.date(2026, 12, 3, 12, 0), calendar: c)
+        XCTAssertEqual(stats.taxCheck?.months, 1, "только ноябрь: декабрь ещё идёт")
+        XCTAssertNil(YearCalculator.calculate(year: 2026, data: data, now: c.date(2026, 11, 20), calendar: c).taxCheck,
+                     "ноябрь идёт, закончившихся месяцев с доходом нет")
+    }
+
+    /// Ставок прошлых лет в Netto нет: проверка говорит, по ставкам какого года посчитана.
+    func testOldYearTaxCheckSaysWhichRates() {
+        var data = AppData(job: JobRules(hourlyRate: 45))
+        data.shifts = [Shift.manual(start: c.date(2025, 3, 2, 8, 0), end: c.date(2025, 3, 2, 16, 0), breakMinutes: 0)]
+        let stats = YearCalculator.calculate(year: 2025, data: data, now: c.date(2026, 12, 3), calendar: c)
+        XCTAssertEqual(stats.taxCheck?.year, 2025)
+        XCTAssertEqual(stats.taxCheck?.paramsYear, 2026)
+    }
+
+    /// Первые минуты месяца «за час» не показывается: поездка или проезд за день дали бы огромную сумму за час.
+    func testPerHourWaitsForAnHour() {
+        var data = baseData()
+        data.shifts = [Shift.manual(start: c.date(2026, 11, 8, 8, 0), end: c.date(2026, 11, 8, 8, 30), breakMinutes: 0)]
+        XCTAssertNil(month(data).netPerHour)
+    }
+
     /// На руки за час: деньги ÷ оплаченные часы, до агоры; без часов — ничего.
     func testPerHour() {
         XCTAssertEqual(Money.perHour(d("282.07"), minutes: 333), d("50.82"))
