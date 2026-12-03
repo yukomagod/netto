@@ -401,6 +401,34 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "44-leave-holidays")
     }
 
+    /// «Проверка»: две сверки. Тлуш вписан руками со ставкой ниже, чем у Netto, — строка не в пользу работника.
+    func testCheckTabAndPayslip() {
+        let app = launch("active", extra: [])
+        openTab(app, 3)
+        XCTAssertTrue(element(app, "checkAttendance").waitForExistence(timeout: 10))
+        XCTAssertTrue(element(app, "checkPayslip").exists, "тлуш проверяется в Израиле")
+        attachScreenshot(named: "45-check")
+        element(app, "checkAttendance").tap()
+        XCTAssertTrue(element(app, "attendanceFile").waitForExistence(timeout: 5))
+        attachScreenshot(named: "46-attendance-sources")
+        app.buttons["Закрыть"].firstMatch.tap()
+        XCTAssertTrue(element(app, "checkPayslip").waitForExistence(timeout: 5))
+        element(app, "checkPayslip").tap()
+        let manual = element(app, "payslipManual")
+        XCTAssertTrue(manual.waitForExistence(timeout: 5))
+        manual.tap()
+        let rate = element(app, "payslip-hourlyRate")
+        XCTAssertTrue(rate.waitForExistence(timeout: 5))
+        rate.tap()
+        rate.typeText("40")
+        attachScreenshot(named: "47-payslip-entry")
+        let compare = element(app, "payslipCompare")
+        for _ in 0..<8 where !(compare.exists && compare.isHittable) { app.swipeUp() }
+        compare.tap()
+        XCTAssertTrue(element(app, "payslipAgainst").waitForExistence(timeout: 5), "ставка 40 ниже 45 у Netto")
+        attachScreenshot(named: "48-payslip-result")
+    }
+
     /// Отчёт открывается внутри Netto (PDF и таблица), «Экспорт» — из просмотра.
     func testReportOpensInApp() {
         let app = launch("active", extra: [])

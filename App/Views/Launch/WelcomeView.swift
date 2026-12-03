@@ -55,9 +55,9 @@ struct WelcomeView: View {
     private var checkFeature: Feature {
         country == .israel
             ? Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: L("Проверка тлуша"),
-                      text: L("Скоро: нейросеть сверит тлуш и отчёт часов с расчётом и найдёт недоплату"))
-            : Feature(icon: "doc.text.magnifyingglass", color: Palette.rest, title: L("Проверка расчётного листа"),
-                      text: L("Скоро: нейросеть сверит расчётный лист с расчётом и найдёт недоплату"))
+                      text: L("Сверит тлуш и отчёт часов с расчётом Netto и покажет, где недоплатили"))
+            : Feature(icon: "list.bullet.clipboard", color: Palette.rest, title: L("Сверка с отчётом часов"),
+                      text: L("Сверит отчёт часов работодателя с твоими сменами и покажет, каких часов в нём нет"))
     }
 
     private var currentMonth: YearMonth { model.calendar.yearMonth(Date()) }

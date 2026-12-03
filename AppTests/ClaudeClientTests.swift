@@ -107,6 +107,36 @@ final class ClaudeClientTests: XCTestCase {
         XCTAssertEqual(found.shifts, [ImportedShift(date: "2026-11-12", start: "08:00", end: "17:00", breakMinutes: 30)])
     }
 
+    /// Проверка тлуша: свой запрос со схемой строк тлуша; ответ, где всё null, читается; не тлуш — понятная ошибка.
+    func testPayslipCheckRequestAndAnswer() throws {
+        let body = try object(ClaudeClient.payslipBody(.pdf(Data("%PDF-1.4".utf8))))
+        XCTAssertEqual(try firstBlock(body)["type"] as? String, "document")
+        let format = try XCTUnwrap((body["output_config"] as? [String: Any])?["format"] as? [String: Any])
+        let schema = try XCTUnwrap(format["schema"] as? [String: Any])
+        XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
+        let required = try XCTUnwrap(schema["required"] as? [String])
+        for key in ["month", "hours_125", "hours_rest", "income_tax", "pension", "net"] {
+            XCTAssertTrue(required.contains(key), key)
+        }
+        var answer = Dictionary(uniqueKeysWithValues: required.map { ($0, NSNull() as Any) })
+        answer["document_kind"] = "payslip"
+        answer["notes"] = ["Есть строка הבראה"]
+        answer["hours_125"] = 10
+        func response(_ inner: [String: Any]) throws -> Data {
+            let text = try XCTUnwrap(String(data: JSONSerialization.data(withJSONObject: inner), encoding: .utf8))
+            return try JSONSerialization.data(withJSONObject: ["stop_reason": "end_turn",
+                                                               "content": [["type": "text", "text": text]]])
+        }
+        let figures = try ClaudeClient.payslipFigures(from: response(answer))
+        XCTAssertEqual(figures.hours125, 10)
+        XCTAssertNil(figures.gross)
+        XCTAssertEqual(figures.notes, ["Есть строка הבראה"])
+        answer["document_kind"] = "other"
+        XCTAssertThrowsError(try ClaudeClient.payslipFigures(from: response(answer))) {
+            XCTAssertEqual($0 as? ClaudeError, .wrongDocument)
+        }
+    }
+
     func testTableFileIsReadAsText() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("shifts-\(UUID().uuidString).csv")
         try "12.11.2026;08:00;17:00".write(to: url, atomically: true, encoding: .utf8)

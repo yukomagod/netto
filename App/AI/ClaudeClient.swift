@@ -87,6 +87,13 @@ enum ClaudeClient {
         return try shifts(from: data)
     }
 
+    /// Тлуш → его строки для проверки против расчёта Netto.
+    static func readPayslip(_ document: DocumentPayload, key: String?,
+                            session: URLSession = .shared) async throws -> PayslipFigures {
+        let data = try await send(payslipBody(document), size: document.size, key: key, session: session)
+        return try payslipFigures(from: data)
+    }
+
     private static func send(_ body: Data, size: Int, key: String?, session: URLSession) async throws -> Data {
         guard let key, !key.isEmpty else { throw ClaudeError.noKey }
         guard size <= maxBytes else { throw ClaudeError.tooLarge }
@@ -127,6 +134,10 @@ enum ClaudeClient {
                            calendar: IsraelCalendar = .shared) throws -> Data {
         try body(document, system: shiftsSystemPrompt,
                  instruction: shiftsInstruction(today: today, country: country, calendar: calendar), schema: shiftsSchema)
+    }
+
+    static func payslipBody(_ document: DocumentPayload) throws -> Data {
+        try body(document, system: systemPrompt, instruction: payslipInstruction, schema: payslipSchema)
     }
 
     private static func body(_ document: DocumentPayload, system: String, instruction: String,
@@ -184,6 +195,17 @@ enum ClaudeClient {
             throw ClaudeError.unreadable
         }
         return found
+    }
+
+    static func payslipFigures(from data: Data) throws -> PayslipFigures {
+        let text = try answerText(from: data)
+        guard let figures = try? JSONDecoder().decode(PayslipFigures.self, from: Data(text.utf8)) else {
+            throw ClaudeError.unreadable
+        }
+        if figures.documentKind == "other" {
+            throw ClaudeError.wrongDocument
+        }
+        return figures
     }
 
     static func error(status: Int) -> ClaudeError? {
@@ -251,6 +273,46 @@ enum ClaudeClient {
             document_kind: "contract", or "other" if this is not an employment contract.
             """
         }
+    }
+
+    /// Строки тлуша для проверки: только напечатанное за этот месяц, часы — десятичными часами.
+    static var payslipInstruction: String {
+        """
+        This should be a payslip. Copy these lines as printed for the salary month; null if the line is absent:
+        - month: the salary month (חודש שכר), YYYY-MM.
+        - hourly_rate: the hourly rate (תעריף שעה / ערך שעה).
+        - hours_100: hours paid at 100% (שעות רגילות / 100%), including any top-up to a minimum shift (השלמה).
+        - hours_125 and hours_150: weekday overtime hours (שעות נוספות) at 125% and at 150%.
+        - hours_rest: all hours on Shabbat and holidays together (שעות שבת / חג at 150%, 175% and 200%).
+        - travel: the travel payment (נסיעות / החזר הוצאות נסיעה).
+        - vacation_pay, sick_pay, holiday_pay: pay for vacation days (דמי חופשה / חופשה), sick days (דמי מחלה / מחלה) and holidays (דמי חגים / חג).
+        - gross: total gross pay (סה"כ ברוטו / סה"כ תשלומים).
+        - income_tax (מס הכנסה), bituach_leumi (ביטוח לאומי), health (מס בריאות / ביטוח בריאות): the employee deductions.
+        - pension: the employee pension deduction (תגמולי עובד / פנסיה / קופת גמל), not the employer's part.
+        - net: the net salary (שכר נטו); if only the net to pay (נטו לתשלום) is printed, use it.
+        Hours are decimal hours: 8:30 is 8.5. Amounts are for this month, not year-to-date totals (מצטבר).
+        - notes: up to 5 short notes in \(notesLanguage): payments and deductions this list does not cover (recovery pay הבראה, bonuses, loans) and anything unreadable.
+        document_kind: "payslip", or "other" if this is not a payslip.
+        """
+    }
+
+    static var payslipSchema: [String: Any] {
+        let number: [String: Any] = ["anyOf": [["type": "number"], ["type": "null"]]]
+        var properties: [String: Any] = [
+            "document_kind": ["type": "string", "enum": ["payslip", "other"]],
+            "month": ["anyOf": [["type": "string"], ["type": "null"]]],
+            "notes": ["type": "array", "items": ["type": "string"]]
+        ]
+        for key in ["hourly_rate", "hours_100", "hours_125", "hours_150", "hours_rest", "travel", "vacation_pay",
+                    "sick_pay", "holiday_pay", "gross", "income_tax", "bituach_leumi", "health", "pension", "net"] {
+            properties[key] = number
+        }
+        return [
+            "type": "object",
+            "properties": properties,
+            "required": properties.keys.sorted(),
+            "additionalProperties": false
+        ]
     }
 
     static let shiftsSystemPrompt = """

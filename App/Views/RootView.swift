@@ -43,7 +43,7 @@ struct RootView: View {
                     PayView()
                         .tabItem { Label(L10n.language == .ruIsrael ? "Маскорет" : L("Зарплата"), systemImage: "banknote") }
                         .tag(AppTab.pay)
-                    CheckPlaceholderView()
+                    CheckView()
                         .tabItem { Label(L("Проверка"), systemImage: "doc.text.magnifyingglass") }
                         .tag(AppTab.check)
                     SettingsView()
@@ -107,24 +107,3 @@ struct RootView: View {
     }
 }
 
-/// Раздел «Проверка» появится в следующей версии (план 3).
-struct CheckPlaceholderView: View {
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 14) {
-                Image(systemName: "doc.text.magnifyingglass")
-                    .font(.system(size: 48))
-                    .foregroundStyle(Palette.base)
-                Text(L("Проверка тлуша и отчёта часов"))
-                    .font(.title3.bold())
-                Text(L("Скоро: загрузишь PDF или фото, Claude прочитает, а Netto сверит с расчётом и покажет, где недоплатили."))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 32)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle(L("Проверка"))
-        }
-    }
-}
