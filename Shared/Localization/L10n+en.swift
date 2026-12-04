@@ -680,7 +680,6 @@ extension L10n {
         "В копии идёт смена: начата %@ в %@. После восстановления она продолжит идти.": "The backup has a running shift: started %@ at %@. After the restore it will keep running.",
         "Точно удалить смену?": "Delete this shift?",
         "Резервная копия": "Backup",
-        "В копии — смены, правила, налоги, настройки, поездки и доплаты. Ключ Claude в неё не попадает. Сохрани файл в «Файлы» или iCloud Drive: сам Netto в iCloud ничего не отправляет.": "The backup holds shifts, rules, taxes, settings, trips and extras. The Claude key is not included. Save the file to Files or iCloud Drive: Netto itself sends nothing to iCloud.",
         "Данные восстановлены из копии.": "Data restored from the backup.",
         "Не получилось восстановить: %@. Данные не тронуты.": "Could not restore: %@. Your data was not changed.",
         "Бонус": "Bonus",
@@ -852,6 +851,19 @@ extension L10n {
         "Дней за %@-й год работы": "Days for work year %@",
         "Платят раз в год, обычно с июня по сентябрь, отдельной строкой в тлуше. Почасовым — по доле ставки: средние часы в месяц за последний год (сколько его есть в Netto) ÷ 182.": "Paid once a year, usually June to September, as a separate payslip line. Hourly workers get a share by their hours: average hours per month over the last year (as much of it as Netto has) ÷ 182.",
         "из": "of",
-        "Импорт смен": "Import shifts"
+        "Импорт смен": "Import shifts",
+        "Автокопия в iCloud Drive": "Automatic copy to iCloud Drive",
+        "Папка": "Folder",
+        "Последняя копия": "Last copy",
+        "ещё не было": "none yet",
+        "Сделать копию сейчас": "Make a copy now",
+        "Сменить папку": "Change folder",
+        "Выключить автокопию": "Turn off automatic copy",
+        "Выбрать папку для автокопии": "Choose a folder for automatic copies",
+        "Выбери папку в iCloud Drive, например «Netto»: когда выходишь из приложения после изменений, Netto сам кладёт туда копию, а iCloud уносит её в облако. Хранятся последние 30 копий; вернуть данные — «Восстановить из копии» выше.": "Choose a folder in iCloud Drive, such as “Netto”: when you leave the app after changes, Netto puts a copy there by itself and iCloud takes it to the cloud. The last 30 copies are kept; to bring the data back, use “Restore from a copy” above.",
+        "Не получилось открыть папку: %@": "Couldn't open the folder: %@",
+        "Не получилось сохранить автокопию: %@": "Couldn't save the automatic copy: %@",
+        "Папка автокопии недоступна — выбери её заново.": "The automatic copy folder isn't available — choose it again.",
+        "В копии — смены, правила, налоги, настройки, поездки и доплаты. Ключ Claude в неё не попадает. Сохрани файл в «Файлы» или iCloud Drive — или включи автокопию ниже.": "The copy has your shifts, rules, taxes, settings, trips and extras. The Claude key is not included. Save the file to Files or iCloud Drive — or turn on the automatic copy below."
     ]
 }

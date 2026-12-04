@@ -160,7 +160,7 @@ struct BackupSection: View {
         } header: {
             Text(L("Резервная копия"))
         } footer: {
-            Text(L("В копии — смены, правила, налоги, настройки, поездки и доплаты. Ключ Claude в неё не попадает. Сохрани файл в «Файлы» или iCloud Drive: сам Netto в iCloud ничего не отправляет."))
+            Text(L("В копии — смены, правила, налоги, настройки, поездки и доплаты. Ключ Claude в неё не попадает. Сохрани файл в «Файлы» или iCloud Drive — или включи автокопию ниже."))
         }
         .sensoryFeedback(.impact(weight: .light), trigger: confirm.armed)
     }

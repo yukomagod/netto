@@ -33,11 +33,15 @@ struct NettoApp: App {
                 AppModel.shared.flush()
                 // Копии «Открыть в Netto», если какие-то остались, не должны храниться и попадать в бэкап.
                 DocumentLoader.purgeInbox()
+                // Автокопия в папку iCloud Drive — если данные менялись после прошлой.
+                AutoBackupService.shared.backUpIfDue(AppModel.shared.makeBackup(), now: Date())
             case .active:
                 Task { await LiveActivityController.shared.appBecameActive(model: AppModel.shared) }
                 SigningMonitor.shared.scheduleReminder(using: NotificationScheduler.shared)
                 AppIconSwitcher.sync(AppModel.shared)
                 if options.demoScenario == nil {
+                    // Изменения, не попавшие в автокопию (приложение закрыли раньше), — в копию сейчас.
+                    AutoBackupService.shared.backUpIfDue(AppModel.shared.makeBackup(), now: Date())
                     // Поездки, записанные без сети, — досчитать км от дома; городам — узнать названия.
                     Task {
                         await TripTracker.shared.refinePending()

@@ -27,6 +27,8 @@ final class AppModel {
     /// Номер изменения данных: растёт при каждой правке. Расчёты «вживую» по нему видят, что данные
     /// поменялись, не сравнивая их целиком каждую секунду.
     @ObservationIgnored private(set) var revision = 0
+    /// Номер изменения, уже сохранённого на диск: автокопии нужны только после настоящих правок.
+    @ObservationIgnored private var savedRevision = 0
 
     /// `preferredLanguages` — языки телефона: первый запуск (данных нет) открывается на первом из них,
     /// который есть в Netto. Сохранённые данные остаются на своём языке.
@@ -355,6 +357,10 @@ final class AppModel {
         saveTask = nil
         do {
             try store.save(data)
+            if savedRevision != revision {
+                savedRevision = revision
+                AutoBackupService.shared.markChanged(at: clock.now)
+            }
         } catch {
             storageProblem = L("Не получилось сохранить изменения: %@", error.localizedDescription)
         }

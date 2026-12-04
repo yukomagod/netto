@@ -37,6 +37,7 @@ struct SettingsView: View {
                 reminderSection
                 taxSection
                 BackupSection()
+                AutoBackupSection()
                 signingSection
                 aboutSection
             }
