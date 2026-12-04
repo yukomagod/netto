@@ -89,6 +89,8 @@ struct TripsView: View {
     /// Старт, «Закончить», «Отменить без записи», «Поехать» — подтверждаются вторым нажатием на ту же кнопку.
     @State private var confirm = ConfirmState()
     @State private var editing: Trip?
+    /// Смахнули «Удалить» у поездки — сначала вопрос.
+    @State private var deletingTrip: Trip?
     @State private var destination = ""
     @State private var estimate: Estimate?
     @State private var estimateError: String?
@@ -482,15 +484,26 @@ struct TripsView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("tripRow")
-            }
-            .onDelete { offsets in
-                offsets.map { trips[$0].id }.forEach { model.deleteTrip($0) }
+                .swipeActions {
+                    Button { deletingTrip = trip } label: {
+                        Label(L("Удалить"), systemImage: "trash")
+                    }
+                    .tint(.red)
+                }
             }
             if trips.isEmpty {
                 Text(L("Поездок в этом месяце нет.")).foregroundStyle(.secondary)
             }
         } header: {
             Text(L("Поездки месяца"))
+        }
+        .confirmationDialog(L("Удалить поездку?"), isPresented: Binding(get: { deletingTrip != nil },
+                                                                       set: { if !$0 { deletingTrip = nil } }),
+                            titleVisibility: .visible, presenting: deletingTrip) { trip in
+            Button(L("Удалить"), role: .destructive) { model.deleteTrip(trip.id) }
+            Button(L("Отмена"), role: .cancel) {}
+        } message: { trip in
+            Text(verbatim: Fmt.day(trip.start) + ", " + Fmt.time(trip.start))
         }
     }
 }
@@ -532,6 +545,7 @@ struct TripEditSheet: View {
     @State private var kmIsHome = false
     @State private var loaded = false
     @State private var newPlace: TripPlace?
+    @State private var confirm = ConfirmState()
 
     init(trip: Trip) {
         _trip = State(initialValue: trip)
@@ -569,10 +583,12 @@ struct TripEditSheet: View {
                     }
                 }
                 Section {
-                    Button(L("Удалить поездку"), role: .destructive) {
+                    Button(confirm.isArmed("delete") ? L("Точно удалить поездку?") : L("Удалить поездку")) {
+                        guard confirm.confirm("delete") else { return }
                         model.deleteTrip(trip.id)
                         dismiss()
                     }
+                    .foregroundStyle(confirm.isArmed("delete") ? Palette.ot1 : Color.red)
                 }
             }
             .navigationTitle(Fmt.day(trip.start))

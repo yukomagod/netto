@@ -32,6 +32,16 @@ enum LiveActivityPlan {
             rateColor: PayColors.hex(status.current ?? .base))
     }
 
+    /// Сколько «Точно закончить?» на плашке ждёт второго нажатия.
+    static let endConfirmWindow: TimeInterval = 8
+
+    /// Второе нажатие «Закончить» на плашке — в течение `endConfirmWindow` после первого.
+    static func endConfirmed(armedAt: Date?, now: Date) -> Bool {
+        guard let armedAt else { return false }
+        let elapsed = now.timeIntervalSince(armedAt)
+        return elapsed >= 0 && elapsed <= endConfirmWindow
+    }
+
     /// С 7 ч 30 мин плашка помечается устаревшей и показывает «Продлить».
     static func staleDate(activityStartedAt: Date) -> Date {
         activityStartedAt.addingTimeInterval(7.5 * 3600)

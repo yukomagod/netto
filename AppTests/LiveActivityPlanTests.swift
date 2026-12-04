@@ -39,6 +39,18 @@ final class LiveActivityPlanTests: XCTestCase {
         XCTAssertNil(state.pausedAt)
     }
 
+    /// «Закончить» на плашке — как в приложении: первое нажатие спрашивает «Точно закончить?», второе в течение
+    /// 8 секунд заканчивает; позже — спрашивает снова. Любое обновление плашки вопрос снимает.
+    func testEndOnTheLockScreenAsksFirst() {
+        let now = c.date(2026, 12, 4, 17, 0)
+        XCTAssertFalse(LiveActivityPlan.endConfirmed(armedAt: nil, now: now), "первое нажатие")
+        XCTAssertTrue(LiveActivityPlan.endConfirmed(armedAt: now.addingTimeInterval(-3), now: now), "второе — через 3 с")
+        XCTAssertFalse(LiveActivityPlan.endConfirmed(armedAt: now.addingTimeInterval(-9), now: now), "через 9 с — заново")
+        let shift = Shift(start: c.date(2026, 12, 4, 8, 0), end: nil, source: .timer)
+        XCTAssertNil(LiveActivityPlan.contentState(for: shift, among: [shift], rules: JobRules(hourlyRate: 45), now: now)
+            .endArmedAt)
+    }
+
     func testStaleDate() {
         XCTAssertEqual(LiveActivityPlan.staleDate(activityStartedAt: c.date(2026, 11, 12, 8, 0)),
                        c.date(2026, 11, 12, 15, 30))

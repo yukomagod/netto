@@ -15,6 +15,8 @@ struct SettingsView: View {
     @State private var hasKey = false
     @State private var newKey = ""
     @State private var pendingCountry: Country?
+    /// Удалить ключ, убрать уровень — второе нажатие подтверждает.
+    @State private var confirm = ConfirmState()
 
     init() {}
 
@@ -202,10 +204,13 @@ struct SettingsView: View {
         Section {
             if hasKey {
                 LabeledContent(L("Ключ"), value: L("сохранён"))
-                Button(L("Удалить ключ"), role: .destructive) {
+                Button(confirm.isArmed("deleteKey") ? L("Точно удалить ключ?") : L("Удалить ключ")) {
+                    guard confirm.confirm("deleteKey") else { return }
                     KeychainStore.delete()
                     hasKey = false
                 }
+                .foregroundStyle(confirm.isArmed("deleteKey") ? Palette.ot1 : Color.red)
+                .accessibilityIdentifier("deleteKeyButton")
             } else {
                 SecureField(L("Вставь ключ (sk-ant-…)"), text: $newKey)
                     .textInputAutocapitalization(.never)
@@ -279,7 +284,11 @@ struct SettingsView: View {
                 }
             }
             if !job.overtimeTiers.isEmpty {
-                Button(L("Убрать последний уровень"), role: .destructive) { job.overtimeTiers.removeLast() }
+                Button(confirm.isArmed("removeTier") ? L("Точно убрать уровень?") : L("Убрать последний уровень")) {
+                    guard confirm.confirm("removeTier"), !job.overtimeTiers.isEmpty else { return }
+                    job.overtimeTiers.removeLast()
+                }
+                .foregroundStyle(confirm.isArmed("removeTier") ? Palette.ot1 : Color.red)
             }
             if country == .israel {
                 Toggle(L("Ночью норма 7 ч"), isOn: $job.nightRule)

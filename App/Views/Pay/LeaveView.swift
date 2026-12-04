@@ -6,6 +6,8 @@ struct LeaveView: View {
     @Environment(AppModel.self) private var model
     @State private var fact: String?
     @State private var marking = false
+    /// «Убрать остатки» — второе нажатие подтверждает.
+    @State private var confirm = ConfirmState()
 
     var body: some View {
         let summary = LeaveCalculator.summary(data: model.data, now: model.clock.now, calendar: model.calendar)
@@ -119,7 +121,11 @@ struct LeaveView: View {
                     Spacer()
                     NumberField("0", value: openingSick).frame(maxWidth: 110)
                 }
-                Button(L("Убрать остатки"), role: .destructive) { setOpening(nil) }
+                Button(confirm.isArmed("removeOpening") ? L("Точно убрать остатки?") : L("Убрать остатки")) {
+                    guard confirm.confirm("removeOpening") else { return }
+                    setOpening(nil)
+                }
+                .foregroundStyle(confirm.isArmed("removeOpening") ? Palette.ot1 : Color.red)
             } else {
                 if s.historyMissing {
                     Text(s.dataFrom.map { L("Смены в Netto — только с %@. Что набралось раньше, Netto не знает: остатки ниже меньше настоящих.", Fmt.fullDay($0)) }

@@ -11,6 +11,8 @@ struct TripSettingsView: View {
     @State private var homeStatus: String?
     @State private var findingHome = false
     @State private var editingPlace: TripPlace?
+    /// Смахнули «Удалить» у места — сначала вопрос.
+    @State private var deletingPlace: TripPlace?
 
     private var symbol: String { model.data.job.jurisdiction.symbol }
 
@@ -138,8 +140,13 @@ struct TripSettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .swipeActions {
+                    Button { deletingPlace = place } label: {
+                        Label(L("Удалить"), systemImage: "trash")
+                    }
+                    .tint(.red)
+                }
             }
-            .onDelete { settings.places.remove(atOffsets: $0) }
             Button {
                 editingPlace = TripPlace(name: "")
             } label: {
@@ -152,6 +159,14 @@ struct TripSettingsView: View {
             Text(settings.places.isEmpty
                  ? L("Например: «Склад» — 70 %@, «Офис в центре» — 90 %@. Место без цены считается по км.", symbol, symbol)
                  : L("Поездка, которая кончилась в городе из списка или рядом с адресом (до 300 м), стоит цену места."))
+        }
+        .confirmationDialog(L("Удалить место?"), isPresented: Binding(get: { deletingPlace != nil },
+                                                                     set: { if !$0 { deletingPlace = nil } }),
+                            titleVisibility: .visible, presenting: deletingPlace) { place in
+            Button(L("Удалить"), role: .destructive) { settings.places.removeAll { $0.id == place.id } }
+            Button(L("Отмена"), role: .cancel) {}
+        } message: { place in
+            Text(verbatim: place.name)
         }
     }
 

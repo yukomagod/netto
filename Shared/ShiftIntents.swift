@@ -39,6 +39,20 @@ struct EndShiftIntent: LiveActivityIntent {
     }
 }
 
+/// «Закончить» на плашке: первое нажатие спрашивает «Точно закончить?», второе в течение 8 с заканчивает смену —
+/// как кнопка в приложении. В «Командах» — `EndShiftIntent`, без вопроса.
+struct EndShiftOnPlateIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Закончить смену с плашки"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        #if !WIDGET_EXTENSION
+        await ShiftActions.endShiftAsking()
+        #endif
+        return .result()
+    }
+}
+
 struct ExtendActivityIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Продлить таймер"
 
@@ -84,6 +98,17 @@ enum ShiftActions {
         AppModel.shared.endShift()
         AppModel.shared.flush()
         await LiveActivityController.shared.sync(model: AppModel.shared)
+    }
+
+    /// С плашки: первое нажатие — вопрос на кнопке, второе (в течение `LiveActivityPlan.endConfirmWindow`) — конец смены.
+    static func endShiftAsking() async {
+        AppModel.bootstrap()
+        let now = Date()
+        guard LiveActivityPlan.endConfirmed(armedAt: LiveActivityController.shared.endArmedAt, now: now) else {
+            await LiveActivityController.shared.armEnd(at: now)
+            return
+        }
+        await endShift()
     }
 
     static func extend() async {

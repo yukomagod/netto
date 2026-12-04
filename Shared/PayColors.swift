@@ -5,6 +5,8 @@ import NettoCore
 /// синий — обычные часы, янтарный — первая переработка, оранжевый — вторая, фиолетовый — шабат и праздники…
 enum PayColors {
     static let blue = color(hex(.base))
+    /// Кнопка ждёт второго нажатия («Точно закончить?») — как в приложении.
+    static let armed = color(hex(.ot125))
 
     static func hex(_ category: PayCategory) -> UInt32 {
         switch category {

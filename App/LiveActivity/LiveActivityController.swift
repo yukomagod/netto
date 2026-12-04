@@ -23,6 +23,26 @@ final class LiveActivityController {
         Activity<ShiftActivityAttributes>.activities.first { $0.activityState == .active || $0.activityState == .stale }
     }
 
+    /// Когда на плашке первый раз нажали «Закончить»; nil — не нажимали (или вопрос уже снят).
+    var endArmedAt: Date? {
+        current?.content.state.endArmedAt
+    }
+
+    /// Первое нажатие «Закончить» на плашке: кнопка спрашивает «Точно закончить?», через окно — снова «Закончить».
+    func armEnd(at date: Date) async {
+        guard let activity = current else { return }
+        var state = activity.content.state
+        state.endArmedAt = date
+        await activity.update(ActivityContent(state: state, staleDate: activity.content.staleDate))
+        Task {
+            try? await Task.sleep(for: .seconds(LiveActivityPlan.endConfirmWindow))
+            guard let activity = self.current, activity.content.state.endArmedAt == date else { return }
+            var calm = activity.content.state
+            calm.endArmedAt = nil
+            await activity.update(ActivityContent(state: calm, staleDate: activity.content.staleDate))
+        }
+    }
+
     /// Для кнопок внутри приложения: обновить, не дожидаясь.
     func syncSoon(model: AppModel) {
         Task { await sync(model: model) }

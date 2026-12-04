@@ -864,6 +864,16 @@ extension L10n {
         "Не получилось открыть папку: %@": "Couldn't open the folder: %@",
         "Не получилось сохранить автокопию: %@": "Couldn't save the automatic copy: %@",
         "Папка автокопии недоступна — выбери её заново.": "The automatic copy folder isn't available — choose it again.",
-        "В копии — смены, правила, налоги, настройки, поездки и доплаты. Ключ Claude в неё не попадает. Сохрани файл в «Файлы» или iCloud Drive — или включи автокопию ниже.": "The copy has your shifts, rules, taxes, settings, trips and extras. The Claude key is not included. Save the file to Files or iCloud Drive — or turn on the automatic copy below."
+        "В копии — смены, правила, налоги, настройки, поездки и доплаты. Ключ Claude в неё не попадает. Сохрани файл в «Файлы» или iCloud Drive — или включи автокопию ниже.": "The copy has your shifts, rules, taxes, settings, trips and extras. The Claude key is not included. Save the file to Files or iCloud Drive — or turn on the automatic copy below.",
+        "Удалить смену?": "Delete this shift?",
+        "Удалить отметку?": "Delete this mark?",
+        "Удалить доплату?": "Delete this extra?",
+        "Удалить поездку?": "Delete this trip?",
+        "Удалить место?": "Delete this place?",
+        "Точно удалить ключ?": "Really delete the key?",
+        "Точно убрать уровень?": "Really remove the level?",
+        "Точно удалить поездку?": "Really delete the trip?",
+        "Точно убрать остатки?": "Really remove the balances?",
+        "Точно выключить автокопию?": "Really turn off the automatic copy?"
     ]
 }

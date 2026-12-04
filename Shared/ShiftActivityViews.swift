@@ -74,13 +74,15 @@ struct ShiftLockScreenView: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(.gray)
-                Button(intent: EndShiftIntent()) {
-                    Text(L("Закончить"))
+                Button(intent: EndShiftOnPlateIntent()) {
+                    Text(state.endArmedAt == nil ? L("Закончить") : L("Точно закончить?"))
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(PayColors.blue)
+                .tint(state.endArmedAt == nil ? PayColors.blue : PayColors.armed)
                 if isStale {
                     Button(intent: ExtendActivityIntent()) {
                         Image(systemName: "arrow.clockwise")

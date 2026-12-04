@@ -21,6 +21,8 @@ struct ShiftActivityAttributes: ActivityAttributes {
         /// Цвет ставки идущей минуты, как на «Сегодня» (`PayColors`): синий — 100%, янтарный — 125%…
         /// nil — плашка из старой версии.
         var rateColor: UInt32?
+        /// Когда на плашке первый раз нажали «Закончить»: кнопка спрашивает «Точно закончить?».
+        var endArmedAt: Date?
     }
 
     var jobName: String

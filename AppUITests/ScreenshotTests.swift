@@ -432,6 +432,21 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "48-payslip-result")
     }
 
+    /// Удаление смахиванием сначала спрашивает «Удалить смену?»; «Отмена» оставляет смену на месте.
+    func testSwipeDeleteAsksFirst() {
+        let app = launch("active", extra: [])
+        openTab(app, 1)
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'shiftRow-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        let id = row.identifier
+        row.swipeLeft()
+        app.buttons["Удалить"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Удалить смену?"].waitForExistence(timeout: 5), "спрашивает перед удалением")
+        attachScreenshot(named: "49-delete-asks")
+        app.buttons["Отмена"].firstMatch.tap()
+        XCTAssertTrue(element(app, id).waitForExistence(timeout: 5), "после «Отмена» смена на месте")
+    }
+
     /// Отчёт открывается внутри Netto (PDF и таблица), «Экспорт» — из просмотра.
     func testReportOpensInApp() {
         let app = launch("active", extra: [])

@@ -98,10 +98,13 @@ struct ShiftLiveActivity: Widget {
                             Text(context.state.pausedAt == nil ? L("Перерыв") : L("Вернуться")).frame(maxWidth: .infinity)
                         }
                         .tint(.gray)
-                        Button(intent: EndShiftIntent()) {
-                            Text(L("Закончить")).frame(maxWidth: .infinity)
+                        Button(intent: EndShiftOnPlateIntent()) {
+                            Text(context.state.endArmedAt == nil ? L("Закончить") : L("Точно закончить?"))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity)
                         }
-                        .tint(PayColors.blue)
+                        .tint(context.state.endArmedAt == nil ? PayColors.blue : PayColors.armed)
                     }
                     .languageEnvironment()
                 }

@@ -7,6 +7,8 @@ struct AutoBackupSection: View {
     @Environment(AppModel.self) private var model
     @State private var choosing = false
     @State private var folderError: String?
+    /// «Выключить автокопию» — второе нажатие подтверждает.
+    @State private var confirm = ConfirmState()
     private var auto: AutoBackupService { AutoBackupService.shared }
 
     var body: some View {
@@ -28,9 +30,11 @@ struct AutoBackupSection: View {
                 } label: {
                     Label(L("Сменить папку"), systemImage: "folder")
                 }
-                Button(L("Выключить автокопию"), role: .destructive) {
+                Button(confirm.isArmed("turnOff") ? L("Точно выключить автокопию?") : L("Выключить автокопию")) {
+                    guard confirm.confirm("turnOff") else { return }
                     auto.turnOff()
                 }
+                .foregroundStyle(confirm.isArmed("turnOff") ? Palette.ot1 : Color.red)
             } else {
                 Button {
                     choosing = true

@@ -5,6 +5,8 @@ import NettoCore
 struct PayView: View {
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
+    /// Смахнули «Удалить» у доплаты — сначала вопрос.
+    @State private var deletingExtra: MonthExtra?
     /// Открытые правила из «Законов и ставок» (по кнопке «Правило →»).
     @State private var path: [String] = []
     /// Отчёт, открытый в просмотре внутри Netto.
@@ -179,10 +181,11 @@ struct PayView: View {
                     ExtraRow(extra: extra, showPension: showPension)
                 }
                 .accessibilityIdentifier("extraRow")
-            }
-            .onDelete { offsets in
-                for index in offsets where extras.indices.contains(index) {
-                    model.deleteExtra(extras[index].id)
+                .swipeActions {
+                    Button { deletingExtra = extra } label: {
+                        Label(L("Удалить"), systemImage: "trash")
+                    }
+                    .tint(.red)
                 }
             }
             Button {
@@ -195,6 +198,14 @@ struct PayView: View {
             Text(L("Доплаты"))
         } footer: {
             Text(L("Бонус, чаевые или разовая доплата за этот месяц. Они входят в брутто; в налог и в пенсию — как отметишь."))
+        }
+        .confirmationDialog(L("Удалить доплату?"), isPresented: Binding(get: { deletingExtra != nil },
+                                                                       set: { if !$0 { deletingExtra = nil } }),
+                            titleVisibility: .visible, presenting: deletingExtra) { extra in
+            Button(L("Удалить"), role: .destructive) { model.deleteExtra(extra.id) }
+            Button(L("Отмена"), role: .cancel) {}
+        } message: { extra in
+            Text(verbatim: extra.displayTitle + " · " + Fmt.money(extra.amount))
         }
     }
 

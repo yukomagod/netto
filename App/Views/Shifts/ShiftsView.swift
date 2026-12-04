@@ -10,6 +10,9 @@ struct ShiftsView: View {
     @State private var editing: EditRequest?
     @State private var importing = false
     @State private var markingAbsence = false
+    /// Смахнули «Удалить» — сначала вопрос.
+    @State private var deletingShift: Shift?
+    @State private var deletingAbsence: Absence?
 
     init() {}
 
@@ -86,24 +89,42 @@ struct ShiftsView: View {
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("shiftRow-\(shift.id.uuidString)")
                             .swipeActions {
-                                Button(role: .destructive) { model.delete(shift.id) } label: {
+                                Button { deletingShift = shift } label: {
                                     Label(L("Удалить"), systemImage: "trash")
                                 }
+                                .tint(.red)
                             }
                         }
                         ForEach(group.absences) { absence in
                             AbsenceRow(absence: absence)
                                 .accessibilityIdentifier("absenceRow")
                                 .swipeActions {
-                                    Button(role: .destructive) { model.deleteAbsence(absence.id) } label: {
+                                    Button { deletingAbsence = absence } label: {
                                         Label(L("Удалить"), systemImage: "trash")
                                     }
+                                    .tint(.red)
                                 }
                         }
                     }
                 }
             }
             .navigationTitle(L("Смены"))
+            .confirmationDialog(L("Удалить смену?"), isPresented: Binding(get: { deletingShift != nil },
+                                                                         set: { if !$0 { deletingShift = nil } }),
+                                titleVisibility: .visible, presenting: deletingShift) { shift in
+                Button(L("Удалить"), role: .destructive) { model.delete(shift.id) }
+                Button(L("Отмена"), role: .cancel) {}
+            } message: { shift in
+                Text(verbatim: Fmt.day(shift.start) + ", " + Fmt.time(shift.start) + (shift.end.map { "–" + Fmt.time($0) } ?? ""))
+            }
+            .confirmationDialog(L("Удалить отметку?"), isPresented: Binding(get: { deletingAbsence != nil },
+                                                                           set: { if !$0 { deletingAbsence = nil } }),
+                                titleVisibility: .visible, presenting: deletingAbsence) { absence in
+                Button(L("Удалить"), role: .destructive) { model.deleteAbsence(absence.id) }
+                Button(L("Отмена"), role: .cancel) {}
+            } message: { absence in
+                Text(verbatim: (absence.kind == .vacation ? L("Отпуск") : L("Больничный")) + " · " + Fmt.day(absence.day))
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
