@@ -112,4 +112,15 @@ final class StoreTests: XCTestCase {
       "settings": {"currencyCode": "ILS", "onboardingDone": true}
     }
     """
+
+    /// Файл есть, но сейчас не открывается (телефон ещё не разблокирован после включения): это не «первый запуск»
+    /// и не «повреждён» — Netto его не трогает и не затирает.
+    func testFileThatCannotBeOpenedIsLocked() throws {
+        let store = JSONFileStore(directory: dir)
+        try store.save(sample(1))
+        let file = dir.appendingPathComponent("data.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        XCTAssertEqual(store.read(), .locked)
+    }
 }

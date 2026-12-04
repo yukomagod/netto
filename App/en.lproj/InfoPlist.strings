@@ -1,4 +1,4 @@
 /* Face ID permission */
 "NSFaceIDUsageDescription" = "Face ID unlocks Netto, so only you can see your pay and shifts.";
-"NSLocationWhenInUseUsageDescription" = "Netto counts the kilometres of a trip while it is running and finds your home address. Route points are never sent anywhere.";
+"NSLocationWhenInUseUsageDescription" = "Netto counts the kilometres of a trip while it is running and, when you ask, sets home where you are now. To get the road distance from home and the town where a trip ended, trip and home points go to Apple Maps — and nowhere else.";
 "trip" = "Precise location is needed to count the kilometres of a trip.";

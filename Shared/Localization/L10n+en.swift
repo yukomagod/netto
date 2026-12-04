@@ -874,6 +874,13 @@ extension L10n {
         "Точно убрать уровень?": "Really remove the level?",
         "Точно удалить поездку?": "Really delete the trip?",
         "Точно убрать остатки?": "Really remove the balances?",
-        "Точно выключить автокопию?": "Really turn off the automatic copy?"
+        "Точно выключить автокопию?": "Really turn off the automatic copy?",
+        "Данные Netto сейчас не открываются — так бывает, пока iPhone не разблокировали после включения. Ничего не потеряно и ничего не перезаписано: закрой Netto и открой снова.": "Netto can't open its data right now — this happens until the iPhone is unlocked after it was turned on. Nothing is lost and nothing is overwritten: close Netto and open it again.",
+        "Поездка не записана: GPS не дал ни одной точки — ни км, ни места в ней нет.": "Trip not saved: GPS gave no points — it has no km and no place.",
+        "Точно вернуть как по закону?": "Really reset to the law?",
+        "В этот день смена — он оплачен работой, не отпуском": "There's a shift this day — it's paid as work, not vacation",
+        "В этот день смена — он оплачен работой, не больничным": "There's a shift this day — it's paid as work, not sick leave",
+        "С %@ не считается": "Not counted since %@",
+        "С %@ записана другая смена — нажми «Закончить»": "Another shift is recorded from %@ — tap \"End\""
     ]
 }

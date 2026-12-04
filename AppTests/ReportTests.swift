@@ -115,4 +115,21 @@ final class ReportTests: XCTestCase {
         XCTAssertEqual(rows.first, ["Строка", "Часы", "Ставка", "Процент", "Сумма"])
         XCTAssertEqual(rows.count, MonthReportCSV.text(result: result).components(separatedBy: "\n").count)
     }
+
+    /// Числа в CSV — без пробелов между разрядами: Excel и Numbers читают их как числа, а не как текст.
+    func testCSVNumbersHaveNoGroupSeparators() {
+        var data = AppData(job: JobRules(hourlyRate: 45))
+        data.shifts = (1...20).map { day in
+            Shift.manual(start: c.date(2026, 11, day, 8, 0), end: c.date(2026, 11, day, 17, 0), breakMinutes: 30)
+        }
+        let result = MonthCalculator.calculate(month: YearMonth(year: 2026, month: 11), data: data,
+                                               now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertGreaterThan(result.gross, 1000)
+        let gross = MonthReportCSV.text(result: result).components(separatedBy: "\n").first { $0.hasPrefix("Брутто;") }
+        let amount = gross?.components(separatedBy: ";").last ?? ""
+        XCTAssertFalse(amount.isEmpty)
+        for separator in [" ", "\u{00A0}", "\u{202F}", "."] {
+            XCTAssertFalse(amount.contains(separator), amount)
+        }
+    }
 }

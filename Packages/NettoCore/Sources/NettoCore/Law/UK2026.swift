@@ -40,16 +40,20 @@ public enum UK2026 {
     /// Код по умолчанию 2026/27 (личная льгота £12 570).
     public static let defaultCode = "1257L"
 
-    /// Код, который Netto умеет посчитать: число с буквой (1257L, 1100M, 0T), K-код (K475), BR, D0–D3, NT;
+    /// Код, который Netto умеет посчитать: число с буквой (1257L, 1100M, 0T), K-код (K475), BR, D0–D1 (в Шотландии и D2–D3), NT;
     /// с префиксом S или C и пометкой W1, M1 или X. Пробелы и регистр не важны.
-    public static func isValidCode(_ raw: String) -> Bool {
+    public static func isValidCode(_ raw: String, livesInScotland: Bool = false) -> Bool {
         var body = raw.uppercased().filter { !$0.isWhitespace }
-        if body.hasPrefix("S") || body.hasPrefix("C") { body.removeFirst() }
+        let welsh = body.hasPrefix("C")
+        let scottish = body.hasPrefix("S")
+        if scottish || welsh { body.removeFirst() }
         for marker in ["W1", "M1", "X"] where body.hasSuffix(marker) {
             body.removeLast(marker.count)
             break
         }
-        if ["NT", "BR", "D0", "D1", "D2", "D3"].contains(body) { return true }
+        if ["NT", "BR", "D0", "D1"].contains(body) { return true }
+        // D2 и D3 — ставки 45 % и 48 % только шотландской шкалы: с S или с «Живу в Шотландии».
+        if ["D2", "D3"].contains(body) { return scottish || (livesInScotland && !welsh) }
         func isNumber(_ text: Substring) -> Bool {
             !text.isEmpty && text.count <= 6 && text.allSatisfy { $0.isASCII && $0.isNumber }
         }
@@ -59,14 +63,14 @@ public enum UK2026 {
     }
 
     /// Код для расчёта: стёртый или непонятный — 1257L, чтобы не считать налог со всей суммы.
-    public static func effectiveCode(_ raw: String?) -> String {
+    public static func effectiveCode(_ raw: String?, livesInScotland: Bool = false) -> String {
         let code = (raw ?? "").uppercased().filter { !$0.isWhitespace }
-        return isValidCode(code) ? code : defaultCode
+        return isValidCode(code, livesInScotland: livesInScotland) ? code : defaultCode
     }
 
     public static func taxes(gross: Decimal, profile: TaxProfile) -> TaxResult {
         let pay = max(0, gross)
-        let code = effectiveCode(profile.ukTaxCode)
+        let code = effectiveCode(profile.ukTaxCode, livesInScotland: profile.ukScotland ?? false)
         let scotland = (profile.ukScotland ?? false) || code.hasPrefix("S")
         let tax = incomeTax(pay: pay, code: code, scotland: scotland)
 

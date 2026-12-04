@@ -14,6 +14,8 @@ struct PayslipCheckSheet: View {
     private let defaultMonth: YearMonth
     @State private var figures = PayslipFigures()
     @State private var step = Step.source
+    /// Чтение (Claude или на телефоне): закрыли лист — отменяется, чтобы не тратить ключ и не менять закрытый экран.
+    @State private var work: Task<Void, Never>?
     @State private var readByClaude = false
     @State private var photo: PhotosPickerItem?
     @State private var showFiles = false
@@ -94,9 +96,12 @@ struct PayslipCheckSheet: View {
                 }
             }
             .onChange(of: photo) { _, item in
-                Task { await loadPhoto(item) }
+                // Сброс выбора после загрузки (чтобы то же фото выбиралось снова) — не новый выбор: не отменять чтение.
+                guard let item else { return }
+                work?.cancel(); work = Task { await loadPhoto(item) }
             }
         }
+        .onDisappear { work?.cancel() }
     }
 
     // MARK: - Шаги
@@ -285,9 +290,11 @@ struct PayslipCheckSheet: View {
     }
 
     private func send(_ payload: DocumentPayload) {
+        guard !Task.isCancelled else { return }
         step = .reading
         error = nil
-        Task {
+        work?.cancel()
+        work = Task {
             do {
                 let found = try await ClaudeClient.readPayslip(payload, key: KeychainStore.load())
                 if Field.allCases.allSatisfy({ found[keyPath: $0.figure] == nil }) {

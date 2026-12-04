@@ -110,4 +110,40 @@ final class ImportedShiftTests: XCTestCase {
         XCTAssertEqual(decoded.shifts.first?.end, "16:36")
         XCTAssertEqual(decoded.notes.count, 1)
     }
+
+    /// Вход и выход дважды за день («08:00 12:00 12:30 17:00») — смена 08:00–17:00 с перерывом 30 мин; «всего» перед
+    /// перерывом не мешает найти перерыв.
+    func testInOutTwiceAndTotalBeforeBreak() {
+        XCTAssertEqual(ShiftTableParser.parse("12.11.2026 08:00 12:00 12:30 17:00"),
+                       [ImportedShift(date: "2026-11-12", start: "08:00", end: "17:00", breakMinutes: 30)])
+        XCTAssertEqual(ShiftTableParser.parse("12.11.2026;08:00;17:30;9:30;0:30"),
+                       [ImportedShift(date: "2026-11-12", start: "08:00", end: "17:30", breakMinutes: 30)])
+    }
+
+    /// Время с поясом (UTC, «Z») — по часам страны: 06:00Z в ноябре — 08:00 в Израиле.
+    func testTimesWithZoneAreLocal() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "Asia/Jerusalem"))
+        XCTAssertEqual(ShiftTableParser.parse("2026-11-12T06:00:00Z,2026-11-12T14:00:00Z", timeZone: zone),
+                       [ImportedShift(date: "2026-11-12", start: "08:00", end: "16:00")])
+    }
+
+    /// Невозможной даты нет: 31 ноября не становится 1 декабря, год 20260 — не год.
+    func testImpossibleDatesAreSkipped() {
+        XCTAssertEqual(ShiftTableParser.parse("31.11.2026 08:00 16:00"), [])
+        XCTAssertNil(ImportedShift(date: "2026-02-30", start: "08:00", end: "16:00").shift(calendar: c))
+        XCTAssertNil(ImportedShift(date: "20260-11-12", start: "08:00", end: "16:00").shift(calendar: c))
+    }
+
+    /// «Пришёл; ушёл; перерыв; всего» — не две пары «пришёл–ушёл»: перерыв и всего — длительности, а не время.
+    func testBreakAndTotalColumnsAreNotInOutPairs() {
+        XCTAssertEqual(ShiftTableParser.parse("12.11.2026;08:00;16:00;0:30;7:30"),
+                       [ImportedShift(date: "2026-11-12", start: "08:00", end: "16:00", breakMinutes: 30)])
+        XCTAssertEqual(ShiftTableParser.parse("12.11.2026 09:00 18:00 8:30 8:36"),
+                       [ImportedShift(date: "2026-11-12", start: "09:00", end: "18:00", breakMinutes: nil)])
+        XCTAssertEqual(ShiftTableParser.parse("12.11.2026;16:00;23:00;0:30;6:30"),
+                       [ImportedShift(date: "2026-11-12", start: "16:00", end: "23:00", breakMinutes: 30)])
+        // Ночная смена с перерывом после полуночи — по-прежнему пары.
+        XCTAssertEqual(ShiftTableParser.parse("12.11.2026 22:00 02:00 02:30 06:00"),
+                       [ImportedShift(date: "2026-11-12", start: "22:00", end: "06:00", breakMinutes: 30)])
+    }
 }

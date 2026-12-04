@@ -25,6 +25,18 @@ final class ShiftEditTests: XCTestCase {
         XCTAssertEqual(paid(moved), 510)
     }
 
+    /// Идущей смене в листе поправили начало на позже: перерыв до нового начала пропадает, шедший через него
+    /// начинается с нового начала.
+    func testLaterStartOfRunningShiftDropsEarlierBreaks() {
+        let running = Shift(start: c.date(2026, 12, 1, 8, 0), end: nil,
+                            breaks: [BreakPeriod(start: c.date(2026, 12, 1, 9, 0), end: c.date(2026, 12, 1, 9, 30)),
+                                     BreakPeriod(start: c.date(2026, 12, 1, 10, 0), end: c.date(2026, 12, 1, 11, 0))],
+                            source: .timer)
+        let edited = running.edited(from: running, start: c.date(2026, 12, 1, 10, 30), end: nil, breakMinutes: 0,
+                                    note: "", rebuildBreaks: false)
+        XCTAssertEqual(edited.breaks, [BreakPeriod(start: c.date(2026, 12, 1, 10, 30), end: c.date(2026, 12, 1, 11, 0))])
+    }
+
     /// Начало сдвинули за перерыв — перерыв той же длины ставится заново внутри смены.
     func testLaterStartRebuildsBreakInside() throws {
         let original = timerShift()

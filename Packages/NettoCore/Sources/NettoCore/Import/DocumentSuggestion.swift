@@ -104,13 +104,15 @@ extension DocumentSuggestion {
     public func startDate(calendar: IsraelCalendar) -> Date? {
         guard let text = employmentStart else { return nil }
         let parts = text.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3, (1...12).contains(parts[1]), (1...31).contains(parts[2]) else { return nil }
+        guard parts.count == 3, ImportedShift.isRealDay(parts[0], parts[1], parts[2]) else { return nil }
         return calendar.date(parts[0], parts[1], parts[2])
     }
 
+    /// Уровни переработки для расчёта — их два: третий из документа не берётся, а один дополняется вторым,
+    /// как по закону (ещё через 2 ч, не меньше 150 %), — иначе после первых двух часов шли бы те же 125 %.
     public var tiers: [OvertimeTier]? {
         guard let overtimeTiers, !overtimeTiers.isEmpty else { return nil }
-        return overtimeTiers
+        var result = Array(overtimeTiers
             .map { tier in
                 var minutes = tier.afterHours * 60
                 var rounded = Decimal()
@@ -118,6 +120,11 @@ extension DocumentSuggestion {
                 return OvertimeTier(afterMinutes: NSDecimalNumber(decimal: rounded).intValue, percent: tier.percent)
             }
             .sorted { $0.afterMinutes < $1.afterMinutes }
+            .prefix(2))
+        if result.count == 1 {
+            result.append(OvertimeTier(afterMinutes: result[0].afterMinutes + 120, percent: max(150, result[0].percent)))
+        }
+        return result
     }
 
     public var travelRule: TravelRule? {
@@ -172,5 +179,20 @@ extension DocumentSuggestion {
             case .dailyGoal: if let goal { job.dailyGoal = goal }
             }
         }
+        if selected.contains(.restPercent) || selected.contains(.overtimeTiers) {
+            job.percents = Self.keepingRestOvertime(job.percents, tiers: job.overtimeTiers,
+                                                    israel: job.jurisdiction == .israel)
+        }
+    }
+
+    /// Переработка в шабат и праздник — не дешевле самого шабата. В Израиле надбавки складываются: шабат и ещё
+    /// 25 % (первая переработка), шабат и ещё 50 % (вторая) — 200 % в шабат делают переработку 225 % и 250 %.
+    static func keepingRestOvertime(_ percents: OvertimePercents, tiers: [OvertimeTier], israel: Bool) -> OvertimePercents {
+        var result = percents
+        let first = israel ? (tiers.first?.percent ?? 125) - 100 : 0
+        let second = israel ? (tiers.dropFirst().first?.percent ?? 150) - 100 : 0
+        result.restOt1 = max(result.restOt1, result.rest + max(0, first))
+        result.restOt2 = max(result.restOt2, result.rest + max(0, second), result.restOt1)
+        return result
     }
 }

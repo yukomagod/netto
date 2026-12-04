@@ -4,7 +4,7 @@ import Foundation
 /// Данные плашки активной смены на экране блокировки и в Dynamic Island.
 /// Время и прогресс рисует сама iOS (без задержек). Сумма на плашке не тикает (iOS этого не умеет),
 /// поэтому вместо «застывшей» суммы показываем, сколько будет к цели, и когда сменится ставка.
-struct ShiftActivityAttributes: ActivityAttributes {
+struct ShiftActivityAttributes: ActivityAttributes, Equatable {
     struct ContentState: Codable, Hashable {
         /// Начало смены, сдвинутое на закрытые перерывы: таймер от него показывает оплачиваемое время.
         var displayStart: Date
@@ -23,6 +23,14 @@ struct ShiftActivityAttributes: ActivityAttributes {
         var rateColor: UInt32?
         /// Когда на плашке первый раз нажали «Закончить»: кнопка спрашивает «Точно закончить?».
         var endArmedAt: Date?
+        /// Позже записана другая смена: с этого времени идущая не считается, и таймер замирает на нём.
+        var countedUntil: Date?
+
+        /// Где замер таймер: на перерыве или там, где смена перестала считаться; nil — идёт.
+        var timerPause: Date? {
+            guard let countedUntil else { return pausedAt }
+            return min(pausedAt ?? countedUntil, countedUntil)
+        }
     }
 
     var jobName: String

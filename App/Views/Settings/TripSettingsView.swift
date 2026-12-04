@@ -72,6 +72,15 @@ struct TripSettingsView: View {
             }
         }
         .navigationTitle(L("Поездки"))
+        // На форме, а не на секции мест: диалог на секции iOS показывает ненадёжно.
+        .confirmationDialog(L("Удалить место?"), isPresented: Binding(get: { deletingPlace != nil },
+                                                                     set: { if !$0 { deletingPlace = nil } }),
+                            titleVisibility: .visible, presenting: deletingPlace) { place in
+            Button(L("Удалить"), role: .destructive) { settings.places.removeAll { $0.id == place.id } }
+            Button(L("Отмена"), role: .cancel) {}
+        } message: { place in
+            Text(verbatim: place.name)
+        }
         .sheet(item: $editingPlace) { place in
             PlaceEditor(place: place) { upsert($0) }
         }
@@ -160,14 +169,6 @@ struct TripSettingsView: View {
                  ? L("Например: «Склад» — 70 %@, «Офис в центре» — 90 %@. Место без цены считается по км.", symbol, symbol)
                  : L("Поездка, которая кончилась в городе из списка или рядом с адресом (до 300 м), стоит цену места."))
         }
-        .confirmationDialog(L("Удалить место?"), isPresented: Binding(get: { deletingPlace != nil },
-                                                                     set: { if !$0 { deletingPlace = nil } }),
-                            titleVisibility: .visible, presenting: deletingPlace) { place in
-            Button(L("Удалить"), role: .destructive) { settings.places.removeAll { $0.id == place.id } }
-            Button(L("Отмена"), role: .cancel) {}
-        } message: { place in
-            Text(verbatim: place.name)
-        }
     }
 
     private var example: String {
@@ -230,9 +231,12 @@ struct PlaceEditor: View {
     /// Искать адрес на Apple Картах при сохранении; у места из конца поездки точка уже есть.
     let lookUp: Bool
     let onSave: (TripPlace) -> Void
+    /// Каким место было, когда редактор открыли: поменяли, где его искать, — старая точка уже не про него.
+    private let original: TripPlace
 
     init(place: TripPlace, lookUp: Bool = true, onSave: @escaping (TripPlace) -> Void) {
         _place = State(initialValue: place)
+        original = place
         _hasPrice = State(initialValue: place.price != nil || place.name.isEmpty)
         self.lookUp = lookUp
         self.onSave = onSave
@@ -298,7 +302,15 @@ struct PlaceEditor: View {
         result.price = hasPrice ? place.price.flatMap { $0 > 0 ? $0 : nil } : nil
         // Название города узнаётся заново при поиске; не нашлось — спросим потом.
         result.locality = nil
-        // Второе нажатие после «не нашлось» — сохранить без точки на карте.
+        // Второе нажатие после «не нашлось» — сохранить без точки на карте: если адрес (или название, когда адреса
+        // нет) поменяли, старая точка — про прежнее место, и конец поездки узнавался бы не там.
+        func lookupText(_ place: TripPlace) -> String {
+            place.address.tripTrimmed.isEmpty ? place.name.tripTrimmed : place.address.tripTrimmed
+        }
+        if status != nil, lookUp, lookupText(result) != lookupText(original) {
+            result.point = nil
+            result.radiusMeters = nil
+        }
         // Место из конца поездки (точка уже есть) ищется, только если вписали адрес.
         if status == nil, lookUp || !result.address.isEmpty {
             saving = true

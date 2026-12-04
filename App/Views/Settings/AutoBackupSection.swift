@@ -25,11 +25,14 @@ struct AutoBackupSection: View {
                 } label: {
                     Label(L("Сделать копию сейчас"), systemImage: "icloud.and.arrow.up")
                 }
+                // Данные не прочитались или заперты — копия чистого листа легла бы поверх настоящих.
+                .disabled(!model.autoBackupAllowed)
                 Button {
                     choosing = true
                 } label: {
                     Label(L("Сменить папку"), systemImage: "folder")
                 }
+                .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder], onCompletion: chose)
                 Button(confirm.isArmed("turnOff") ? L("Точно выключить автокопию?") : L("Выключить автокопию")) {
                     guard confirm.confirm("turnOff") else { return }
                     auto.turnOff()
@@ -42,6 +45,7 @@ struct AutoBackupSection: View {
                     Label(L("Выбрать папку для автокопии"), systemImage: "icloud.and.arrow.up")
                 }
                 .accessibilityIdentifier("autoBackupChoose")
+                .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder], onCompletion: chose)
             }
             if let folderError {
                 Text(folderError).font(.footnote).foregroundStyle(.red)
@@ -51,15 +55,19 @@ struct AutoBackupSection: View {
         } footer: {
             Text(L("Выбери папку в iCloud Drive, например «Netto»: когда выходишь из приложения после изменений, Netto сам кладёт туда копию, а iCloud уносит её в облако. Хранятся последние 30 копий; вернуть данные — «Восстановить из копии» выше."))
         }
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-            guard case let .success(url) = result else { return }
-            do {
-                try auto.setFolder(url)
-                folderError = nil
+    }
+
+    /// Папка выбрана: запомнить и сразу положить первую копию (если данные настоящие).
+    private func chose(_ result: Result<URL, Error>) {
+        guard case let .success(url) = result else { return }
+        do {
+            try auto.setFolder(url)
+            folderError = nil
+            if model.autoBackupAllowed {
                 try? auto.backUpNow(model.makeBackup(), now: model.clock.now)
-            } catch {
-                folderError = L("Не получилось открыть папку: %@", error.localizedDescription)
             }
+        } catch {
+            folderError = L("Не получилось открыть папку: %@", error.localizedDescription)
         }
     }
 

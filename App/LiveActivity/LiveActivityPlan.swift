@@ -5,14 +5,12 @@ import NettoCore
 enum LiveActivityPlan {
     static func contentState(for shift: Shift, among shifts: [Shift], rules: JobRules, now: Date,
                              calendar: IsraelCalendar = .shared) -> ShiftActivityAttributes.ContentState {
-        let closedBreaks = shift.breaks.reduce(0.0) { total, item in
-            guard let end = item.end else { return total }
-            return total + end.timeIntervalSince(item.start)
-        }
+        let status = ShiftProjection.status(shift, among: shifts, rules: rules, now: now, calendar: calendar)
+        // Перерывы после того, как смена перестала считаться, таймер не сдвигают.
+        let closedBreaks = shift.breakSeconds(upTo: status.stoppedAt ?? .distantFuture, countingOpen: false)
         let displayStart = shift.start.addingTimeInterval(closedBreaks)
         let pausedAt = shift.breaks.last { $0.end == nil }?.start
-        let status = ShiftProjection.status(shift, among: shifts, rules: rules, now: now, calendar: calendar)
-        let goalAt = ShiftProjection.goalReachedAt(shift, rules: rules, now: now, calendar: calendar)
+        let goalAt = ShiftProjection.goalReachedAt(shift, among: shifts, rules: rules, now: now, calendar: calendar)
         let goalEarned = pausedAt == nil
             ? goalAt.flatMap { $0 > now ? ShiftProjection.earned(shift, among: shifts, rules: rules, now: $0, calendar: calendar) : nil }
             : nil
@@ -24,6 +22,13 @@ enum LiveActivityPlan {
                 L("%@ с %@", Fmt.percent($0, night: change.nightPremium ? rules.nightPremiumPercent : nil), Fmt.time(change.at))
             }
         }
+        // Записана смена позже — с её начала эта не считается: таймер на плашке встаёт там же.
+        if let stoppedAt = status.stoppedAt {
+            return ShiftActivityAttributes.ContentState(
+                displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: nil,
+                rateLabel: L("С %@ не считается", Fmt.time(stoppedAt)), nextRateText: nil, rateColor: nil,
+                countedUntil: stoppedAt)
+        }
         return ShiftActivityAttributes.ContentState(
             displayStart: displayStart, pausedAt: pausedAt, goalAt: goalAt, goalEarned: goalEarned,
             rateLabel: L("%@ · %@/ч", Fmt.percent(percent, night: night),
@@ -32,8 +37,16 @@ enum LiveActivityPlan {
             rateColor: PayColors.hex(status.current ?? .base))
     }
 
-    /// Сколько «Точно закончить?» на плашке ждёт второго нажатия.
-    static let endConfirmWindow: TimeInterval = 8
+    /// Сколько «Точно закончить?» на плашке ждёт второго нажатия: iOS обновляет плашку не сразу (бывает, через
+    /// несколько секунд), и человеку нужно время увидеть вопрос и нажать ещё раз.
+    static let endConfirmWindow: TimeInterval = 30
+
+    /// Неизменные данные плашки: язык, валюта, пояс страны и название работы. Они не обновляются на живой плашке —
+    /// если поменялись, нужна новая.
+    static func attributes(for data: AppData, timeZone: TimeZone) -> ShiftActivityAttributes {
+        ShiftActivityAttributes(jobName: data.job.displayName, currencyCode: data.settings.currencyCode,
+                                language: data.settings.language.rawValue, timeZone: timeZone.identifier)
+    }
 
     /// Второе нажатие «Закончить» на плашке — в течение `endConfirmWindow` после первого.
     static func endConfirmed(armedAt: Date?, now: Date) -> Bool {

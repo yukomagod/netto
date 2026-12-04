@@ -81,4 +81,13 @@ final class DaySplitterTests: XCTestCase {
                                      now: start, calendar: c)
         XCTAssertEqual(days.first?.minutes[.hashlama] ?? 0, 0)
     }
+
+    /// Идущая смена, дошедшая до начала записанной вечерней, не считается поверх неё: 08:00–18:00 и 18:00–22:00 — 840 мин.
+    func testRunningShiftStopsAtTheNextRecordedShift() {
+        let running = Shift(start: c.date(2026, 12, 6, 8, 0), end: nil, source: .timer)
+        let evening = Shift.manual(start: c.date(2026, 12, 6, 18, 0), end: c.date(2026, 12, 6, 22, 0), breakMinutes: 0)
+        let days = DaySplitter.split([running, evening], rules: JobRules(hourlyRate: 45), now: c.date(2026, 12, 6, 20, 0),
+                                     calendar: c)
+        XCTAssertEqual(days.first?.minutes.values.reduce(0, +), 840)
+    }
 }

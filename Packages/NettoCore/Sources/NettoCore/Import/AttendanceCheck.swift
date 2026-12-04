@@ -91,7 +91,7 @@ public enum AttendanceCheck {
 extension AttendanceCheck {
     /// Строки отчёта из текста PDF или распознанного фото. Таблица на иврите, прочитанная слева направо, идёт задом
     /// наперёд: «всего, выход, вход, дата». Строка, где дата после времени, переворачивается — и «всего» не становится
-    /// сменой; потом весь отчёт ставится в ту сторону, где смены короче (`likelyOrdered`).
+    /// сменой; потом строки, которые всё равно читаются задом наперёд, переставляются (`likelyOrdered`).
     public static func rows(fromText text: String, monthFirst: Bool) -> [ImportedShift] {
         let lines = text.components(separatedBy: .newlines).map { line -> String in
             let tokens = line.split(whereSeparator: \.isWhitespace).map(String.init)
@@ -106,19 +106,24 @@ extension AttendanceCheck {
 }
 
 extension Array where Element == ImportedShift {
-    /// Весь отчёт — в ту сторону, где смены в сумме короче: дневная смена «выходом» вперёд выглядит ночной на 13–16 ч,
-    /// а ночная в правильную сторону — короче, чем наоборот. Поровну (смены по 12 ч) — как прочитано. Только для
-    /// разбора на телефоне: Claude читает колонки сам.
+    /// Строки, прочитанные «выходом» вперёд, — переставить. Смена длиннее 14 ч в одну сторону и не длиннее 10 ч
+    /// в другую — точно задом наперёд (дневная 08:00–16:30 «выходом» вперёд — ночная на 15,5 ч); ночная 22:00–06:00
+    /// и 12-часовая остаются как есть. Строка, которую так не решить (обе стороны 10–14 ч), идёт туда же, куда
+    /// большинство ясных строк отчёта. Только для разбора на телефоне: Claude читает колонки сам.
     public func likelyOrdered() -> [ImportedShift] {
-        var forward = 0
-        var backward = 0
-        for row in self {
-            guard let from = ImportedShift.minutes(row.start), let to = ImportedShift.minutes(row.end) else { continue }
-            forward += (to - from + 1440) % 1440
-            backward += (from - to + 1440) % 1440
+        let longest = 14 * 60
+        func forward(_ row: ImportedShift) -> Int? {
+            guard let from = ImportedShift.minutes(row.start), let to = ImportedShift.minutes(row.end) else { return nil }
+            let minutes = (to - from + 1440) % 1440
+            return minutes == 0 ? nil : minutes
         }
-        guard backward < forward else { return self }
+        let clear = compactMap(forward).filter { $0 > longest || 1440 - $0 > longest }
+        let flips = clear.filter { $0 > longest }.count
+        let reversedReport = flips > clear.count - flips
         return map { row in
+            guard let minutes = forward(row) else { return row }
+            let flip = minutes > longest || (1440 - minutes <= longest && reversedReport)
+            guard flip else { return row }
             var swapped = row
             swapped.start = row.end
             swapped.end = row.start

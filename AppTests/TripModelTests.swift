@@ -145,4 +145,45 @@ final class TripModelTests: XCTestCase {
         XCTAssertNil(NumberField.parse("1,2,3"))
         XCTAssertEqual(NumberField.rounded(Decimal(string: "54.3217")!, places: 1), Decimal(string: "54.3"))
     }
+
+    /// Забыл закончить поездку: машина стоит больше 3 часов — поездка заканчивается сама, тогда, когда машина встала.
+    @MainActor
+    func testForgottenTripEndsWhenTheCarStopped() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        var distance = TripDistance()
+        distance.add(GeoPoint(latitude: 31.0, longitude: 34.8), accuracy: 10, at: start.addingTimeInterval(60), speed: 20)
+        distance.add(GeoPoint(latitude: 31.1, longitude: 34.8), accuracy: 10, at: start.addingTimeInterval(660), speed: 20)
+        let stopped = start.addingTimeInterval(660)
+        XCTAssertNil(TripTracker.forgottenEnd(distance, start: start, now: stopped.addingTimeInterval(2 * 3600)))
+        XCTAssertEqual(TripTracker.forgottenEnd(distance, start: start, now: stopped.addingTimeInterval(3 * 3600 + 60)), stopped)
+        XCTAssertEqual(TripTracker.forgottenEnd(TripDistance(), start: start, now: start.addingTimeInterval(4 * 3600)), start)
+    }
+
+    /// Поездка без единой точки GPS (геопозиция не успела или неточная) не записывается: в ней нет ни км, ни места.
+    @MainActor
+    func testTripWithoutAnyPointIsNotRecorded() {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let end = start.addingTimeInterval(600)
+        XCTAssertNil(TripTracker.finishedTrip(start: start, end: end, distance: TripDistance(), lastPoint: nil,
+                                              homeMeters: nil, settings: TripSettings()))
+        let trip = TripTracker.finishedTrip(start: start, end: end, distance: TripDistance(),
+                                            lastPoint: GeoPoint(latitude: 31.0, longitude: 34.8),
+                                            homeMeters: nil, settings: TripSettings())
+        XCTAssertEqual(trip?.end, end)
+    }
+
+    /// Прерванная давно поездка без единой точки закрывается сама — и Netto говорит, что записывать было нечего.
+    @MainActor
+    func testStaleTripWithoutPointsSaysItWasNotRecorded() throws {
+        let tracker = TripTracker.shared
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "trips-\(UUID().uuidString)"))
+        let previous = tracker.store
+        tracker.store = ActiveTripStore(defaults: defaults)
+        defer { tracker.store = previous }
+        let saved = Date().addingTimeInterval(-5 * 3600)
+        tracker.store.save(ActiveTrip(start: saved, savedAt: saved))
+        tracker.resumeIfNeeded()
+        XCTAssertTrue(tracker.notRecorded)
+        XCTAssertNil(tracker.store.load())
+    }
 }

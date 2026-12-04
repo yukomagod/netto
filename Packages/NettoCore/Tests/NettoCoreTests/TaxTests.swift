@@ -106,4 +106,12 @@ final class TaxTests: XCTestCase {
         XCTAssertNil(TaxCalculator.taxFreeGross(pensionActive: true, profile: TaxProfile(applyIsraeliTax: false),
                                                 params: params))
     }
+
+    /// Налогооблагаемая база ниже нуля (отрицательная доплата) — Битуах Леуми и здоровье ноль, а не минус.
+    func testNegativeTaxableHasNoNegativeContributions() {
+        let (ded, _) = TaxCalculator.compute(taxable: -1000, pensionBase: 0, pensionActive: false, profile: TaxProfile(),
+                                             params: LawParams.params(for: 2026).params)
+        XCTAssertEqual(ded.bituachLeumi, 0)
+        XCTAssertEqual(ded.health, 0)
+    }
 }

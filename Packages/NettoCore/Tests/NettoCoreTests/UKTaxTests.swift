@@ -53,4 +53,21 @@ final class UKTaxTests: XCTestCase {
         XCTAssertEqual(UK2026.niRound(d("67.5558")), d("67.55"))
         XCTAssertEqual(UK2026.niRound(d("67.5568")), d("67.56"))
     }
+
+    /// D2 и D3 бывают только в Шотландии (SD2, SD3): без S код не годится и считается как 1257L.
+    func testD2AndD3NeedTheScottishPrefix() {
+        XCTAssertFalse(UK2026.isValidCode("D2"))
+        XCTAssertFalse(UK2026.isValidCode("D3"))
+        XCTAssertTrue(UK2026.isValidCode("SD2"))
+        XCTAssertTrue(UK2026.isValidCode("D1"))
+    }
+
+    /// «Живу в Шотландии» с кодом без S: D2 — всё те же 45 %, а не «код не распознан» (1257L).
+    func testD2WithTheScotlandSwitchIsStill45Percent() {
+        var profile = TaxProfile()
+        profile.ukTaxCode = "D2"
+        profile.ukScotland = true
+        let result = UK2026.taxes(gross: d("1000"), profile: profile)
+        XCTAssertEqual(result.lines.first { $0.id == "income_tax" }?.amount, d("450"))
+    }
 }

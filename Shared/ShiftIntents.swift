@@ -39,7 +39,7 @@ struct EndShiftIntent: LiveActivityIntent {
     }
 }
 
-/// «Закончить» на плашке: первое нажатие спрашивает «Точно закончить?», второе в течение 8 с заканчивает смену —
+/// «Закончить» на плашке: первое нажатие спрашивает «Точно закончить?», второе в течение 30 с заканчивает смену —
 /// как кнопка в приложении. В «Командах» — `EndShiftIntent`, без вопроса.
 struct EndShiftOnPlateIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Закончить смену с плашки"

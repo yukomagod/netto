@@ -15,8 +15,11 @@ extension Shift {
         if start != opened.start { shift.start = start }
         if end != opened.end { shift.end = end }
         if note != opened.note { shift.note = note }
-        // Идущая смена: её перерывы живые, их ставят кнопкой.
-        guard let newEnd = shift.end else { return shift }
+        // Идущая смена: её перерывы живые, их ставят кнопкой; только перерывы до нового начала — уже не её.
+        guard let newEnd = shift.end else {
+            shift.breaks = shift.breaksClipped(toStart: shift.start)
+            return shift
+        }
         if rebuildBreaks || breakMinutes != opened.closedBreakMinutes {
             shift.breaks = Shift.manual(start: shift.start, end: newEnd, breakMinutes: breakMinutes).breaks
             return shift
@@ -38,6 +41,29 @@ extension Shift {
 }
 
 extension Shift {
+    /// Перерывы после того, как начало сдвинули на `start`: закончившиеся до него — уже не этой смены, шедший через
+    /// него начинается с него (иначе он вычитался бы из чужого времени).
+    public func breaksClipped(toStart start: Date) -> [BreakPeriod] {
+        breaks.compactMap { period in
+            if let end = period.end, end <= start { return nil }
+            var cut = period
+            cut.start = max(period.start, start)
+            return cut
+        }
+    }
+
+    /// Секунды перерывов в пределах смены до `limit`. Идущий перерыв — до `limit`, если `countingOpen`, иначе не в счёт.
+    public func breakSeconds(upTo limit: Date, countingOpen: Bool = true) -> TimeInterval {
+        var total: TimeInterval = 0
+        for period in breaks {
+            guard let end = period.end ?? (countingOpen ? limit : nil) else { continue }
+            let from = min(period.start, limit)
+            let to = min(end, limit)
+            total += max(0, to.timeIntervalSince(from))
+        }
+        return total
+    }
+
     /// Конец идущей смены: `end`, но не позже начала записанной смены, которая началась после этой, — иначе одно
     /// и то же время посчиталось бы дважды (вечерняя смена записана заранее, а таймер утренней забыли остановить).
     public func clippedEnd(_ end: Date, among shifts: [Shift]) -> Date {

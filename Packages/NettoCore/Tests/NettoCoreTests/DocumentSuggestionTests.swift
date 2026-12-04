@@ -76,4 +76,24 @@ final class DocumentSuggestionTests: XCTestCase {
         job.travel = .perWorkDay(10)
         XCTAssertTrue(suggestion.fields(job: job, tax: TaxProfile(), calendar: c).contains(.travel))
     }
+
+    /// Один уровень переработки из документа дополняется вторым по закону (150% ещё через 2 ч), третий не берётся —
+    /// в расчёте два уровня; шабат 200% поднимает и переработку в шабат. 30 февраля — не дата.
+    func testApplyKeepsOvertimeLawful() throws {
+        var job = JobRules(hourlyRate: 45)
+        var tax = TaxProfile()
+        DocumentSuggestion(overtimeTiers: [.init(afterHours: try XCTUnwrap(Decimal(string: "8.6")), percent: 125)],
+                           restPercent: 200)
+            .apply([.overtimeTiers, .restPercent], job: &job, tax: &tax, calendar: c)
+        XCTAssertEqual(job.overtimeTiers, [OvertimeTier(afterMinutes: 516, percent: 125), OvertimeTier(afterMinutes: 636, percent: 150)])
+        XCTAssertEqual(job.percents.rest, 200)
+        XCTAssertGreaterThanOrEqual(job.percents.restOt1, 225)
+        XCTAssertGreaterThanOrEqual(job.percents.restOt2, 250)
+        var three = JobRules(hourlyRate: 45)
+        DocumentSuggestion(overtimeTiers: [.init(afterHours: 8, percent: 125), .init(afterHours: 10, percent: 150),
+                                           .init(afterHours: 12, percent: 200)])
+            .apply([.overtimeTiers], job: &three, tax: &tax, calendar: c)
+        XCTAssertEqual(three.overtimeTiers.count, 2)
+        XCTAssertNil(DocumentSuggestion(employmentStart: "2026-02-30").startDate(calendar: c))
+    }
 }

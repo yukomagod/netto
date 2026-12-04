@@ -54,7 +54,7 @@ targets:
         # Окно «Разрешить Netto использовать Face ID?». Переводы — в App/en.lproj, App/uk.lproj и App/he.lproj.
         NSFaceIDUsageDescription: "Face ID открывает Netto: зарплату и смены видишь только ты."
         # Км поездки по GPS, пока она идёт (в фоне — с синим значком), и «Я сейчас дома».
-        NSLocationWhenInUseUsageDescription: "Netto считает километры поездки, пока она идёт, и находит адрес дома. Точки маршрута никуда не отправляются."
+        NSLocationWhenInUseUsageDescription: "Netto считает километры поездки, пока она идёт, и по твоей просьбе ставит дом там, где ты сейчас. Чтобы узнать км по дороге от дома и город, где поездка закончилась, точки поездки и дома уходят в Apple Карты — и больше никуда."
         UIBackgroundModes: [location]
         # Приблизительная геопозиция — iOS спросит точную на время поездки (ключ «trip»).
         NSLocationTemporaryUsageDescriptionDictionary:

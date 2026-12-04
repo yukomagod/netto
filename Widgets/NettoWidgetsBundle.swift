@@ -89,7 +89,7 @@ struct ShiftLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     Text(timerInterval: context.state.displayStart...Date.distantFuture,
-                         pauseTime: context.state.pausedAt, countsDown: false)
+                         pauseTime: context.state.timerPause, countsDown: false)
                         .font(.title2.weight(.bold).monospacedDigit())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -112,7 +112,7 @@ struct ShiftLiveActivity: Widget {
                 Image(systemName: "clock.fill").foregroundStyle(.green)
             } compactTrailing: {
                 Text(timerInterval: context.state.displayStart...Date.distantFuture,
-                     pauseTime: context.state.pausedAt, countsDown: false)
+                     pauseTime: context.state.timerPause, countsDown: false)
                     .monospacedDigit()
                     .frame(maxWidth: 56)
                     .foregroundStyle(.green)

@@ -33,6 +33,8 @@ public struct ShiftStatus: Equatable, Sendable {
     public var isNight: Bool
     /// Ночная надбавка идущей минуты в процентах (Украина: 20) — сверх ставки `current`; nil — сейчас её нет.
     public var nightPremium: Decimal?
+    /// Идущая смена дошла до начала записанной позже: с этого времени она не считается (его считает та смена).
+    public var stoppedAt: Date? = nil
 }
 
 /// Прогноз по смене: сколько заработано, какая ставка сейчас и когда будет достигнута цель дня.
@@ -60,6 +62,17 @@ public enum ShiftProjection {
     /// Смена считается вместе с более ранними сменами той же недели: от них зависят переработки.
     public static func status(_ shift: Shift, among shifts: [Shift], rules: JobRules, now: Date,
                               calendar: IsraelCalendar, display: EarningsDisplay = .perMinute) -> ShiftStatus {
+        // Позже записана другая смена — идущая считается только до её начала, как в месяце и как её закончит «Закончить».
+        let limit = shift.end == nil ? shift.clippedEnd(.distantFuture, among: shifts) : .distantFuture
+        if limit < now {
+            var stopped = status(shift, among: shifts, rules: rules, now: limit, calendar: calendar, display: display)
+            stopped.current = nil
+            stopped.nextChange = nil
+            stopped.nightPremium = nil
+            stopped.live = stopped.earned
+            stopped.stoppedAt = limit
+            return stopped
+        }
         let before = context(of: shift, among: shifts, calendar: calendar)
         let beforeTotals = totals(DaySplitter.split(before, rules: rules, now: now, calendar: calendar),
                                   rules: rules, calendar: calendar)
@@ -100,24 +113,35 @@ public enum ShiftProjection {
             let nightSoFar = rules.nightRule ? NightRule.nightMinutes(dayPaid, calendar: calendar) : 0
             nextChange = scanRateChange(from: minuteStart, day: daySplit, week: withSplit, rules: rules,
                                         nightMinutes: nightSoFar, calendar: calendar)
+            if let change = nextChange, change.at >= limit { nextChange = nil }
         }
         return ShiftStatus(minutes: minutes, amounts: amounts, earned: earned, live: live,
                            current: current, nextChange: nextChange, isNight: isNight, nightPremium: nightPremium)
     }
 
     /// Момент достижения цели дня (конец минуты, на которой цель набрана). nil — не набирается за 24 ч.
-    public static func goalReachedAt(_ shift: Shift, rules: JobRules, now: Date, calendar: IsraelCalendar) -> Date? {
-        let paid = PaidMinutes.minuteStarts(of: shift, now: now)
+    /// Цель в деньгах считается по ставкам дня: если раньше в тот же рабочий день была смена (`among`), минуты этой
+    /// идут дальше по уровням переработки и ночной норме, а не с нуля.
+    public static func goalReachedAt(_ shift: Shift, among shifts: [Shift] = [], rules: JobRules, now: Date,
+                                     calendar: IsraelCalendar) -> Date? {
+        // Дальше начала записанной позже смены идущая не считается: не набранное до него уже не наберётся.
+        let limit = shift.end == nil ? shift.clippedEnd(.distantFuture, among: shifts) : .distantFuture
+        let paid = PaidMinutes.minuteStarts(of: shift, now: min(now, limit))
         switch rules.dailyGoal {
         case let .hours(target):
             guard target > 0 else { return shift.start }
             if paid.count >= target {
                 return paid[target - 1].addingTimeInterval(60)
             }
-            return now.addingTimeInterval(Double(target - paid.count) * 60)
+            let reached = now.addingTimeInterval(Double(target - paid.count) * 60)
+            return now < limit && reached <= limit ? reached : nil
         case let .money(target):
             var rest = RestLookup(rules: rules, calendar: calendar)
-            var nightMinutes = 0
+            let workDay = calendar.workDay(of: shift.start)
+            let earlier = shifts
+                .filter { $0.id != shift.id && $0.start < shift.start && calendar.workDay(of: $0.start) == workDay }
+                .flatMap { PaidMinutes.minuteStarts(of: $0, now: now) }
+            var nightMinutes = earlier.filter { NightRule.isNightMinute($0, calendar: calendar) }.count
             var sum = Decimal(0)
             let premium = rules.nightPremiumPercent ?? 0
             func thresholds() -> OvertimeThresholds {
@@ -136,7 +160,7 @@ public enum ShiftProjection {
                 }
                 return sum >= target
             }
-            var ordinal = 0
+            var ordinal = earlier.count
             for minute in paid {
                 ordinal += 1
                 if add(minute, ordinal: ordinal) { return minute.addingTimeInterval(60) }
@@ -144,6 +168,7 @@ public enum ShiftProjection {
             let startMinute = Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
             for step in 0..<(24 * 60) {
                 let minute = startMinute.addingTimeInterval(Double(step) * 60)
+                guard minute < limit else { return nil }
                 ordinal += 1
                 if add(minute, ordinal: ordinal) { return minute.addingTimeInterval(60) }
             }

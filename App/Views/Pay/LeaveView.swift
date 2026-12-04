@@ -79,8 +79,12 @@ struct LeaveView: View {
     // MARK: - Остатки из тлуша
 
     private var openingDate: Binding<Date> {
+        // Остатки в тлуше — на месяц: дата всегда 1-е число выбранного месяца.
         Binding(get: { model.data.job.leaveOpening?.date ?? model.calendar.workDay(of: model.clock.now) },
-                set: { date in updateOpening { $0.date = model.calendar.workDay(of: date) } })
+                set: { date in
+                    let month = model.calendar.yearMonth(date)
+                    updateOpening { $0.date = model.calendar.date(month.year, month.month, 1) }
+                })
     }
 
     private var openingVacation: Binding<Decimal> {
@@ -135,9 +139,9 @@ struct LeaveView: View {
                         .accessibilityIdentifier("leaveHistoryMissing")
                 }
                 Button(L("Вписать остатки из тлуша")) {
-                    let month = model.calendar.yearMonth(model.clock.now)
-                    setOpening(LeaveOpening(date: model.calendar.date(month.year, month.month, 1),
-                                            vacationDays: s.vacation.balance, sickDays: s.sick.balance))
+                    // Остатки на начало месяца, как в тлуше: оставишь как есть — «Осталось» не изменится.
+                    setOpening(LeaveCalculator.openingSuggestion(data: model.data, now: model.clock.now,
+                                                                 calendar: model.calendar))
                 }
                 .accessibilityIdentifier("addLeaveOpening")
             }

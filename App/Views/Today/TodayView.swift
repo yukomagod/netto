@@ -33,9 +33,12 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(Fmt.day(Date()))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    // Дата — по часам: экран, открытый с вечера, после полуночи показывает новый день.
+                    TimelineView(.everyMinute) { context in
+                        Text(Fmt.day(context.date))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
                     if signing.showBanner, let days = signing.daysLeft {
                         signingBanner(days: days)
                     }

@@ -299,4 +299,103 @@ final class AppModelTests: XCTestCase {
         let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         XCTAssertEqual(names.filter { $0.hasPrefix("unreadable-") }.count, 1)
     }
+
+    /// Начало идущей смены поправили на позже: перерыв до нового начала пропадает, а шедший через него
+    /// начинается с нового начала — иначе он вычитался бы из чужого времени.
+    @MainActor
+    func testLaterActiveStartDropsEarlierBreaks() throws {
+        let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
+        let m = model(clock)
+        try m.startShift()
+        clock.now = c.date(2026, 11, 12, 9, 0)
+        m.toggleBreak()
+        clock.now = c.date(2026, 11, 12, 9, 30)
+        m.toggleBreak()
+        clock.now = c.date(2026, 11, 12, 10, 0)
+        m.toggleBreak()
+        clock.now = c.date(2026, 11, 12, 11, 0)
+        m.toggleBreak()
+        clock.now = c.date(2026, 11, 12, 12, 0)
+        try m.setActiveStart(c.date(2026, 11, 12, 10, 30))
+        let breaks = m.activeShift?.breaks ?? []
+        XCTAssertEqual(breaks.map(\.start), [c.date(2026, 11, 12, 10, 30)])
+        XCTAssertEqual(breaks.map(\.end), [c.date(2026, 11, 12, 11, 0)])
+    }
+
+    /// Нажал «Начать» и сразу «Закончить» — пустая смена в 0 минут не остаётся в списке.
+    @MainActor
+    func testEndingRightAwayLeavesNoEmptyShift() throws {
+        let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
+        let m = model(clock)
+        try m.startShift()
+        clock.now = c.date(2026, 11, 12, 8, 0).addingTimeInterval(40)
+        m.endShift()
+        XCTAssertNil(m.activeShift)
+        XCTAssertTrue(m.data.shifts.isEmpty)
+    }
+
+    /// Файл данных есть, но не открывается (телефон ещё не разблокирован после включения): Netto не затирает
+    /// его пустыми данными и не делает с пустых данных автокопию.
+    @MainActor
+    func testLockedDataIsNotOverwritten() throws {
+        let first = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        try first.save(Shift.manual(start: c.date(2026, 12, 1, 8, 0), end: c.date(2026, 12, 1, 16, 0), breakMinutes: 0))
+        first.flush()
+        let file = dir.appendingPathComponent("data.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        let locked = model(FixedClock(c.date(2026, 12, 2, 9, 5)))
+        XCTAssertNotNil(locked.storageProblem)
+        XCTAssertFalse(locked.autoBackupAllowed)
+        locked.flush()
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        XCTAssertEqual(model(FixedClock(c.date(2026, 12, 2, 9, 10))).data.shifts.count, 1)
+        // iPhone разблокировали — те же данные открываются без перезапуска.
+        locked.retryLockedData()
+        XCTAssertEqual(locked.data.shifts.count, 1)
+        XCTAssertTrue(locked.autoBackupAllowed)
+        XCTAssertNil(locked.storageProblem)
+    }
+
+    /// Данные не прочитались и начались с чистого листа — автокопия не пишет пустые данные поверх сегодняшней
+    /// копии, пока данные не восстановлены из копии.
+    @MainActor
+    func testNoAutoBackupOfLostData() throws {
+        try "{oops".write(to: dir.appendingPathComponent("data.json"), atomically: true, encoding: .utf8)
+        let m = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        XCTAssertFalse(m.autoBackupAllowed)
+        try m.restore(BackupFile(data: AppData(job: JobRules(hourlyRate: 45)), createdAt: c.date(2026, 12, 1)))
+        XCTAssertTrue(m.autoBackupAllowed)
+        XCTAssertTrue(model(FixedClock(c.date(2026, 12, 2, 9, 10))).autoBackupAllowed)
+    }
+
+    /// Запертый файл, открывшись, оказался повреждён — Netto откладывает его, как при запуске, и снова сохраняет.
+    @MainActor
+    func testRetryOfDamagedLockedDataStartsSaving() throws {
+        let file = dir.appendingPathComponent("data.json")
+        try "{oops".write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        let m = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        m.retryLockedData()
+        try m.save(Shift.manual(start: c.date(2026, 12, 1, 8, 0), end: c.date(2026, 12, 1, 16, 0), breakMinutes: 0))
+        m.flush()
+        XCTAssertEqual(JSONFileStore(directory: dir).load()?.shifts.count, 1)
+        XCTAssertFalse(m.autoBackupAllowed)
+    }
+
+    /// «Восстановить из копии», пока данные ещё числятся запертыми: сначала открыть их — копия «до восстановления»
+    /// получает настоящие данные, а не чистый лист.
+    @MainActor
+    func testRestoreWhileLockedKeepsTheRealDataAside() throws {
+        let first = model(FixedClock(c.date(2026, 12, 2, 9, 0)))
+        try first.save(Shift.manual(start: c.date(2026, 12, 1, 8, 0), end: c.date(2026, 12, 1, 16, 0), breakMinutes: 0))
+        first.flush()
+        let file = dir.appendingPathComponent("data.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        let locked = model(FixedClock(c.date(2026, 12, 2, 9, 5)))
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        let safety = try locked.restore(BackupFile(data: AppData(job: JobRules(hourlyRate: 45)),
+                                                   createdAt: c.date(2026, 12, 1)))
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: Data(contentsOf: safety)).shifts.count, 1)
+    }
 }

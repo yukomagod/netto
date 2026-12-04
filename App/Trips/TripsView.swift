@@ -122,6 +122,15 @@ struct TripsView: View {
             monthSection
         }
         .navigationTitle(L("Поездка"))
+        // На списке, а не на секции месяца: диалог на секции iOS показывает ненадёжно.
+        .confirmationDialog(L("Удалить поездку?"), isPresented: Binding(get: { deletingTrip != nil },
+                                                                       set: { if !$0 { deletingTrip = nil } }),
+                            titleVisibility: .visible, presenting: deletingTrip) { trip in
+            Button(L("Удалить"), role: .destructive) { model.deleteTrip(trip.id) }
+            Button(L("Отмена"), role: .cancel) {}
+        } message: { trip in
+            Text(verbatim: Fmt.day(trip.start) + ", " + Fmt.time(trip.start))
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
@@ -244,6 +253,12 @@ struct TripsView: View {
                 }
             }
             .padding(.vertical, 6)
+            if tracker.notRecorded {
+                Text(L("Поездка не записана: GPS не дал ни одной точки — ни км, ни места в ней нет."))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let id = finishedID, let trip = model.data.trips.first(where: { $0.id == id }) {
                 Button { editing = trip } label: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -496,14 +511,6 @@ struct TripsView: View {
             }
         } header: {
             Text(L("Поездки месяца"))
-        }
-        .confirmationDialog(L("Удалить поездку?"), isPresented: Binding(get: { deletingTrip != nil },
-                                                                       set: { if !$0 { deletingTrip = nil } }),
-                            titleVisibility: .visible, presenting: deletingTrip) { trip in
-            Button(L("Удалить"), role: .destructive) { model.deleteTrip(trip.id) }
-            Button(L("Отмена"), role: .cancel) {}
-        } message: { trip in
-            Text(verbatim: Fmt.day(trip.start) + ", " + Fmt.time(trip.start))
         }
     }
 }

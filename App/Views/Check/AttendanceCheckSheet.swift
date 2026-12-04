@@ -11,6 +11,8 @@ struct AttendanceCheckSheet: View {
     @State private var showFiles = false
     @State private var pending: DocumentPayload?
     @State private var reading = false
+    /// Чтение (Claude или на телефоне): закрыли лист — отменяется, чтобы не тратить ключ и не менять закрытый экран.
+    @State private var work: Task<Void, Never>?
     @State private var error: String?
     @State private var comparison: AttendanceComparison?
     /// Строки прочитанного отчёта — чтобы пересчитать сверку, когда смены из него добавлены.
@@ -57,9 +59,12 @@ struct AttendanceCheckSheet: View {
                 }
             }
             .onChange(of: photo) { _, item in
-                Task { await loadPhoto(item) }
+                // Сброс выбора после загрузки (чтобы то же фото выбиралось снова) — не новый выбор: не отменять чтение.
+                guard let item else { return }
+                work?.cancel(); work = Task { await loadPhoto(item) }
             }
         }
+        .onDisappear { work?.cancel() }
     }
 
     // MARK: - Шаги
@@ -184,9 +189,12 @@ struct AttendanceCheckSheet: View {
     // MARK: - Логика
 
     private func choose(_ payload: DocumentPayload) {
+        // Лист закрыли, пока грузилось фото, — не читать.
+        guard !Task.isCancelled else { return }
         error = nil
         reading = true
-        Task {
+        work?.cancel()
+        work = Task {
             // Сначала без Claude: таблица и PDF с текстом; без ключа — ещё и распознавание фото на телефоне.
             let local = await ReportReader.local(payload, monthFirst: model.data.job.jurisdiction == .usa,
                                                  recognize: !hasKey)
@@ -207,9 +215,11 @@ struct AttendanceCheckSheet: View {
     }
 
     private func sendToClaude(_ payload: DocumentPayload) {
+        guard !Task.isCancelled else { return }
         reading = true
         error = nil
-        Task {
+        work?.cancel()
+        work = Task {
             do {
                 let answer = try await ClaudeClient.readShifts(payload, key: KeychainStore.load(), today: Date(),
                                                                country: model.data.job.jurisdiction)

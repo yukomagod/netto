@@ -218,9 +218,7 @@ struct WelcomeView: View {
                     Button { rate = max(1, wholeStep(rate, by: -1)) } label: { Image(systemName: "minus.circle.fill") }
                         .accessibilityLabel(L("Меньше"))
                     Spacer()
-                    TextField("35,40", value: $rate, format: .number.precision(.fractionLength(0...2)))
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.center)
+                    NumberField("35,40", value: $rate, alignment: .center)
                         .font(.system(size: 34, weight: .bold).monospacedDigit())
                         .frame(maxWidth: 150)
                         .accessibilityIdentifier("welcomeRateField")

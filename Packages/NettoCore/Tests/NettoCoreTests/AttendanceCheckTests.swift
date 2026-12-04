@@ -71,13 +71,12 @@ final class AttendanceCheckTests: XCTestCase {
         XCTAssertEqual(rows.map { "\($0.date) \($0.start)-\($0.end)" }, ["2026-11-01 08:00-16:30", "2026-11-02 08:00-17:00"])
     }
 
-    /// «Выход» раньше «входа» во всём отчёте — переставить, и для смены 07:00–18:00; ночные смены остаются как есть.
-    func testWholeReportOrientation() {
-        let reversed = [ImportedShift(date: "2026-12-01", start: "18:00", end: "07:00"),
-                        ImportedShift(date: "2026-12-02", start: "16:30", end: "08:00")]
-        XCTAssertEqual(reversed.likelyOrdered().map { "\($0.start)-\($0.end)" }, ["07:00-18:00", "08:00-16:30"])
-        let nights = [ImportedShift(date: "2026-12-01", start: "22:00", end: "06:00"),
-                      ImportedShift(date: "2026-12-02", start: "22:00", end: "07:00")]
-        XCTAssertEqual(nights.likelyOrdered(), nights)
+    /// Переставляются только невозможные строки (больше 14 ч, а наоборот — нет): «16:30 08:00» — это 08:00–16:30.
+    /// Смена охранника 07:00–19:30 (12,5 ч) и ночная 22:00–06:00 остаются как есть.
+    func testOnlyImpossibleRowsAreFlipped() {
+        let rows = [ImportedShift(date: "2026-12-01", start: "16:30", end: "08:00"),
+                    ImportedShift(date: "2026-12-02", start: "07:00", end: "19:30"),
+                    ImportedShift(date: "2026-12-03", start: "22:00", end: "06:00")]
+        XCTAssertEqual(rows.likelyOrdered().map { "\($0.start)-\($0.end)" }, ["08:00-16:30", "07:00-19:30", "22:00-06:00"])
     }
 }

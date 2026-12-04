@@ -53,6 +53,8 @@ final class TripTracker {
     private(set) var startedAwayFromHome = false
     /// Км по дороге от дома до того места, где сейчас (маршрут Apple Карт, раз в минуту или 500 м).
     private(set) var homeMeters: Double?
+    /// Последнюю поездку не записали: GPS не дал ни одной точки. Держится до новой поездки.
+    private(set) var notRecorded = false
 
     @ObservationIgnored var store = ActiveTripStore()
     @ObservationIgnored private var distance = TripDistance()
@@ -113,6 +115,7 @@ final class TripTracker {
 
     func begin(now: Date = Date()) {
         guard state != .running else { return }
+        notRecorded = false
         switch manager.authorizationStatus {
         case .denied, .restricted:
             state = .denied
@@ -133,23 +136,20 @@ final class TripTracker {
         TripActivityController.start(at: now, state: TripText.activityState(meters: 0, settings: tripSettings))
     }
 
-    /// Закончить: поездка записывается (место — по последней точке), геопозиция выключается.
+    /// Закончить: поездка записывается (место — по последней точке), геопозиция выключается. Без единой точки GPS
+    /// (геопозиция не успела или неточная) записывать нечего — nil.
     @discardableResult
     func finish(now: Date = Date()) -> Trip? {
         guard let start, let model else {
             stop()
             return nil
         }
-        let settings = model.data.tripSettings
-        let toHome = lastPoint.map { TripPay.isHome($0, settings: settings) } ?? false
-        let place = toHome ? nil : lastPoint.flatMap { TripPay.place(at: $0, in: settings.places) }
-        // Км от дома сейчас — прикидка с дороги (маршрут до минуты старый): уточнятся маршрутом до самого конца;
-        // город конца — по кругу, сверится по названию у Apple Карт.
-        let pending: Bool? = toHome || lastPoint == nil ? nil : true
-        let trip = Trip(start: start, end: max(now, start), meters: distance.meters,
-                        homeMeters: toHome ? nil : homeMeters, placeID: place?.id,
-                        placeName: place?.name, toHome: toHome, endPoint: lastPoint,
-                        routePending: pending, cityPending: pending)
+        guard let trip = Self.finishedTrip(start: start, end: now, distance: distance, lastPoint: lastPoint,
+                                           homeMeters: homeMeters, settings: model.data.tripSettings) else {
+            notRecorded = true
+            stop()
+            return nil
+        }
         model.addTrip(trip)
         stop()
         // Точные км от дома и город конца поездки — уже после записи (сеть может быть медленной); не вышло
@@ -158,6 +158,43 @@ final class TripTracker {
             Task { await refine(trip.id) }
         }
         return trip
+    }
+
+    /// Поездка для записи: место — по последней точке. Без единой точки GPS — nil: ни км, ни места в ней нет.
+    static func finishedTrip(start: Date, end: Date, distance: TripDistance, lastPoint: GeoPoint?,
+                             homeMeters: Double?, settings: TripSettings) -> Trip? {
+        guard let lastPoint else { return nil }
+        let toHome = TripPay.isHome(lastPoint, settings: settings)
+        let place = toHome ? nil : TripPay.place(at: lastPoint, in: settings.places)
+        // Км от дома сейчас — прикидка с дороги (маршрут до минуты старый): уточнятся маршрутом до самого конца;
+        // город конца — по кругу, сверится по названию у Apple Карт.
+        let pending: Bool? = toHome ? nil : true
+        return Trip(start: start, end: max(end, start), meters: distance.meters,
+                    homeMeters: toHome ? nil : homeMeters, placeID: place?.id,
+                    placeName: place?.name, toHome: toHome, endPoint: lastPoint,
+                    routePending: pending, cityPending: pending)
+    }
+
+    /// Сколько машина может не ехать, пока поездка ещё идёт: дольше — поездку забыли закончить.
+    static let parkedLimit: TimeInterval = 3 * 3600
+
+    /// Забытая поездка: машина не ехала дольше `parkedLimit` (ходьба вокруг — не езда) — конец тогда, когда она
+    /// встала (последняя точка езды, без неё — начало). nil — поездка ещё идёт.
+    static func forgottenEnd(_ distance: TripDistance, start: Date, now: Date) -> Date? {
+        let stopped = max(distance.lastTime ?? start, start)
+        return now.timeIntervalSince(stopped) > parkedLimit ? stopped : nil
+    }
+
+    /// Забыли закончить поездку (машина давно стоит) — закончить там и тогда, где машина встала: иначе GPS шёл бы
+    /// весь день, а поездка «доехала» бы домой и записалась за 0.
+    @discardableResult
+    func finishIfForgotten(now: Date = Date()) -> Bool {
+        guard state == .running, let start, let end = Self.forgottenEnd(distance, start: start, now: now) else {
+            return false
+        }
+        lastPoint = distance.last ?? lastPoint
+        finish(now: end)
+        return true
     }
 
     /// Уточнить записанную поездку, когда есть сеть: км от дома — маршрутом до её конца; город конца — по названию
@@ -229,6 +266,7 @@ final class TripTracker {
 
     /// Начатая по ошибке поездка — без записи.
     func discard() {
+        notRecorded = false
         stop()
     }
 
@@ -240,6 +278,8 @@ final class TripTracker {
             do {
                 for try await update in CLLocationUpdate.liveUpdates(.automotiveNavigation) {
                     guard let self, !Task.isCancelled else { return }
+                    // Машина давно стоит, а поездку не закончили — закончить там, где встала, и выключить GPS.
+                    if self.finishIfForgotten() { return }
                     if let location = update.location {
                         self.handle(location)
                     } else if self.manager.authorizationStatus == .denied || self.manager.authorizationStatus == .restricted {

@@ -18,6 +18,12 @@ final class AppModel {
     private(set) var data: AppData
     /// Проблема с файлами данных, которую надо показать пользователю.
     var storageProblem: String? = nil
+    /// Можно ли делать автокопию: нет, если данные не прочитались (в памяти чистый лист) или сейчас заперты, —
+    /// иначе копия пустых данных легла бы поверх настоящих. Снова можно после восстановления из копии.
+    private(set) var autoBackupAllowed = true
+    /// Файл данных есть, но не открылся (iPhone ещё не разблокировали после включения): в памяти чистый лист,
+    /// на диск ничего не пишется, пока файл не откроется.
+    @ObservationIgnored private var dataLocked = false
 
     @ObservationIgnored private let store: JSONFileStore
     @ObservationIgnored let clock: Clock
@@ -48,11 +54,52 @@ final class AppModel {
             data = fresh
             _ = try? store.quarantine()
             lostData = true
+        case .locked:
+            data = fresh
+            dataLocked = true
         }
         applyCountry()
+        // После applyCountry: сообщения — уже на языке приложения.
         if lostData {
-            // После applyCountry: сообщение — уже на языке приложения.
-            storageProblem = L("Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку.")
+            storageProblem = lostDataMessage
+            autoBackupAllowed = false
+        }
+        if dataLocked {
+            storageProblem = L("Данные Netto сейчас не открываются — так бывает, пока iPhone не разблокировали после включения. Ничего не потеряно и ничего не перезаписано: закрой Netto и открой снова.")
+            autoBackupAllowed = false
+        }
+    }
+
+    private var lostDataMessage: String {
+        L("Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку.")
+    }
+
+    /// Данные были заперты (iPhone не разблокировали после включения) — попробовать открыть снова, когда
+    /// приложение на экране.
+    func retryLockedData() {
+        guard dataLocked else { return }
+        switch store.read() {
+        case .locked:
+            return
+        case let .loaded(saved):
+            saveTask?.cancel()
+            saveTask = nil
+            data = saved
+            dataLocked = false
+            autoBackupAllowed = true
+            storageProblem = nil
+            revision &+= 1
+            savedRevision = revision
+            applyCountry()
+        case .unreadable:
+            // Открылись, но повреждены — как при запуске: отложить и дальше сохранять заново.
+            _ = try? store.quarantine()
+            dataLocked = false
+            storageProblem = lostDataMessage
+        case .empty:
+            dataLocked = false
+            autoBackupAllowed = true
+            storageProblem = nil
         }
     }
 
@@ -109,6 +156,12 @@ final class AppModel {
         guard let index = activeIndex else { return }
         let shift = data.shifts[index]
         let end = shift.clippedEnd(max(clock.now.flooredToMinute, shift.start), among: data.shifts)
+        guard end > shift.start else {
+            // «Начал и сразу закончил» в ту же минуту — смены не было, пустой строки в списке не нужно.
+            data.shifts.remove(at: index)
+            scheduleSave()
+            return
+        }
         data.shifts[index] = shift.ended(at: end)
         data.shifts[index].updatedAt = clock.now
         scheduleSave()
@@ -137,6 +190,8 @@ final class AppModel {
             throw ShiftError.overlaps(other.id)
         }
         data.shifts[index].start = start
+        // Перерывы до нового начала — уже не этой смены; шедший через начало начинается с него.
+        data.shifts[index].breaks = data.shifts[index].breaksClipped(toStart: start)
         data.shifts[index].updatedAt = clock.now
         scheduleSave()
     }
@@ -173,9 +228,6 @@ final class AppModel {
 
     // MARK: - Отпуск и больничные
 
-    /// Отметить отпуск или больничный на рабочие дни промежутка (без пятниц, суббот и праздников), кроме уже
-    /// отмеченных. Возвращает, сколько дней отмечено.
-    @discardableResult
     /// Дни, которые отметятся отпуском или больничным: рабочие дни промежутка без уже отмеченных и без дней со сменой
     /// (они оплачены работой).
     func absenceDaysToMark(from: Date, to: Date) -> [Date] {
@@ -184,6 +236,9 @@ final class AppModel {
         return LeaveCalculator.markableDays(from: from, to: to, calendar: calendar).filter { !taken.contains($0) }
     }
 
+    /// Отметить отпуск или больничный на рабочие дни промежутка (без пятниц, суббот и праздников), кроме уже
+    /// отмеченных и дней со сменой. Возвращает, сколько дней отмечено.
+    @discardableResult
     func addAbsences(_ kind: AbsenceKind, from: Date, to: Date, note: String) -> Int {
         let days = absenceDaysToMark(from: from, to: to)
         guard !days.isEmpty else { return 0 }
@@ -294,6 +349,8 @@ final class AppModel {
     /// Вход по Face ID остаётся как на этом iPhone: копия с другого телефона не должна закрыть или открыть Netto.
     @discardableResult
     func restore(_ backup: BackupFile) throws -> URL {
+        // Данные ещё числятся запертыми — сначала открыть: копия «до восстановления» должна получить настоящие.
+        retryLockedData()
         let fm = FileManager.default
         try fm.createDirectory(at: store.directory, withIntermediateDirectories: true)
         let safety = store.directory
@@ -310,6 +367,9 @@ final class AppModel {
         saveTask = nil
         data = restored
         revision &+= 1
+        // Восстановили сами — данные снова настоящие: их можно сохранять и копировать.
+        dataLocked = false
+        autoBackupAllowed = true
         applyCountry()
         flush()
         return safety
@@ -355,6 +415,8 @@ final class AppModel {
     func flush() {
         saveTask?.cancel()
         saveTask = nil
+        // Файл заперт: чистый лист из памяти не должен лечь поверх настоящих данных.
+        guard !dataLocked else { return }
         do {
             try store.save(data)
             if savedRevision != revision {

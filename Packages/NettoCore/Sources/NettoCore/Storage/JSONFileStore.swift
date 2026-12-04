@@ -25,13 +25,18 @@ public final class JSONFileStore: @unchecked Sendable {
         case loaded(AppData)
         /// Файлы есть, но ни один не читается (повреждены или от несовместимой версии).
         case unreadable
+        /// Файл есть, но сейчас не открывается (iPhone ещё не разблокировали после включения, нет доступа):
+        /// это не первый запуск и не повреждение — файлы нельзя ни затирать, ни откладывать.
+        case locked
     }
 
-    /// Первая читаемая версия: основная, затем копии по порядку.
+    /// Первая читаемая версия: основная, затем копии по порядку. Файл, который есть, но не открывается, —
+    /// `locked`: более старая копия вместо него потом затёрла бы свежие данные при сохранении.
     public func read() -> Contents {
+        let fm = FileManager.default
         var anyFile = false
-        for index in 0...backups {
-            guard let bytes = try? Data(contentsOf: file(index)) else { continue }
+        for index in 0...backups where fm.fileExists(atPath: file(index).path) {
+            guard let bytes = try? Data(contentsOf: file(index)) else { return .locked }
             anyFile = true
             if let data = try? decoder.decode(AppData.self, from: bytes) {
                 return .loaded(data)

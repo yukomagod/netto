@@ -263,9 +263,16 @@ final class ScreenshotTests: XCTestCase {
             app.swipeUp()
         }
         guard remove.exists, remove.isHittable else { throw XCTSkip("кнопка «Убрать последний уровень» не найдена") }
+        // Уровень убирается со второго нажатия: первое превращает кнопку в «Точно убрать уровень?».
+        let sure = app.buttons["Точно убрать уровень?"]
         remove.tap()
+        XCTAssertTrue(sure.waitForExistence(timeout: 3), "убрать уровень спрашивает «Точно?»")
+        sure.tap()
         if remove.waitForExistence(timeout: 2), remove.isHittable {
             remove.tap()
+            if sure.waitForExistence(timeout: 3), sure.isHittable {
+                sure.tap()
+            }
         }
         let add = app.buttons["Добавить уровень"]
         XCTAssertTrue(add.waitForExistence(timeout: 5), "после удаления уровней экран настроек жив")
@@ -432,7 +439,8 @@ final class ScreenshotTests: XCTestCase {
         attachScreenshot(named: "48-payslip-result")
     }
 
-    /// Удаление смахиванием сначала спрашивает «Удалить смену?»; «Отмена» оставляет смену на месте.
+    /// Удаление смахиванием сначала спрашивает «Удалить смену?»; отказ оставляет смену на месте.
+    /// В iOS 26 вопрос всплывает окошком без «Отмены» — его закрывает касание мимо.
     func testSwipeDeleteAsksFirst() {
         let app = launch("active", extra: [])
         openTab(app, 1)
@@ -443,8 +451,15 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["Удалить"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Удалить смену?"].waitForExistence(timeout: 5), "спрашивает перед удалением")
         attachScreenshot(named: "49-delete-asks")
-        app.buttons["Отмена"].firstMatch.tap()
-        XCTAssertTrue(element(app, id).waitForExistence(timeout: 5), "после «Отмена» смена на месте")
+        let cancel = app.buttons["Отмена"].firstMatch
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
+        }
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Удалить смену?"])
+        wait(for: [closed], timeout: 5)
+        XCTAssertTrue(element(app, id).waitForExistence(timeout: 5), "после отказа смена на месте")
     }
 
     /// Отчёт открывается внутри Netto (PDF и таблица), «Экспорт» — из просмотра.

@@ -51,7 +51,13 @@ public enum DaySplitter {
             var paid: [Date] = []
             var hashlama = 0
             for shift in sorted {
-                let minutes = PaidMinutes.minuteStarts(of: shift, now: now)
+                // Идущая смена, дошедшая до начала записанной (вечерней), считается до неё: её время уже посчитано там.
+                var counted = shift
+                if shift.end == nil {
+                    let clip = shift.clippedEnd(now, among: shifts)
+                    if clip < now { counted = shift.ended(at: clip) }
+                }
+                let minutes = PaidMinutes.minuteStarts(of: counted, now: now)
                 paid.append(contentsOf: minutes)
                 // Смена без единой оплаченной минуты («начал и сразу закончил») — работы не было, минимум не положен.
                 if rules.hashlamaMinMinutes > 0, shift.end != nil, !minutes.isEmpty, minutes.count < rules.hashlamaMinMinutes {

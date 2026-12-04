@@ -45,7 +45,9 @@ final class LiveActivityPlanTests: XCTestCase {
         let now = c.date(2026, 12, 4, 17, 0)
         XCTAssertFalse(LiveActivityPlan.endConfirmed(armedAt: nil, now: now), "первое нажатие")
         XCTAssertTrue(LiveActivityPlan.endConfirmed(armedAt: now.addingTimeInterval(-3), now: now), "второе — через 3 с")
-        XCTAssertFalse(LiveActivityPlan.endConfirmed(armedAt: now.addingTimeInterval(-9), now: now), "через 9 с — заново")
+        XCTAssertTrue(LiveActivityPlan.endConfirmed(armedAt: now.addingTimeInterval(-25), now: now),
+                      "плашка обновляется не сразу — 25 с ещё второе нажатие")
+        XCTAssertFalse(LiveActivityPlan.endConfirmed(armedAt: now.addingTimeInterval(-31), now: now), "через 31 с — заново")
         let shift = Shift(start: c.date(2026, 12, 4, 8, 0), end: nil, source: .timer)
         XCTAssertNil(LiveActivityPlan.contentState(for: shift, among: [shift], rules: JobRules(hourlyRate: 45), now: now)
             .endArmedAt)
@@ -59,5 +61,33 @@ final class LiveActivityPlanTests: XCTestCase {
     func testRefreshReminderScheduled() {
         XCTAssertEqual(LiveActivityPlan.refreshReminderDate(activityStartedAt: c.date(2026, 11, 12, 8, 0)),
                        c.date(2026, 11, 12, 15, 45))
+    }
+
+    /// Во время смены сменили язык, валюту, страну или название работы — плашка нужна новая: эти данные
+    /// в ней не обновляются, только создаются.
+    func testActivityIsRecreatedWhenItsTextsChange() {
+        let zone = TimeZone(identifier: "Asia/Jerusalem")!
+        var data = AppData(job: JobRules(hourlyRate: 45))
+        let before = LiveActivityPlan.attributes(for: data, timeZone: zone)
+        XCTAssertEqual(before, LiveActivityPlan.attributes(for: data, timeZone: zone))
+        data.settings.language = .en
+        XCTAssertNotEqual(before, LiveActivityPlan.attributes(for: data, timeZone: zone))
+        XCTAssertNotEqual(before, LiveActivityPlan.attributes(for: AppData(job: JobRules(hourlyRate: 45)),
+                                                              timeZone: TimeZone(identifier: "Europe/Kyiv")!))
+    }
+
+    /// Идущая смена, а на вечер уже записана другая: «Сегодня» и плашка говорят, что с 18:00 она не считается.
+    @MainActor
+    func testStoppedRunningShiftSaysSo() {
+        let running = Shift(start: c.date(2026, 12, 6, 8, 0), end: nil, source: .timer)
+        let evening = Shift.manual(start: c.date(2026, 12, 6, 18, 0), end: c.date(2026, 12, 6, 22, 0), breakMinutes: 0)
+        let now = c.date(2026, 12, 6, 20, 0)
+        let state = LiveActivityPlan.contentState(for: running, among: [running, evening], rules: JobRules(hourlyRate: 45),
+                                                  now: now)
+        XCTAssertTrue(state.rateLabel.contains("18:00"), state.rateLabel)
+        XCTAssertNil(state.nextRateText)
+        let today = TodayStatus(shift: running, among: [running, evening], rules: JobRules(hourlyRate: 45), now: now)
+        XCTAssertEqual(today.elapsedSeconds, 10 * 3600)
+        XCTAssertTrue(today.nextEvent.contains("18:00"), today.nextEvent)
     }
 }

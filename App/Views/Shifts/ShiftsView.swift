@@ -7,6 +7,10 @@ struct ShiftsView: View {
     @State private var onScreen = true
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
+    /// Какой месяц был текущим, когда экран последний раз сверялся с часами: смотрел текущий месяц — после
+    /// полуночи 1-го числа покажет новый; листал к другому — останется на нём.
+    @State private var followedMonth = IsraelCalendar.shared.yearMonth(Date())
+    @Environment(\.scenePhase) private var scenePhase
     @State private var editing: EditRequest?
     @State private var importing = false
     @State private var markingAbsence = false
@@ -96,7 +100,7 @@ struct ShiftsView: View {
                             }
                         }
                         ForEach(group.absences) { absence in
-                            AbsenceRow(absence: absence)
+                            AbsenceRow(absence: absence, onWorkedDay: !group.shifts.isEmpty)
                                 .accessibilityIdentifier("absenceRow")
                                 .swipeActions {
                                     Button { deletingAbsence = absence } label: {
@@ -155,8 +159,21 @@ struct ShiftsView: View {
                 AbsenceSheet()
             }
         }
-        .onAppear { onScreen = true }
+        .onAppear {
+            onScreen = true
+            followCurrentMonth()
+        }
         .onDisappear { onScreen = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { followCurrentMonth() }
+        }
+    }
+
+    /// Месяц сменился, пока Netto был открыт или в фоне: экран, смотревший текущий месяц, переходит на новый.
+    private func followCurrentMonth() {
+        let current = model.calendar.yearMonth(Date())
+        if month == followedMonth { month = current }
+        followedMonth = current
     }
 
     /// Каждую секунду, пока экран открыт; в демо (UI-тесты) и на других вкладках — раз в минуту.
@@ -190,7 +207,8 @@ struct ShiftRow: View {
         let now = shift.end ?? self.now ?? Date()
         let status = ShiftProjection.status(shift, among: among, rules: rules, now: now, calendar: calendar, display: display)
         let minutes = status.minutes
-        let paid = PaidMinutes.minuteStarts(of: shift, now: now).count
+        // Идущая смена, дошедшая до записанной позже, — часы только до неё.
+        let paid = PaidMinutes.minuteStarts(of: shift, now: status.stoppedAt ?? now).count
         let overtime = [PayCategory.ot125, .ot150, .rest175, .rest200].reduce(0) { $0 + (minutes[$1] ?? 0) }
         let shabbat = [PayCategory.rest150, .rest175, .rest200].reduce(0) { $0 + (minutes[$1] ?? 0) }
         HStack(spacing: 12) {

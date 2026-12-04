@@ -6,25 +6,28 @@ import SwiftUI
 struct NumberField: View {
     let placeholder: String
     @Binding var value: Decimal?
+    /// Где число в поле: справа (в строке настроек) или по центру (крупное поле).
+    var alignment: TextAlignment = .trailing
     @State private var text = ""
     @State private var loaded = false
 
-    init(_ placeholder: String, value: Binding<Decimal?>) {
+    init(_ placeholder: String, value: Binding<Decimal?>, alignment: TextAlignment = .trailing) {
         self.placeholder = placeholder
         _value = value
+        self.alignment = alignment
     }
 
     /// Для чисел без «пусто»: пока поле пустое, остаётся прежнее число.
-    init(_ placeholder: String, value: Binding<Decimal>) {
+    init(_ placeholder: String, value: Binding<Decimal>, alignment: TextAlignment = .trailing) {
         self.init(placeholder, value: Binding<Decimal?>(
             get: { value.wrappedValue },
-            set: { if let number = $0 { value.wrappedValue = number } }))
+            set: { if let number = $0 { value.wrappedValue = number } }), alignment: alignment)
     }
 
     var body: some View {
         TextField(placeholder, text: $text)
             .keyboardType(.decimalPad)
-            .multilineTextAlignment(.trailing)
+            .multilineTextAlignment(alignment)
             .onAppear {
                 guard !loaded else { return }
                 text = value.map(Self.text) ?? ""

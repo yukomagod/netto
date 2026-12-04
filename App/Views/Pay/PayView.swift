@@ -5,6 +5,10 @@ import NettoCore
 struct PayView: View {
     @Environment(AppModel.self) private var model
     @State private var month = IsraelCalendar.shared.yearMonth(Date())
+    /// Какой месяц был текущим, когда экран последний раз сверялся с часами: смотрел текущий месяц — после
+    /// полуночи 1-го числа покажет новый; листал к другому — останется на нём.
+    @State private var followedMonth = IsraelCalendar.shared.yearMonth(Date())
+    @Environment(\.scenePhase) private var scenePhase
     /// Смахнули «Удалить» у доплаты — сначала вопрос.
     @State private var deletingExtra: MonthExtra?
     /// Открытые правила из «Законов и ставок» (по кнопке «Правило →»).
@@ -142,6 +146,15 @@ struct PayView: View {
             }
             }
             .navigationTitle(L("Зарплата"))
+            // На списке, а не на секции доплат: диалог на секции iOS показывает ненадёжно.
+            .confirmationDialog(L("Удалить доплату?"), isPresented: Binding(get: { deletingExtra != nil },
+                                                                           set: { if !$0 { deletingExtra = nil } }),
+                                titleVisibility: .visible, presenting: deletingExtra) { extra in
+                Button(L("Удалить"), role: .destructive) { model.deleteExtra(extra.id) }
+                Button(L("Отмена"), role: .cancel) {}
+            } message: { extra in
+                Text(verbatim: extra.displayTitle + " · " + Fmt.money(extra.amount))
+            }
             .navigationDestination(for: String.self) { id in LawsView(focus: id) }
             .navigationDestination(isPresented: $showLeave) { LeaveView() }
             .toolbar {
@@ -165,8 +178,21 @@ struct PayView: View {
                 YearStatsView(year: month.year)
             }
         }
-        .onAppear { onScreen = true }
+        .onAppear {
+            onScreen = true
+            followCurrentMonth()
+        }
         .onDisappear { onScreen = false }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { followCurrentMonth() }
+        }
+    }
+
+    /// Месяц сменился, пока Netto был открыт или в фоне: экран, смотревший текущий месяц, переходит на новый.
+    private func followCurrentMonth() {
+        let current = model.calendar.yearMonth(Date())
+        if month == followedMonth { month = current }
+        followedMonth = current
     }
 
     /// Доплаты выбранного месяца: бонусы, чаевые, разовые. Нажатие — правка, свайп — удаление.
@@ -198,14 +224,6 @@ struct PayView: View {
             Text(L("Доплаты"))
         } footer: {
             Text(L("Бонус, чаевые или разовая доплата за этот месяц. Они входят в брутто; в налог и в пенсию — как отметишь."))
-        }
-        .confirmationDialog(L("Удалить доплату?"), isPresented: Binding(get: { deletingExtra != nil },
-                                                                       set: { if !$0 { deletingExtra = nil } }),
-                            titleVisibility: .visible, presenting: deletingExtra) { extra in
-            Button(L("Удалить"), role: .destructive) { model.deleteExtra(extra.id) }
-            Button(L("Отмена"), role: .cancel) {}
-        } message: { extra in
-            Text(verbatim: extra.displayTitle + " · " + Fmt.money(extra.amount))
         }
     }
 

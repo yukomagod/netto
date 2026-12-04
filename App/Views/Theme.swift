@@ -130,6 +130,11 @@ enum Fmt {
         value.formatted(.number.precision(.fractionLength(0...fraction)).locale(locale))
     }
 
+    /// Число для таблицы (CSV): без пробелов между разрядами — Excel и Numbers читают его как число, а не как текст.
+    static func plainNumber(_ value: Decimal, fraction: Int = 2) -> String {
+        value.formatted(.number.precision(.fractionLength(0...fraction)).grouping(.never).locale(locale))
+    }
+
     static func hours(_ minutes: Int) -> String {
         number(Decimal(minutes) / 60, fraction: 2) + L(" ч")
     }

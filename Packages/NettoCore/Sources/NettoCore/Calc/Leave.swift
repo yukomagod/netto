@@ -80,16 +80,42 @@ public enum LeaveCalculator {
         let daily = dailyValue(before: current, data: data, now: now, calendar: calendar)
         let vacation = vacationSummary(start: start, data: data, now: now, daily: daily, calendar: calendar)
         let sick = sickBalance(before: current.adding(months: 1), start: start, data: data, calendar: calendar)
-        let dataFrom = firstRecord(data: data, calendar: calendar)
-        let monthAfterStart = calendar.calendar.date(byAdding: .month, value: 1, to: calendar.workDay(of: start)) ?? start
         return LeaveSummary(
             employmentStart: start, dailyValue: daily, vacation: vacation,
             sick: LeaveSummary.Sick(accrued: Money.round2(sick.accrued), taken: sick.taken, balance: Money.round2(sick.balance)),
             havraa: havraa(start: start, data: data, now: now, calendar: calendar),
             holidayPayFrom: holidayPayStart(start, calendar: calendar),
             holidays: holidays(year: current.year, start: start, calendar: calendar),
-            dataFrom: dataFrom,
-            historyMissing: data.job.leaveOpening == nil && (dataFrom ?? now) > monthAfterStart)
+            dataFrom: firstRecord(data: data, calendar: calendar),
+            historyMissing: historyMissing(data: data, start: start, now: now, calendar: calendar))
+    }
+
+    /// Остатки из тлуша на «сейчас»: на начало месяца — остаток отпуска до отпуска этого месяца и остаток больничных.
+    /// Вписать их как есть — «Осталось» не меняется; поправить по тлушу — расчёт пойдёт от них.
+    public static func openingSuggestion(data: AppData, now: Date, calendar: IsraelCalendar = .shared) -> LeaveOpening {
+        let month = calendar.yearMonth(now)
+        let monthStart = calendar.monthRange(month).lowerBound
+        guard data.job.jurisdiction == .israel, let start = data.job.employmentStart else {
+            return LeaveOpening(date: monthStart, vacationDays: 0, sickDays: 0)
+        }
+        let base = vacationBase(at: monthStart, start: start, data: data, calendar: calendar)
+        let accrued = base.days + vacationAccrual(from: base.from, at: monthStart, start: start, data: data, calendar: calendar)
+        let paid = vacationPaid(before: month, base: base, start: start, data: data, now: now, calendar: calendar)
+        let sick = sickBalance(before: month, start: start, data: data, calendar: calendar).balance
+        return LeaveOpening(date: monthStart, vacationDays: Money.round2(max(0, accrued - paid)), sickDays: Money.round2(sick))
+    }
+
+    /// Остатков из тлуша нет, а записи в Netto начинаются позже, чем через месяц после начала работы: сколько отпуска
+    /// и больничных набрано и взято раньше — неизвестно, поэтому дни отпуска и больничного не урезаются остатком.
+    static func historyMissing(data: AppData, start: Date, now: Date, calendar: IsraelCalendar) -> Bool {
+        let dataFrom = firstRecord(data: data, calendar: calendar)
+        let monthAfterStart = calendar.calendar.date(byAdding: .month, value: 1, to: calendar.workDay(of: start)) ?? start
+        return data.job.leaveOpening == nil && (dataFrom ?? now) > monthAfterStart
+    }
+
+    /// Остатки из тлуша действуют с начала своего месяца: тлуш даёт остаток на месяц, а не на день.
+    static func openingStart(_ opening: LeaveOpening, calendar: IsraelCalendar) -> Date {
+        calendar.monthRange(calendar.yearMonth(opening.date)).lowerBound
     }
 
     // MARK: - Дневная ставка
@@ -161,10 +187,18 @@ public enum LeaveCalculator {
         let year = calendar.yearMonth(now).year
         let seniority = max(1, year - startYear + 1)
         let thisYear = yearRange(year, calendar: calendar)
-        let ledger = vacationLedger(at: now, takenUntil: thisYear.upperBound, start: start, data: data, calendar: calendar)
-        let countedFrom = data.job.leaveOpening.map(\.date).flatMap { thisYear.contains($0) && $0 <= now ? $0 : nil }
+        let month = calendar.yearMonth(now)
+        let monthStart = calendar.monthRange(month).lowerBound
+        let base = vacationBase(at: now, start: start, data: data, calendar: calendar)
+        let accrued = base.days + vacationAccrual(from: base.from, at: now, start: start, data: data, calendar: calendar)
+        let paid = vacationPaid(before: month, base: base, start: start, data: data, now: now, calendar: calendar)
+        // С начала этого месяца до конца года — отмеченные дни (и прошедшие, и запланированные) тратят остаток.
+        let ahead = Decimal(absenceDays(.vacation, data: data, calendar: calendar)
+            .filter { max(base.from, monthStart) <= $0 && $0 < thisYear.upperBound }.count)
+        let countedFrom = data.job.leaveOpening.map { openingStart($0, calendar: calendar) }
+            .flatMap { thisYear.contains($0) && $0 <= now ? $0 : nil }
         let from = countedFrom ?? thisYear.lowerBound
-        let balance = max(0, ledger.accrued - ledger.taken)
+        let balance = max(0, max(0, accrued - paid) - ahead)
         return LeaveSummary.Vacation(
             seniority: seniority,
             yearDays: LeaveRules.vacationDays(seniority: seniority, order1990: data.job.vacationOrder1990 ?? false),
@@ -176,48 +210,68 @@ public enum LeaveCalculator {
             balance: balance, balanceValue: Money.round2(balance * daily))
     }
 
-    /// Отпуск на момент `date`: набрано и взято до `takenUntil`. С остатками из тлуша — их остаток плюс набранное
-    /// и минус взятое после их даты; без них — за этот и 2 прошлых года (дни переносятся до 2 лет).
-    static func vacationLedger(at date: Date, takenUntil: Date, start: Date, data: AppData,
-                               calendar: IsraelCalendar) -> (accrued: Decimal, taken: Decimal) {
-        let year = calendar.yearMonth(date).year
-        let startYear = calendar.yearMonth(start).year
-        guard startYear <= year else { return (0, 0) }
-        let days = absenceDays(.vacation, data: data, calendar: calendar)
-        if let opening = data.job.leaveOpening, opening.date <= date {
-            var accrued = opening.vacationDays
-            for past in max(startYear, calendar.yearMonth(opening.date).year)...year {
-                accrued += vacationAccrued(year: past, start: start, data: data, now: date, calendar: calendar,
-                                           since: opening.date)
-            }
-            return (accrued, Decimal(days.filter { opening.date <= $0 && $0 < takenUntil }.count))
+    /// С чего считается отпуск на момент `date`: с остатков из тлуша (с начала их месяца) или, без них, с начала
+    /// позапрошлого года — дни переносятся до 2 лет.
+    static func vacationBase(at date: Date, start: Date, data: AppData,
+                             calendar: IsraelCalendar) -> (from: Date, days: Decimal) {
+        if let opening = data.job.leaveOpening {
+            let from = openingStart(opening, calendar: calendar)
+            if from <= date { return (from, opening.vacationDays) }
         }
-        let first = max(startYear, year - 2)
-        var accrued: Decimal = 0
-        for past in first...year {
-            accrued += vacationAccrued(year: past, start: start, data: data, now: date, calendar: calendar)
-        }
-        let from = yearRange(first, calendar: calendar).lowerBound
-        return (accrued, Decimal(days.filter { from <= $0 && $0 < takenUntil }.count))
+        let first = max(calendar.yearMonth(start).year, calendar.yearMonth(date).year - 2)
+        return (yearRange(first, calendar: calendar).lowerBound, 0)
     }
 
-    /// Дни отпуска за календарный год (с `since`, если позже): по стажу × min(1, отработанные ÷ 200 или ÷ 240 за
-    /// часть года). Закончившийся год — дробь отбрасывается; идущий — с точностью до 0,1.
+    /// Набрано дней отпуска с `from` к моменту `date` — по календарным годам (закончившийся год — целыми днями).
+    static func vacationAccrual(from: Date, at date: Date, start: Date, data: AppData,
+                                calendar: IsraelCalendar) -> Decimal {
+        let year = calendar.yearMonth(date).year
+        let first = max(calendar.yearMonth(start).year, calendar.yearMonth(from).year)
+        guard first <= year else { return 0 }
+        return (first...year).reduce(Decimal(0)) { total, past in
+            total + vacationAccrued(year: past, start: start, data: data, now: date, calendar: calendar, since: from)
+        }
+    }
+
+    /// Оплаченные дни отпуска с `base` до месяца `month` (не включая): каждый месяц — не больше остатка на его конец.
+    /// Дни сверх остатка — отпуск без оплаты: остаток они не тратят.
+    static func vacationPaid(before month: YearMonth, base: (from: Date, days: Decimal), start: Date, data: AppData,
+                             now: Date, calendar: IsraelCalendar) -> Decimal {
+        let days = absenceDays(.vacation, data: data, calendar: calendar).filter { $0 >= base.from && $0 <= now }
+        var paid: Decimal = 0
+        var current = calendar.yearMonth(base.from)
+        while current < month {
+            let range = calendar.monthRange(current)
+            let marked = Decimal(days.filter { range.contains($0) }.count)
+            if marked > 0 {
+                let end = min(range.upperBound.addingTimeInterval(-1), now)
+                let accrued = base.days + vacationAccrual(from: base.from, at: end, start: start, data: data, calendar: calendar)
+                paid += min(marked, max(0, accrued - paid))
+            }
+            current = current.adding(months: 1)
+        }
+        return paid
+    }
+
+    /// Дни отпуска за календарный год: по стажу × min(1, отработанные ÷ 200 или ÷ 240 за часть года). С `since` — только
+    /// набранное после него: всё за год минус набранное до (год уже полный — после `since` не добавляется ничего).
+    /// Закончившийся год — дробь отбрасывается; идущий — с точностью до 0,1.
     static func vacationAccrued(year: Int, start: Date, data: AppData, now: Date, calendar: IsraelCalendar,
                                 since: Date? = nil) -> Decimal {
         let startYear = calendar.yearMonth(start).year
         guard year >= startYear else { return 0 }
         let range = yearRange(year, calendar: calendar)
-        var from = max(range.lowerBound, calendar.workDay(of: start))
-        if let since { from = max(from, since) }
+        let from = max(range.lowerBound, calendar.workDay(of: start))
         let upTo = min(range.upperBound, now)
-        guard upTo > from else { return 0 }
-        let worked = Decimal(workedDays(in: from..<upTo, data: data, calendar: calendar))
+        let counted = min(max(since ?? from, from), upTo)
+        guard upTo > counted else { return 0 }
         let entitlement = Decimal(LeaveRules.vacationDays(seniority: year - startYear + 1,
                                                           order1990: data.job.vacationOrder1990 ?? false))
         let full = Decimal(LeaveRules.vacationFullYearDays(wholeYear: start <= range.lowerBound))
+        let total = min(full, Decimal(workedDays(in: from..<upTo, data: data, calendar: calendar)))
+        let before = min(full, Decimal(workedDays(in: from..<counted, data: data, calendar: calendar)))
         // Сначала умножить, потом делить: 12 × (100 ÷ 240) — это 4,999…, и округление вниз дало бы 4,9 вместо 5.
-        let accrued = worked >= full ? entitlement : entitlement * worked / full
+        let accrued = entitlement * (total - before) / full
         return rounded(accrued, places: year < calendar.yearMonth(now).year ? 0 : 1)
     }
 
@@ -231,8 +285,8 @@ public enum LeaveCalculator {
         var balance: Decimal = 0
         var taken = 0
         var first = calendar.workDay(of: start)
-        if let opening = data.job.leaveOpening, opening.date <= calendar.monthRange(month).lowerBound {
-            first = calendar.workDay(of: opening.date)
+        if let opening = data.job.leaveOpening, openingStart(opening, calendar: calendar) <= calendar.monthRange(month).lowerBound {
+            first = openingStart(opening, calendar: calendar)
             accrued = opening.sickDays
             balance = min(LeaveRules.sickMaxBalance, opening.sickDays)
         }
@@ -263,7 +317,10 @@ public enum LeaveCalculator {
         let all = Set(absenceDays(.sick, data: data, calendar: calendar))
         let days = all.filter { range.contains($0) && $0 <= now }.sorted()
         guard !days.isEmpty else { return (0, 0) }
-        var available = sickBalance(before: month, start: start, data: data, calendar: calendar).balance
+        // Остаток неизвестен (нет ни истории, ни остатков из тлуша) — не урезать: платить по правилу дней.
+        var available = historyMissing(data: data, start: start, now: now, calendar: calendar)
+            ? Decimal(days.count)
+            : sickBalance(before: month, start: start, data: data, calendar: calendar).balance
         var paid: Decimal = 0
         for day in days {
             var ordinal = 1
@@ -401,12 +458,18 @@ public enum LeaveCalculator {
         var lines: [PayLine] = []
         if vacationDays > 0 {
             // С датой начала работы — не больше остатка на конец месяца: дни сверх него — отпуск без оплаты.
+            // Остаток неизвестен (нет ни истории, ни остатков из тлуша) — не урезать.
             let marked = Decimal(vacationDays)
             var paid = marked
-            if let employed = data.job.employmentStart {
-                let ledger = vacationLedger(at: min(range.upperBound, now), takenUntil: range.lowerBound, start: employed,
-                                            data: data, calendar: calendar)
-                paid = min(marked, max(0, ledger.accrued - ledger.taken))
+            if let employed = data.job.employmentStart,
+               !historyMissing(data: data, start: employed, now: now, calendar: calendar) {
+                let end = min(range.upperBound.addingTimeInterval(-1), now)
+                let base = vacationBase(at: end, start: employed, data: data, calendar: calendar)
+                let accrued = base.days + vacationAccrual(from: base.from, at: end, start: employed, data: data,
+                                                          calendar: calendar)
+                let before = vacationPaid(before: month, base: base, start: employed, data: data, now: now,
+                                          calendar: calendar)
+                paid = min(marked, max(0, accrued - before))
             }
             if paid > 0 {
                 let count = paid == marked ? Format.number(marked) : "\(Format.number(paid)) из \(Format.number(marked))"

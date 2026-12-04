@@ -43,7 +43,13 @@ struct ShiftEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker(L("Начало"), selection: $start, displayedComponents: [.date, .hourAndMinute])
+                    if end == nil {
+                        // Идущая смена не может начаться в будущем.
+                        DatePicker(L("Начало"), selection: $start, in: ...model.clock.now,
+                                   displayedComponents: [.date, .hourAndMinute])
+                    } else {
+                        DatePicker(L("Начало"), selection: $start, displayedComponents: [.date, .hourAndMinute])
+                    }
                     if let end {
                         DatePicker(L("Конец"), selection: endBinding, in: start.addingTimeInterval(60)...,
                                    displayedComponents: [.date, .hourAndMinute])

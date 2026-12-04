@@ -76,16 +76,16 @@ enum MonthReportCSV {
                      calendar: IsraelCalendar = .shared) -> String {
         var lines = [L("Строка;Часы;Ставка;Процент;Сумма")]
         for line in result.lines {
-            let hours = line.minutes.map { Fmt.number(Decimal($0) / 60) } ?? ""
-            let rate = line.rate.map { Fmt.number($0) } ?? ""
-            let percent = line.percent.map { Fmt.number($0) } ?? ""
-            lines.append("\(field(line.localizedTitle));\(hours);\(rate);\(percent);\(Fmt.number(line.amount))")
+            let hours = line.minutes.map { Fmt.plainNumber(Decimal($0) / 60) } ?? ""
+            let rate = line.rate.map { Fmt.plainNumber($0) } ?? ""
+            let percent = line.percent.map { Fmt.plainNumber($0) } ?? ""
+            lines.append("\(field(line.localizedTitle));\(hours);\(rate);\(percent);\(Fmt.plainNumber(line.amount))")
         }
-        lines.append(L("Брутто;;;;%@", Fmt.number(result.gross)))
+        lines.append(L("Брутто;;;;%@", Fmt.plainNumber(result.gross)))
         for tax in result.taxLines {
-            lines.append("\(field(tax.localizedTitle));;;;\(Fmt.number(tax.amount))")
+            lines.append("\(field(tax.localizedTitle));;;;\(Fmt.plainNumber(tax.amount))")
         }
-        lines.append(L("На руки;;;;%@", Fmt.number(result.net)))
+        lines.append(L("На руки;;;;%@", Fmt.plainNumber(result.net)))
         let range = calendar.monthRange(result.month)
         let monthTrips = trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
         if !monthTrips.isEmpty, result.lines.contains(where: { $0.id == "trips" }) {
@@ -94,8 +94,8 @@ enum MonthReportCSV {
             for trip in monthTrips {
                 let price = TripPay.price(of: trip, settings: settings)
                 lines.append([Fmt.shortDay(trip.start), TripText.title(trip, price: price),
-                              Fmt.number(Decimal(trip.paidMeters(settings.distanceMode) / 1000), fraction: 1), Fmt.hm(seconds: Int(trip.seconds)),
-                              Fmt.number(price.amount), TripText.formula(price)]
+                              Fmt.plainNumber(Decimal(trip.paidMeters(settings.distanceMode) / 1000), fraction: 1), Fmt.hm(seconds: Int(trip.seconds)),
+                              Fmt.plainNumber(price.amount), TripText.formula(price)]
                     .map(field).joined(separator: ";"))
             }
         }

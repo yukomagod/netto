@@ -300,6 +300,79 @@ final class LeaveTests: XCTestCase {
         XCTAssertEqual(result.netPerHour, Money.perHour(work, minutes: result.paidMinutes + result.tripMinutes))
     }
 
+    /// Неоплаченные дни отпуска (сверх остатка) остаток не тратят: в июне оплачено 3,3 из 5, в декабре остаток —
+    /// 3 + 6,6 − 3,3 = 6,3, и все 6 дней декабря оплачиваются.
+    func testUnpaidVacationDaysDoNotUseUpTheBalance() throws {
+        var data = data(start: c.date(2024, 1, 1), shifts: shifts(from: c.date(2026, 7, 1), count: 100))
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 6, 1), vacationDays: 3, sickDays: 0)
+        data.absences = (LeaveCalculator.markableDays(from: c.date(2026, 6, 7), to: c.date(2026, 6, 11), calendar: c)
+            + LeaveCalculator.markableDays(from: c.date(2026, 12, 6), to: c.date(2026, 12, 13), calendar: c))
+            .map { Absence(day: $0, kind: .vacation) }
+        let june = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 6), data: data,
+                                                            now: c.date(2027, 1, 5), calendar: c).first { $0.category == .vacation })
+        XCTAssertTrue(june.formula.hasPrefix(Format.number(d("3.3")) + " из 5 дн."), june.formula)
+        let december = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data,
+                                                                now: c.date(2027, 1, 5), calendar: c).first { $0.category == .vacation })
+        XCTAssertTrue(december.formula.hasPrefix("6 дн. × "), december.formula)
+    }
+
+    /// Работает с 2020, а смены в Netto — только с ноября 2026, остатков из тлуша нет: остаток неизвестен, и отпуск
+    /// декабря оплачивается весь, а не «1,6 из 5».
+    func testVacationIsNotCappedWhenHistoryIsMissing() throws {
+        var data = data(start: c.date(2020, 1, 1), shifts: shifts(from: c.date(2026, 11, 1), count: 20))
+        data.absences = LeaveCalculator.markableDays(from: c.date(2026, 12, 6), to: c.date(2026, 12, 10), calendar: c)
+            .map { Absence(day: $0, kind: .vacation) }
+        let vacation = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data,
+                                                                now: c.date(2026, 12, 20), calendar: c).first { $0.category == .vacation })
+        XCTAssertTrue(vacation.formula.hasPrefix("5 дн. × "), vacation.formula)
+    }
+
+    /// Больничный тоже: остаток неизвестен (смены в Netto только с ноября 2026, остатков из тлуша нет) — дни болезни
+    /// оплачиваются по правилу дней (0 + 50% + 50%), а не урезаются остатком, набранным за один ноябрь.
+    func testSickIsNotCappedWhenHistoryIsMissing() throws {
+        var data = data(start: c.date(2020, 1, 1), shifts: shifts(from: c.date(2026, 11, 1), count: 20))
+        data.absences = [6, 7, 8].map { Absence(day: c.date(2026, 12, $0), kind: .sick) }
+        let sick = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data,
+                                                            now: c.date(2026, 12, 20), calendar: c).first { $0.category == .sick })
+        XCTAssertTrue(sick.formula.hasPrefix("1 дн. × "), sick.formula)
+    }
+
+    /// Отпуск закрытого декабря не меняется после Нового года.
+    func testDecemberVacationStaysAfterNewYear() throws {
+        var data = data(start: c.date(2026, 1, 1), shifts: shifts(from: c.date(2026, 1, 4), count: 55))
+        data.absences = LeaveCalculator.markableDays(from: c.date(2026, 12, 6), to: c.date(2026, 12, 10), calendar: c)
+            .map { Absence(day: $0, kind: .vacation) }
+        func december(now: Date) throws -> Decimal {
+            try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data, now: now, calendar: c)
+                .first { $0.category == .vacation }).amount
+        }
+        XCTAssertEqual(try december(now: c.date(2027, 1, 3)), try december(now: c.date(2026, 12, 31, 20, 0)))
+    }
+
+    /// Остатки из тлуша на середину месяца считаются с начала месяца: больничные 15–17 декабря оплачиваются из них.
+    func testMidMonthOpeningCountsFromTheMonthStart() throws {
+        var data = data(start: c.date(2023, 1, 1))
+        data.job.leaveOpening = LeaveOpening(date: c.date(2026, 12, 10), vacationDays: 0, sickDays: 24)
+        data.absences = [15, 16, 17].map { Absence(day: c.date(2026, 12, $0), kind: .sick) }
+        let sick = try XCTUnwrap(LeaveCalculator.monthLines(YearMonth(year: 2026, month: 12), data: data,
+                                                            now: c.date(2026, 12, 20), calendar: c).first { $0.category == .sick })
+        XCTAssertTrue(sick.formula.hasPrefix("1 дн. × "), "0 + 50% + 50%: \(sick.formula)")
+    }
+
+    /// «Вписать остатки из тлуша» предлагает остатки на начало месяца — если ничего не менять, «Осталось» прежнее.
+    func testOpeningSuggestionKeepsTheBalance() throws {
+        var data = data(start: c.date(2025, 1, 1), shifts: shifts(from: c.date(2025, 1, 5), count: 400),
+                        absences: [c.date(2026, 12, 10)].map { Absence(day: $0, kind: .vacation) })
+        let now = c.date(2026, 12, 20, 12, 0)
+        let before = try XCTUnwrap(LeaveCalculator.summary(data: data, now: now, calendar: c))
+        let suggestion = LeaveCalculator.openingSuggestion(data: data, now: now, calendar: c)
+        XCTAssertEqual(suggestion.date, c.date(2026, 12, 1))
+        data.job.leaveOpening = suggestion
+        let after = try XCTUnwrap(LeaveCalculator.summary(data: data, now: now, calendar: c))
+        XCTAssertLessThanOrEqual(abs(after.vacation.balance - before.vacation.balance), d("0.2"))
+        XCTAssertLessThanOrEqual(abs(after.sick.balance - before.sick.balance), d("0.01"))
+    }
+
     // MARK: - Данные
 
     /// Файлы без отпусков и больничных читаются: отметок нет.
@@ -309,5 +382,17 @@ final class LeaveTests: XCTestCase {
         object.removeValue(forKey: "absences")
         let decoded = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: object))
         XCTAssertEqual(decoded.absences, [])
+    }
+
+    /// Год уже набран полностью (200 рабочих дней к декабрю): остатки, вписанные «как есть», не добавляют декабрь сверх
+    /// годовой нормы.
+    func testOpeningSuggestionDoesNotAddToAFullYear() throws {
+        var data = data(start: c.date(2020, 1, 1),
+                        shifts: shifts(from: c.date(2026, 1, 4), count: 205) + shifts(from: c.date(2026, 12, 1), count: 10))
+        let now = c.date(2026, 12, 20, 12, 0)
+        let before = try XCTUnwrap(LeaveCalculator.summary(data: data, now: now, calendar: c))
+        data.job.leaveOpening = LeaveCalculator.openingSuggestion(data: data, now: now, calendar: c)
+        let after = try XCTUnwrap(LeaveCalculator.summary(data: data, now: now, calendar: c))
+        XCTAssertEqual(after.vacation.balance, before.vacation.balance)
     }
 }

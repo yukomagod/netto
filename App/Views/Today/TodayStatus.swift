@@ -22,21 +22,29 @@ struct TodayStatus {
 
     init(shift: Shift, among shifts: [Shift], rules: JobRules, now: Date, display: EarningsDisplay = .perSecond,
          calendar: IsraelCalendar = .shared) {
-        let breakSeconds = shift.breaks.reduce(0.0) { $0 + (($1.end ?? now).timeIntervalSince($1.start)) }
-        elapsedSeconds = max(0, Int(now.timeIntervalSince(shift.start) - breakSeconds))
         let status = ShiftProjection.status(shift, among: shifts, rules: rules, now: now, calendar: calendar, display: display)
+        // Позже записана другая смена — идущая считается только до её начала.
+        let limit = shift.end == nil ? shift.clippedEnd(.distantFuture, among: shifts) : .distantFuture
+        let counted = status.stoppedAt ?? now
+        elapsedSeconds = max(0, Int(counted.timeIntervalSince(shift.start) - shift.breakSeconds(upTo: counted)))
         earned = status.live
 
-        let paid = PaidMinutes.minuteStarts(of: shift, now: now).count
-        let goalAt = ShiftProjection.goalReachedAt(shift, rules: rules, now: now, calendar: calendar)
+        let paid = PaidMinutes.minuteStarts(of: shift, now: counted).count
+        let goalAt = ShiftProjection.goalReachedAt(shift, among: shifts, rules: rules, now: now, calendar: calendar)
 
+        // Цель этой сменой уже не набрать: до начала записанной позже она не успевает.
+        let outOfReach = goalAt == nil && limit < .distantFuture
         let goalMinutes: Int
         switch rules.dailyGoal {
         case let .hours(target):
             goalMinutes = max(target, 1)
-        case .money:
+        case let .money(target):
             if let goalAt, goalAt > now {
                 goalMinutes = max(paid + Int(goalAt.timeIntervalSince(now) / 60), 1)
+            } else if outOfReach, target > 0, status.earned > 0 {
+                // Кольцо — доля набранного от цели в деньгах.
+                let share = min(NSDecimalNumber(decimal: status.earned / target).doubleValue, 1)
+                goalMinutes = max(Int((Double(paid) / share).rounded()), 1)
             } else {
                 goalMinutes = max(paid, 1)
             }
@@ -58,6 +66,8 @@ struct TodayStatus {
 
         if let goalAt, goalAt > now {
             caption = L("до цели ") + Fmt.hm(seconds: Int(goalAt.timeIntervalSince(now)))
+        } else if outOfReach {
+            caption = L("С %@ не считается", Fmt.time(limit))
         } else {
             let over = max(0, paid - goalMinutes)
             caption = L("Цель выполнена · +") + Fmt.hm(minutes: over)
@@ -67,7 +77,10 @@ struct TodayStatus {
             DaySplitter.percent(category, rules: rules) ?? rules.percents.base
         }
         // Ночная надбавка показывается отдельно: «100% + 20% · 144 ₴/ч».
-        if let current = status.current {
+        if status.stoppedAt != nil {
+            rateLabel = "—"
+            rateColor = .secondary
+        } else if let current = status.current {
             let p = percent(current)
             let night = status.nightPremium ?? 0
             rateLabel = "\(Fmt.percent(p, night: status.nightPremium)) · \(Fmt.rate(rules.hourlyRate * (p + night) / 100))"
@@ -78,7 +91,9 @@ struct TodayStatus {
         }
 
         let restCategories: [PayCategory] = [.rest150, .rest175, .rest200]
-        if let current = status.current {
+        if let stoppedAt = status.stoppedAt {
+            nextEvent = L("С %@ записана другая смена — нажми «Закончить»", Fmt.time(stoppedAt))
+        } else if let current = status.current {
             if let change = status.nextChange {
                 let p = Fmt.percent(percent(change.category),
                                     night: change.nightPremium ? rules.nightPremiumPercent : nil)

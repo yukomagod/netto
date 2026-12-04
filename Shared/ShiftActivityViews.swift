@@ -40,7 +40,7 @@ struct ShiftLockScreenView: View {
                     .foregroundStyle(statusColor)
             }
             HStack(alignment: .lastTextBaseline) {
-                Text(timerInterval: state.displayStart...Date.distantFuture, pauseTime: state.pausedAt, countsDown: false)
+                Text(timerInterval: state.displayStart...Date.distantFuture, pauseTime: state.timerPause, countsDown: false)
                     .font(.system(size: 42, weight: .bold).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -62,6 +62,14 @@ struct ShiftLockScreenView: View {
                     if let next = state.nextRateText {
                         Text(next).lineLimit(1)
                     }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            } else if let next = state.nextRateText {
+                // Цели нет (или не набирается за сутки) — смена ставки всё равно видна.
+                HStack {
+                    Spacer()
+                    Text(next).lineLimit(1)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -103,7 +111,7 @@ struct ShiftLockScreenView: View {
     /// Во время перерыва полоска стоит: iOS умеет двигать её только без пауз.
     @ViewBuilder
     private func progress(goal: Date) -> some View {
-        if let paused = state.pausedAt {
+        if let paused = state.timerPause {
             let total = max(goal.timeIntervalSince(state.displayStart), 1)
             ProgressView(value: min(max(paused.timeIntervalSince(state.displayStart) / total, 0), 1))
                 .tint(PayColors.blue)

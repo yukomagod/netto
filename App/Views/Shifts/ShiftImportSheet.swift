@@ -14,6 +14,8 @@ struct ShiftImportSheet: View {
     @State private var showFiles = false
     @State private var pending: DocumentPayload?
     @State private var reading = false
+    /// Чтение (Claude или на телефоне): закрыли лист — отменяется, чтобы не тратить ключ и не менять закрытый экран.
+    @State private var work: Task<Void, Never>?
     @State private var error: String?
     @State private var found: [ImportedShift] = []
     @State private var notes: [String] = []
@@ -68,7 +70,9 @@ struct ShiftImportSheet: View {
                 }
             }
             .onChange(of: photo) { _, item in
-                Task { await loadPhoto(item) }
+                // Сброс выбора после загрузки (чтобы то же фото выбиралось снова) — не новый выбор: не отменять чтение.
+                guard let item else { return }
+                work?.cancel(); work = Task { await loadPhoto(item) }
             }
             .onAppear {
                 guard !started, let initial else { return }
@@ -76,6 +80,7 @@ struct ShiftImportSheet: View {
                 choose(initial)
             }
         }
+        .onDisappear { work?.cancel() }
     }
 
     // MARK: - Шаги
@@ -164,9 +169,11 @@ struct ShiftImportSheet: View {
     }
 
     private func send(_ payload: DocumentPayload) {
+        guard !Task.isCancelled else { return }
         reading = true
         error = nil
-        Task {
+        work?.cancel()
+        work = Task {
             do {
                 let answer = try await ClaudeClient.readShifts(payload, key: KeychainStore.load(), today: Date(),
                                                                country: model.data.job.jurisdiction)

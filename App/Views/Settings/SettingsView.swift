@@ -238,9 +238,7 @@ struct SettingsView: View {
             TextField(L("Должность"), text: positionText)
                 .accessibilityIdentifier("positionField")
             LabeledContent(L("Ставка в час, %@", country.symbol)) {
-                TextField("45", value: $job.hourlyRate, format: .number)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
+                NumberField("45", value: $job.hourlyRate)
             }
             Picker(L("Проезд"), selection: travelKind) {
                 Text(L("за день")).tag(0)
@@ -250,9 +248,7 @@ struct SettingsView: View {
             }
             if travelKind.wrappedValue == 0 || travelKind.wrappedValue == 1 {
                 LabeledContent(L("Сумма проезда, %@", country.symbol)) {
-                    TextField("22,60", value: travelAmount, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
+                    NumberField("22,60", value: travelAmount)
                 }
             }
             if country == .israel {
@@ -295,9 +291,11 @@ struct SettingsView: View {
             }
             Toggle(L("Переработка сверх %@ ч в неделю", (job.weeklyNormMinutes ?? WeeklyOvertime.weeklyNormMinutes) / 60),
                    isOn: $job.weeklyOvertime)
-            Button(L("Вернуть как по закону")) {
+            Button(confirm.isArmed("lawTiers") ? L("Точно вернуть как по закону?") : L("Вернуть как по закону")) {
+                guard confirm.confirm("lawTiers") else { return }
                 job.overtimeTiers = Country.lawRules(country, state: job.usState, hourlyRate: job.hourlyRate).overtimeTiers
             }
+            .tint(confirm.isArmed("lawTiers") ? Palette.ot1 : nil)
         } header: {
             Text(L("Переработка"))
         } footer: {
@@ -358,9 +356,7 @@ struct SettingsView: View {
                 }
             } else {
                 LabeledContent(L("Сумма, %@", country.symbol)) {
-                    TextField("400", value: goalMoney, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
+                    NumberField("400", value: goalMoney)
                 }
             }
         } header: {
@@ -403,9 +399,7 @@ struct SettingsView: View {
         case .israel:
             Section(L("Налоги")) {
                 LabeledContent(L("Налоговые пункты (נקודות זיכוי)")) {
-                    TextField("2,25", value: $tax.creditPoints, format: .number)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
+                    NumberField("2,25", value: $tax.creditPoints)
                 }
                 // Порог считается по этим пунктам и пенсии — меняется сразу, как поменяешь пункты. Месяц и
                 // «пенсия уже удерживается» — как в расчёте идущего месяца: в «Зарплате» тот же порог.
@@ -440,7 +434,7 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .multilineTextAlignment(.trailing)
                 }
-                if !UK2026.isValidCode(ukTaxCode.wrappedValue) {
+                if !UK2026.isValidCode(ukTaxCode.wrappedValue, livesInScotland: tax.ukScotland ?? false) {
                     Text(L("Код не распознан — Netto считает по 1257L."))
                         .font(.footnote)
                         .foregroundStyle(.orange)

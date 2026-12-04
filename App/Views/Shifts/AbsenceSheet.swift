@@ -60,6 +60,8 @@ struct AbsenceSheet: View {
 /// День отпуска или болезни в списке смен.
 struct AbsenceRow: View {
     let absence: Absence
+    /// В этот день есть смена: день оплачен работой, отметка его второй раз не оплачивает.
+    var onWorkedDay = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -71,6 +73,12 @@ struct AbsenceRow: View {
                 Text(absence.kind == .vacation ? L("Отпуск") : L("Больничный")).font(.body.weight(.semibold))
                 if !absence.note.isEmpty {
                     Text(absence.note).font(.footnote).foregroundStyle(.secondary)
+                }
+                if onWorkedDay {
+                    Text(absence.kind == .vacation ? L("В этот день смена — он оплачен работой, не отпуском")
+                                                   : L("В этот день смена — он оплачен работой, не больничным"))
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
                 }
             }
             Spacer()

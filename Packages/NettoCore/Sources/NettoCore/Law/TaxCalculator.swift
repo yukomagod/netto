@@ -39,7 +39,8 @@ public enum TaxCalculator {
         let pensionCredit = Money.round2(min(pensionEmployee, creditCeiling) * params.pensionCreditRate)
         let incomeTax = max(0, Money.round2(scaleTax - creditPointsValue - pensionCredit))
 
-        let blBase = min(taxable, params.blMaxIncome)
+        // Отрицательная база (вычеты больше начислений) — взносов нет, а не «минус взносы».
+        let blBase = min(max(0, taxable), params.blMaxIncome)
         let reduced = min(blBase, params.blReducedThreshold)
         let full = max(0, blBase - params.blReducedThreshold)
         let bituachLeumi = Money.round2(reduced * params.blEmployee.reduced + full * params.blEmployee.full)
