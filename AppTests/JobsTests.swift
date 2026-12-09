@@ -59,14 +59,13 @@ final class JobsTests: XCTestCase {
     }
 
     @MainActor
-    func testNewJobCopiesRateButNotShifts() throws {
+    func testNewJobTakesTheTypedRateAndNoShifts() throws {
         let clock = FixedClock(c.date(2026, 12, 2, 8, 0))
         let m = model(clock)
         try workHour(m, clock)
-        let rate = m.data.job.hourlyRate
-        let id = try XCTUnwrap(m.addJob(name: "Вторая"))
+        let id = try XCTUnwrap(m.addJob(name: "Вторая", hourlyRate: 77))
         XCTAssertTrue(m.switchJob(to: id))
-        XCTAssertEqual(m.data.job.hourlyRate, rate)
+        XCTAssertEqual(m.data.job.hourlyRate, 77)
         XCTAssertEqual(m.data.job.name, "Вторая")
         XCTAssertTrue(m.data.shifts.isEmpty)
     }

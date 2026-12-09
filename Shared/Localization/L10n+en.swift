@@ -8,7 +8,7 @@ extension L10n {
         "Работа": "Job",
         "Переименовать": "Rename",
         "Добавить работу": "Add a job",
-        "Ставка и налоги скопируются из текущей работы, смены — нет.": "The rate and taxes are copied from the current job, shifts are not.",
+        "Налоги скопируются из текущей работы, смены — нет. Ставку впиши новую.": "Taxes are copied from the current job, shifts are not. Enter the new rate.",
         "Удалить «%@»?": "Delete \"%@\"?",
         "Смены, надбавки и поездки этой работы удалятся. Вернуть нельзя.": "This job's shifts, extras and trips will be deleted. This cannot be undone.",
         "Сначала закончи смену": "End the shift first",

@@ -6,6 +6,7 @@ struct JobsSection: View {
     @Environment(AppModel.self) private var model
     @State private var adding = false
     @State private var newName = ""
+    @State private var newRate = ""
     @State private var renaming: JobEntry?
     @State private var renameText = ""
     @State private var deleting: JobEntry?
@@ -35,14 +36,18 @@ struct JobsSection: View {
                         .tint(.gray)
                 }
             }
-            Button(L("Добавить работу")) { newName = ""; adding = true }
+            Button(L("Добавить работу")) { newName = ""; newRate = ""; adding = true }
         }
         .alert(L("Добавить работу"), isPresented: $adding) {
             TextField(L("Название"), text: $newName)
-            Button(L("Добавить")) { _ = model.addJob(name: newName) }
+            TextField(L("Ставка в час"), text: $newRate).keyboardType(.decimalPad)
+            Button(L("Добавить")) {
+                let rate = Decimal(string: newRate.replacingOccurrences(of: ",", with: ".")) ?? 0
+                _ = model.addJob(name: newName, hourlyRate: rate)
+            }
             Button(L("Отмена"), role: .cancel) {}
         } message: {
-            Text(L("Ставка и налоги скопируются из текущей работы, смены — нет."))
+            Text(L("Налоги скопируются из текущей работы, смены — нет. Ставку впиши новую."))
         }
         .alert(L("Переименовать"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField(L("Название"), text: $renameText)

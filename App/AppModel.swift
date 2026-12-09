@@ -289,7 +289,7 @@ final class AppModel {
     }
 
     /// Новая работа: ставка, налоги и страна как у текущей, без смен. Не переключает на неё.
-    func addJob(name: String) -> UUID? {
+    func addJob(name: String, hourlyRate: Decimal = 0) -> UUID? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !dataLocked else { return nil }
         catalog.rename(catalog.activeID, to: data.job.name)
@@ -299,6 +299,7 @@ final class AppModel {
         fresh.absences = []
         fresh.trips = []
         fresh.job.name = trimmed
+        fresh.job.hourlyRate = max(0, hourlyRate)
         let entry = catalog.add(name: trimmed)
         do {
             try catalog.store(for: entry.id).save(fresh)
