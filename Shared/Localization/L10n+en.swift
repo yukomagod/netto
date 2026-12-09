@@ -3,9 +3,7 @@ import Foundation
 extension L10n {
     /// English: ключ — русский текст из кода.
     static let en: [String: String] = [
-        "Округлять смену": "Round shifts",
-        "нет, до секунды": "no, to the second",
-        "до %@ мин": "down to %@ min",
+        "Округлять смену до, мин": "Round shift down to, min",
         "Места работы": "Places of work",
         "Работа": "Job",
         "Переименовать": "Rename",

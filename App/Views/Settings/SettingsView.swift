@@ -373,6 +373,12 @@ struct SettingsView: View {
         }
     }
 
+    /// Шаг округления смены в минутах: 0 — до секунды, не больше суток.
+    private var roundingMinutes: Binding<Int> {
+        Binding(get: { settings.shiftRoundingMinutes },
+                set: { settings.shiftRoundingMinutes = min(max($0, 0), 1440) })
+    }
+
     private var counterSection: some View {
         Section {
             Picker(L("Показывать"), selection: $settings.earningsDisplay) {
@@ -380,9 +386,13 @@ struct SettingsView: View {
                 Text(L("по минутам")).tag(EarningsDisplay.perMinute)
             }
             .accessibilityIdentifier("earningsDisplayPicker")
-            Picker(L("Округлять смену"), selection: $settings.shiftRoundingMinutes) {
-                Text(L("нет, до секунды")).tag(0)
-                ForEach([1, 5, 10, 15, 30], id: \.self) { Text(L("до %@ мин", String($0))).tag($0) }
+            HStack {
+                Text(L("Округлять смену до, мин"))
+                Spacer()
+                TextField("0", value: roundingMinutes, format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 70)
             }
         } header: {
             Text(L("Счётчик «Заработано»"))
