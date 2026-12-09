@@ -44,8 +44,8 @@ public final class JobCatalog {
 
     public func store(for id: UUID) -> JSONFileStore {
         if id == Self.firstID { return JSONFileStore(directory: base) }
-        return JSONFileStore(directory: base.appendingPathComponent("jobs", isDirectory: true)
-            .appendingPathComponent(id.uuidString, isDirectory: true))
+        return JSONFileStore(directory: base.appendingPathComponent("jobs")
+            .appendingPathComponent(id.uuidString))
     }
 
     @discardableResult

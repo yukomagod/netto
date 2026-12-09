@@ -27,9 +27,9 @@ final class JobsTests: XCTestCase {
 
     /// Смена с 8:00 до 9:00.
     @MainActor
-    private func workHour(_ m: AppModel, _ clock: FixedClock) {
+    private func workHour(_ m: AppModel, _ clock: FixedClock) throws {
         clock.now = c.date(2026, 12, 2, 8, 0)
-        m.startShift()
+        try m.startShift()
         clock.now = c.date(2026, 12, 2, 9, 0)
         m.endShift()
     }
@@ -45,14 +45,14 @@ final class JobsTests: XCTestCase {
     func testEachJobKeepsItsOwnShifts() throws {
         let clock = FixedClock(c.date(2026, 12, 2, 8, 0))
         let m = model(clock)
-        workHour(m, clock)
+        try workHour(m, clock)
         XCTAssertEqual(m.data.shifts.count, 1)
         let first = m.activeJobID
         let second = try XCTUnwrap(m.addJob(name: "Вторая"))
         XCTAssertTrue(m.switchJob(to: second))
         XCTAssertEqual(m.data.shifts.count, 0)
-        workHour(m, clock)
-        workHour(m, clock)
+        try workHour(m, clock)
+        try workHour(m, clock)
         XCTAssertEqual(m.data.shifts.count, 2)
         XCTAssertTrue(m.switchJob(to: first))
         XCTAssertEqual(m.data.shifts.count, 1)
@@ -62,7 +62,7 @@ final class JobsTests: XCTestCase {
     func testNewJobCopiesRateButNotShifts() throws {
         let clock = FixedClock(c.date(2026, 12, 2, 8, 0))
         let m = model(clock)
-        workHour(m, clock)
+        try workHour(m, clock)
         let rate = m.data.job.hourlyRate
         let id = try XCTUnwrap(m.addJob(name: "Вторая"))
         XCTAssertTrue(m.switchJob(to: id))
@@ -87,7 +87,7 @@ final class JobsTests: XCTestCase {
         let clock = FixedClock(c.date(2026, 12, 2, 8, 0))
         let m = model(clock)
         let id = try XCTUnwrap(m.addJob(name: "Вторая"))
-        m.startShift()
+        try m.startShift()
         XCTAssertFalse(m.switchJob(to: id))
         XCTAssertNotEqual(m.activeJobID, id)
     }
@@ -96,7 +96,7 @@ final class JobsTests: XCTestCase {
     func testJobsSurviveRestart() throws {
         let clock = FixedClock(c.date(2026, 12, 2, 8, 0))
         let m = model(clock)
-        workHour(m, clock)
+        try workHour(m, clock)
         let id = try XCTUnwrap(m.addJob(name: "Вторая"))
         XCTAssertTrue(m.switchJob(to: id))
         m.flush()
