@@ -27,10 +27,10 @@ final class JobsTests: XCTestCase {
 
     /// Смена с 8:00 до 9:00.
     @MainActor
-    private func workHour(_ m: AppModel, _ clock: FixedClock) throws {
-        clock.now = c.date(2026, 12, 2, 8, 0)
+    private func workHour(_ m: AppModel, _ clock: FixedClock, day: Int = 2) throws {
+        clock.now = c.date(2026, 12, day, 8, 0)
         try m.startShift()
-        clock.now = c.date(2026, 12, 2, 9, 0)
+        clock.now = c.date(2026, 12, day, 9, 0)
         m.endShift()
     }
 
@@ -52,7 +52,7 @@ final class JobsTests: XCTestCase {
         XCTAssertTrue(m.switchJob(to: second))
         XCTAssertEqual(m.data.shifts.count, 0)
         try workHour(m, clock)
-        try workHour(m, clock)
+        try workHour(m, clock, day: 3)
         XCTAssertEqual(m.data.shifts.count, 2)
         XCTAssertTrue(m.switchJob(to: first))
         XCTAssertEqual(m.data.shifts.count, 1)
