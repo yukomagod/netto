@@ -380,9 +380,10 @@ struct SettingsView: View {
                 Text(L("по минутам")).tag(EarningsDisplay.perMinute)
             }
             .accessibilityIdentifier("earningsDisplayPicker")
-            Toggle(L("Округлять смену до минуты"), isOn: $settings.roundShiftsToMinute)
-        } footer: {
-            Text(L("Выключено: смена идёт с секунды нажатия «Начать» до секунды «Закончить», оплачиваются полные минуты. Включено: время округляется вниз до целой минуты."))
+            Picker(L("Округлять смену"), selection: $settings.shiftRoundingMinutes) {
+                Text(L("нет, до секунды")).tag(0)
+                ForEach([1, 5, 10, 15, 30], id: \.self) { Text(L("до %@ мин", String($0))).tag($0) }
+            }
         } header: {
             Text(L("Счётчик «Заработано»"))
         } footer: {

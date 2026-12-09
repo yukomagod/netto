@@ -38,13 +38,13 @@ final class ShiftStartTests: XCTestCase {
 
 extension ShiftStartTests {
     @MainActor
-    func testRoundingSettingFloorsTheStart() throws {
-        let t = c.date(2026, 12, 2, 8, 0).addingTimeInterval(37)
+    func testRoundingSettingFloorsTheStartToTheStep() throws {
+        let t = c.date(2026, 12, 2, 8, 7).addingTimeInterval(37)
         let m = AppModel(store: JSONFileStore(directory: dir), clock: FixedClock(t), preferredLanguages: ["ru-RU"])
         var settings = m.data.settings
-        settings.roundShiftsToMinute = true
+        settings.shiftRoundingMinutes = 5
         m.update(settings: settings)
         try m.startShift()
-        XCTAssertEqual(m.data.shifts.last?.start, c.date(2026, 12, 2, 8, 0))
+        XCTAssertEqual(m.data.shifts.last?.start, c.date(2026, 12, 2, 8, 5))
     }
 }

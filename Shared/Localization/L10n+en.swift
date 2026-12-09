@@ -3,8 +3,9 @@ import Foundation
 extension L10n {
     /// English: ключ — русский текст из кода.
     static let en: [String: String] = [
-        "Округлять смену до минуты": "Round shifts to the minute",
-        "Выключено: смена идёт с секунды нажатия «Начать» до секунды «Закончить», оплачиваются полные минуты. Включено: время округляется вниз до целой минуты.": "Off: a shift runs from the second you press Start to the second you press End, and full minutes are paid. On: times are rounded down to the whole minute.",
+        "Округлять смену": "Round shifts",
+        "нет, до секунды": "no, to the second",
+        "до %@ мин": "down to %@ min",
         "Места работы": "Places of work",
         "Работа": "Job",
         "Переименовать": "Rename",

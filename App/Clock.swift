@@ -11,6 +11,13 @@ final class SystemClock: Clock {
 
 extension Date {
     /// Начало текущей минуты.
+    /// Вниз до кратного `minutes` (0 — без округления).
+    func floored(toMinutes minutes: Int) -> Date {
+        guard minutes > 0 else { return self }
+        let step = Double(minutes * 60)
+        return Date(timeIntervalSinceReferenceDate: (timeIntervalSinceReferenceDate / step).rounded(.down) * step)
+    }
+
     var flooredToMinute: Date {
         Date(timeIntervalSinceReferenceDate: (timeIntervalSinceReferenceDate / 60).rounded(.down) * 60)
     }
