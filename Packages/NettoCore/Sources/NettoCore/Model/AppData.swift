@@ -199,6 +199,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var appLock: Bool = false
     /// Через сколько секунд в фоне снова спрашивать Face ID; 0 — сразу.
     public var appLockDelaySeconds: Int = 0
+    /// Смена от нажатия «Начать» до «Закончить» с точностью до секунды; с округлением — до целой минуты вниз.
+    public var roundShiftsToMinute: Bool = false
 
     public init(currencyCode: String = "ILS", onboardingDone: Bool = false, longShiftReminderHours: Int? = nil,
                 earningsDisplay: EarningsDisplay = .perSecond, appearance: Appearance = .system,
@@ -215,7 +217,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case currencyCode, onboardingDone, longShiftReminderHours, earningsDisplay, appearance, accent
-        case lastGoalMinutes, lastGoalMoney, aiPrivacyAccepted, language, appLock, appLockDelaySeconds
+        case lastGoalMinutes, lastGoalMoney, aiPrivacyAccepted, language, appLock, appLockDelaySeconds, roundShiftsToMinute
     }
 
     /// Файлы прошлых версий без новых полей читаются со значениями по умолчанию.
@@ -233,6 +235,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         language = (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? .ru
         appLock = (try? container.decodeIfPresent(Bool.self, forKey: .appLock)) ?? false
         appLockDelaySeconds = (try? container.decodeIfPresent(Int.self, forKey: .appLockDelaySeconds)) ?? 0
+        roundShiftsToMinute = (try? container.decodeIfPresent(Bool.self, forKey: .roundShiftsToMinute)) ?? false
     }
 }
 

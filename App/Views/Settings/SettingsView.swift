@@ -380,6 +380,9 @@ struct SettingsView: View {
                 Text(L("по минутам")).tag(EarningsDisplay.perMinute)
             }
             .accessibilityIdentifier("earningsDisplayPicker")
+            Toggle(L("Округлять смену до минуты"), isOn: $settings.roundShiftsToMinute)
+        } footer: {
+            Text(L("Выключено: смена идёт с секунды нажатия «Начать» до секунды «Закончить», оплачиваются полные минуты. Включено: время округляется вниз до целой минуты."))
         } header: {
             Text(L("Счётчик «Заработано»"))
         } footer: {

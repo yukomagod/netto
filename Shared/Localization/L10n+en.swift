@@ -3,6 +3,8 @@ import Foundation
 extension L10n {
     /// English: ключ — русский текст из кода.
     static let en: [String: String] = [
+        "Округлять смену до минуты": "Round shifts to the minute",
+        "Выключено: смена идёт с секунды нажатия «Начать» до секунды «Закончить», оплачиваются полные минуты. Включено: время округляется вниз до целой минуты.": "Off: a shift runs from the second you press Start to the second you press End, and full minutes are paid. On: times are rounded down to the whole minute.",
         "Места работы": "Places of work",
         "Работа": "Job",
         "Переименовать": "Rename",
@@ -212,7 +214,6 @@ extension L10n {
         "Сохранить ключ": "Save key",
         "Ключ Claude": "Claude key",
         "Нужен, чтобы читать тлуш и договор. Создай ключ на console.anthropic.com → API Keys. Хранится только в связке ключей этого iPhone; документ уходит в Claude, только когда ты сам его выберешь.": "Needed to read payslips and contracts. Create a key at console.anthropic.com → API Keys. It is stored only in this iPhone's keychain; a document goes to Claude only when you choose it yourself.",
-        "Работа": "Job",
         "Название": "Name",
         "Ставка в час, %@": "Hourly rate, %@",
         "за день": "per day",

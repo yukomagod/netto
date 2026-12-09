@@ -139,7 +139,7 @@ final class AppModel {
     func startShift() throws {
         guard activeShift == nil else { return }
         // С секунды нажатия: оплачиваются полные минуты от начала, не от начала минуты.
-        let start = clock.now
+        let start = data.settings.roundShiftsToMinute ? clock.now.flooredToMinute : clock.now
         if let conflict = StartConflict.find(at: start, among: data.shifts) {
             switch conflict {
             case .inside(let other): throw ShiftError.overlaps(other.id)
@@ -163,7 +163,7 @@ final class AppModel {
     func endShift() {
         guard let index = activeIndex else { return }
         let shift = data.shifts[index]
-        let end = shift.clippedEnd(max(clock.now, shift.start), among: data.shifts)
+        let end = shift.clippedEnd(max(data.settings.roundShiftsToMinute ? clock.now.flooredToMinute : clock.now, shift.start), among: data.shifts)
         guard end.timeIntervalSince(shift.start) >= 60 else {
             // «Начал и сразу закончил» меньше чем за минуту — смены не было, пустой строки в списке не нужно.
             data.shifts.remove(at: index)
