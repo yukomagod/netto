@@ -19,6 +19,8 @@ struct JobsSection: View {
                 } label: {
                     HStack {
                         Text(entry.name.isEmpty ? L("Работа") : entry.name).foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if entry.id == model.activeJobID {
                             Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
