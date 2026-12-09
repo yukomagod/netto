@@ -25,6 +25,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                JobsSection()
                 lawsSection
                 appearanceSection
                 AppLockSection(settings: $settings)
@@ -44,6 +45,12 @@ struct SettingsView: View {
                 aboutSection
             }
             .navigationTitle(L("Настройки"))
+            // Другая работа — другие ставка и налоги: форма читает их заново.
+            .onChange(of: model.activeJobID) { _, _ in
+                job = model.data.job
+                tax = model.data.tax
+                settings = model.data.settings
+            }
             .sheet(item: $importKind) { kind in
                 DocumentImportSheet(kind: kind, job: $job, tax: $tax, settings: $settings)
             }

@@ -3,6 +3,14 @@ import Foundation
 extension L10n {
     /// English: ключ — русский текст из кода.
     static let en: [String: String] = [
+        "Места работы": "Places of work",
+        "Работа": "Job",
+        "Переименовать": "Rename",
+        "Добавить работу": "Add a job",
+        "Ставка и налоги скопируются из текущей работы, смены — нет.": "The rate and taxes are copied from the current job, shifts are not.",
+        "Удалить «%@»?": "Delete \"%@\"?",
+        "Смены, надбавки и поездки этой работы удалятся. Вернуть нельзя.": "This job's shifts, extras and trips will be deleted. This cannot be undone.",
+        "Сначала закончи смену": "End the shift first",
         "Сохранённые данные не прочитались, поэтому Netto начинает с чистого листа. Старые файлы не удалены: они отложены в отдельную папку.": "Saved data could not be read, so Netto is starting with a clean slate. The old files were not deleted: they were moved to a separate folder.",
         "Не получилось сохранить изменения: %@": "Could not save the changes: %@",
         "тлуш": "payslip",

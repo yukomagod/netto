@@ -25,7 +25,11 @@ final class AppModel {
     /// на диск ничего не пишется, пока файл не откроется.
     @ObservationIgnored private var dataLocked = false
 
-    @ObservationIgnored private let store: JSONFileStore
+    /// Хранилище активной работы.
+    @ObservationIgnored private var store: JSONFileStore
+    @ObservationIgnored private let catalog: JobCatalog
+    /// Меняется при переключении работ, чтобы экраны перечитали список.
+    private(set) var jobsRevision = 0
     @ObservationIgnored let clock: Clock
     /// Календарь страны из настроек (часовой пояс и начало недели).
     var calendar: IsraelCalendar { IsraelCalendar.shared }
@@ -39,6 +43,9 @@ final class AppModel {
     /// `preferredLanguages` — языки телефона: первый запуск (данных нет) открывается на первом из них,
     /// который есть в Netto. Сохранённые данные остаются на своём языке.
     init(store: JSONFileStore, clock: Clock, preferredLanguages: [String] = Locale.preferredLanguages) {
+        let catalog = JobCatalog(base: store.directory)
+        self.catalog = catalog
+        let store = catalog.store(for: catalog.activeID)
         self.store = store
         self.clock = clock
         var fresh = AppData(job: JobRules(hourlyRate: Decimal(string: "35.40")!))
@@ -263,6 +270,108 @@ final class AppModel {
     var longShiftReminderDate: Date? {
         guard let hours = data.settings.longShiftReminderHours, let shift = activeShift else { return nil }
         return shift.start.addingTimeInterval(Double(hours) * 3600)
+    }
+
+    // MARK: - Места работы
+
+    /// Список работ; имя активной берётся из её данных.
+    var jobs: [JobEntry] {
+        _ = jobsRevision
+        return catalog.jobs.map { entry in
+            entry.id == catalog.activeID ? JobEntry(id: entry.id, name: data.job.name) : entry
+        }
+    }
+
+    var activeJobID: UUID {
+        _ = jobsRevision
+        return catalog.activeID
+    }
+
+    /// Новая работа: ставка, налоги и страна как у текущей, без смен. Не переключает на неё.
+    func addJob(name: String) -> UUID? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !dataLocked else { return nil }
+        catalog.rename(catalog.activeID, to: data.job.name)
+        var fresh = data
+        fresh.shifts = []
+        fresh.extras = []
+        fresh.absences = []
+        fresh.trips = []
+        fresh.job.name = trimmed
+        let entry = catalog.add(name: trimmed)
+        do {
+            try catalog.store(for: entry.id).save(fresh)
+        } catch {
+            catalog.remove(entry.id)
+            storageProblem = L("Не получилось сохранить изменения: %@", error.localizedDescription)
+            return nil
+        }
+        flush()
+        jobsRevision &+= 1
+        return entry.id
+    }
+
+    /// Переключиться на другую работу. Нельзя, пока идёт смена.
+    @discardableResult
+    func switchJob(to id: UUID) -> Bool {
+        guard id != catalog.activeID, catalog.jobs.contains(where: { $0.id == id }),
+              activeShift == nil, !dataLocked else { return false }
+        flush()
+        let target = catalog.store(for: id)
+        switch target.read() {
+        case .loaded, .empty: break
+        default: return false
+        }
+        catalog.rename(catalog.activeID, to: data.job.name)
+        catalog.setActive(id)
+        loadActiveJob()
+        return true
+    }
+
+    func renameJob(_ id: UUID, to name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if id == catalog.activeID {
+            var job = data.job
+            job.name = trimmed
+            update(job: job)
+        }
+        catalog.rename(id, to: trimmed)
+        jobsRevision &+= 1
+    }
+
+    /// Удалить работу вместе с её данными. Последнюю удалить нельзя.
+    @discardableResult
+    func deleteJob(_ id: UUID) -> Bool {
+        let wasActive = id == catalog.activeID
+        if wasActive { catalog.rename(id, to: data.job.name) }
+        guard catalog.remove(id) else { return false }
+        if wasActive {
+            saveTask?.cancel()
+            saveTask = nil
+            loadActiveJob()
+        } else {
+            jobsRevision &+= 1
+        }
+        return true
+    }
+
+    /// Прочитать данные активной работы из каталога; настройки приложения остаются общими.
+    private func loadActiveJob() {
+        let shared = data.settings
+        store = catalog.store(for: catalog.activeID)
+        var loaded = data
+        switch store.read() {
+        case let .loaded(saved): loaded = saved
+        default:
+            loaded = AppData(job: JobRules(hourlyRate: data.job.hourlyRate))
+            loaded.job.name = catalog.jobs.first { $0.id == catalog.activeID }?.name ?? ""
+        }
+        loaded.settings = shared
+        data = loaded
+        applyCountry()
+        jobsRevision &+= 1
+        scheduleSave()
     }
 
     // MARK: - Настройки
