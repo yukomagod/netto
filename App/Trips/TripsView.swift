@@ -566,6 +566,9 @@ struct TripEditSheet: View {
 
     /// Пропущенная поездка: её ещё нет в данных, время ставят руками, «Сохранить» её добавляет.
     private let isNew: Bool
+    @State private var address = ""
+    @State private var lookupError: String?
+    @State private var looking = false
 
     init(trip: Trip, isNew: Bool = false) {
         _trip = State(initialValue: trip)
@@ -582,6 +585,18 @@ struct TripEditSheet: View {
                     Section {
                         DatePicker(L("Начало"), selection: startBinding, displayedComponents: [.date, .hourAndMinute])
                         DatePicker(L("Конец"), selection: $trip.end, in: trip.start..., displayedComponents: [.date, .hourAndMinute])
+                    }
+                    Section {
+                        TextField(L("Адрес (куда ехали)"), text: $address)
+                            .submitLabel(.search)
+                            .onSubmit { Task { await lookUp() } }
+                        Button(looking ? L("Ищу…") : L("Найти")) { Task { await lookUp() } }
+                            .disabled(looking || address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        if let lookupError {
+                            Text(lookupError).font(.footnote).foregroundStyle(.red)
+                        }
+                    } footer: {
+                        Text(L("Найдёт место из списка или посчитает км от дома по дороге. Км можно поправить руками."))
                     }
                 }
                 Section {
@@ -680,6 +695,35 @@ struct TripEditSheet: View {
             }
         }
         return value
+    }
+
+    /// Адрес → место из списка (если попадает) и км от дома по дороге; без сети остаётся вписать км руками.
+    private func lookUp() async {
+        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        lookupError = nil
+        looking = true
+        defer { looking = false }
+        let settings = model.data.tripSettings
+        do {
+            let found = try await PlaceFinder.find(text)
+            var locality: String?
+            if settings.places.contains(where: { $0.area == .city }) {
+                locality = await PlaceFinder.locality(at: found.point)
+            }
+            let place = TripPay.place(at: found.point, locality: locality, in: settings.places)
+            trip.endPoint = found.point
+            trip.placeID = place?.id
+            trip.placeName = place?.name ?? text
+            guard let home = settings.home else {
+                lookupError = L("Сначала впиши адрес дома в настройках поездок.")
+                return
+            }
+            let route = try await PlaceFinder.route(from: home, to: found.point)
+            km = NumberField.rounded(Decimal(route.meters) / 1000, places: 1)
+        } catch {
+            lookupError = PlaceFinder.message(for: error)
+        }
     }
 
     /// Сдвинули начало за конец — конец едет следом: поездка не бывает отрицательной.
