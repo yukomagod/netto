@@ -153,4 +153,12 @@ final class ClaudeClientTests: XCTestCase {
         let shrunk = try XCTUnwrap(UIImage(data: XCTUnwrap(ImagePrep.jpeg(image))))
         XCTAssertEqual(max(shrunk.size.width * shrunk.scale, shrunk.size.height * shrunk.scale), 1600)
     }
+
+    func testBridgeAddressInsteadOfKey() {
+        let bridge = ClaudeClient.bridge(from: "http://100.64.0.5:8787/#abc123")
+        XCTAssertEqual(bridge?.url.absoluteString, "http://100.64.0.5:8787/v1/messages")
+        XCTAssertEqual(bridge?.token, "abc123")
+        XCTAssertNil(ClaudeClient.bridge(from: "sk-ant-xyz"))
+        XCTAssertNil(ClaudeClient.bridge(from: "http://100.64.0.5:8787"))
+    }
 }

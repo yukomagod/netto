@@ -219,7 +219,7 @@ struct SettingsView: View {
                 .foregroundStyle(confirm.isArmed("deleteKey") ? Palette.ot1 : Color.red)
                 .accessibilityIdentifier("deleteKeyButton")
             } else {
-                SecureField(L("Вставь ключ (sk-ant-…)"), text: $newKey)
+                SecureField(L("Вставь ключ (sk-ant-…) или адрес моста"), text: $newKey)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button(L("Сохранить ключ")) {

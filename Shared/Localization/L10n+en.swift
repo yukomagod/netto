@@ -209,6 +209,7 @@ extension L10n {
         "Ключ": "Key",
         "сохранён": "saved",
         "Удалить ключ": "Delete key",
+        "Вставь ключ (sk-ant-…) или адрес моста": "Paste the key (sk-ant-…) or the bridge address",
         "Вставь ключ (sk-ant-…)": "Paste the key (sk-ant-…)",
         "Сохранить ключ": "Save key",
         "Ключ Claude": "Claude key",

@@ -100,8 +100,14 @@ enum ClaudeClient {
         var request = URLRequest(url: endpoint, timeoutInterval: 180)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.setValue(key, forHTTPHeaderField: "x-api-key")
-        request.setValue(apiVersion, forHTTPHeaderField: "anthropic-version")
+        if let bridge = bridge(from: key) {
+            // Мост на ПК (tools/claude-bridge.mjs): Claude по подписке вместо API-ключа.
+            request.url = bridge.url
+            request.setValue("Bearer " + bridge.token, forHTTPHeaderField: "authorization")
+        } else {
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue(apiVersion, forHTTPHeaderField: "anthropic-version")
+        }
         request.httpBody = body
         let data: Data
         let response: URLResponse
@@ -114,6 +120,17 @@ enum ClaudeClient {
             throw failure
         }
         return data
+    }
+
+    /// Вместо ключа можно вставить адрес моста с токеном: `http://100.x.y.z:8787#токен`.
+    static func bridge(from key: String) -> (url: URL, token: String)? {
+        guard key.hasPrefix("http://") || key.hasPrefix("https://") else { return nil }
+        let parts = key.split(separator: "#", maxSplits: 1).map(String.init)
+        guard parts.count == 2, !parts[1].isEmpty else { return nil }
+        var base = parts[0]
+        while base.hasSuffix("/") { base.removeLast() }
+        guard let url = URL(string: base + "/v1/messages") else { return nil }
+        return (url, parts[1])
     }
 
     static func request(_ document: DocumentPayload, kind: DocumentKind, key: String) throws -> URLRequest {
