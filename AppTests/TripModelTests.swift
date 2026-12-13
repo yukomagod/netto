@@ -65,6 +65,16 @@ final class TripModelTests: XCTestCase {
         XCTAssertTrue(model.data.trips.isEmpty)
     }
 
+    func testMissedTripDraftIsTheLastHourAndSavesAsAnyTrip() {
+        let now = Date(timeIntervalSince1970: 2_000_000)
+        let draft = Trip.missed(now: now)
+        XCTAssertEqual(draft.end, now)
+        XCTAssertEqual(draft.seconds, 3600)
+        let model = makeModel()
+        model.addTrip(draft)
+        XCTAssertEqual(model.data.trips, [draft])
+    }
+
     /// Нет интернета или адрес не нашёлся — понятный текст, а не число.
     func testFinderMessages() {
         XCTAssertTrue(PlaceFinder.message(for: PlaceFinderError.offline).contains("интернета"))

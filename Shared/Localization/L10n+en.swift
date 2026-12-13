@@ -269,6 +269,8 @@ extension L10n {
         "Открыть AltStore": "Open AltStore",
         "Сборка без подписи AltStore (симулятор)": "Build without AltStore signing (simulator)",
         "Netto %@ · всё бесплатно, без рекламы и подписок": "Netto %@ · free, with no ads or subscriptions",
+        "Добавить пропущенную поездку": "Add a missed trip",
+        "Новая поездка": "New trip",
         "Начало": "Start",
         "Конец": "End",
         "−15 мин": "−15 min",

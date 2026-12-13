@@ -89,6 +89,8 @@ struct TripsView: View {
     /// Старт, «Закончить», «Отменить без записи», «Поехать» — подтверждаются вторым нажатием на ту же кнопку.
     @State private var confirm = ConfirmState()
     @State private var editing: Trip?
+    /// «+»: поездка, которую забыл записать.
+    @State private var adding = false
     /// Смахнули «Удалить» у поездки — сначала вопрос.
     @State private var deletingTrip: Trip?
     @State private var destination = ""
@@ -133,6 +135,11 @@ struct TripsView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button { adding = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(L("Добавить пропущенную поездку"))
+                    .accessibilityIdentifier("addTripButton")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink {
                     TripSettingsView()
                 } label: {
@@ -144,6 +151,9 @@ struct TripsView: View {
         }
         .sheet(item: $editing) { trip in
             TripEditSheet(trip: trip)
+        }
+        .sheet(isPresented: $adding) {
+            TripEditSheet(trip: Trip.missed(now: Date()), isNew: true)
         }
         .onAppear {
             tracker.resumeIfNeeded()
@@ -554,9 +564,13 @@ struct TripEditSheet: View {
     @State private var newPlace: TripPlace?
     @State private var confirm = ConfirmState()
 
-    init(trip: Trip) {
+    /// Пропущенная поездка: её ещё нет в данных, время ставят руками, «Сохранить» её добавляет.
+    private let isNew: Bool
+
+    init(trip: Trip, isNew: Bool = false) {
         _trip = State(initialValue: trip)
         opened = trip
+        self.isNew = isNew
     }
 
     private var places: [TripPlace] { model.data.tripSettings.places }
@@ -564,6 +578,12 @@ struct TripEditSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if isNew {
+                    Section {
+                        DatePicker(L("Начало"), selection: startBinding, displayedComponents: [.date, .hourAndMinute])
+                        DatePicker(L("Конец"), selection: $trip.end, in: trip.start..., displayedComponents: [.date, .hourAndMinute])
+                    }
+                }
                 Section {
                     Picker(L("Место"), selection: placeBinding) {
                         Text(L("По км")).tag(UUID?.none)
@@ -589,16 +609,18 @@ struct TripEditSheet: View {
                         Text(L("Следующие поездки сюда узнаются сами и стоят цену этого места."))
                     }
                 }
-                Section {
-                    Button(confirm.isArmed("delete") ? L("Точно удалить поездку?") : L("Удалить поездку")) {
-                        guard confirm.confirm("delete") else { return }
-                        model.deleteTrip(trip.id)
-                        dismiss()
+                if !isNew {
+                    Section {
+                        Button(confirm.isArmed("delete") ? L("Точно удалить поездку?") : L("Удалить поездку")) {
+                            guard confirm.confirm("delete") else { return }
+                            model.deleteTrip(trip.id)
+                            dismiss()
+                        }
+                        .foregroundStyle(confirm.isArmed("delete") ? Palette.ot1 : Color.red)
                     }
-                    .foregroundStyle(confirm.isArmed("delete") ? Palette.ot1 : Color.red)
                 }
             }
-            .navigationTitle(Fmt.day(trip.start))
+            .navigationTitle(isNew ? L("Новая поездка") : Fmt.day(trip.start))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -606,7 +628,7 @@ struct TripEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Сохранить")) {
-                        model.updateTrip(edited)
+                        if isNew { model.addTrip(edited) } else { model.updateTrip(edited) }
                         dismiss()
                     }
                 }
@@ -660,6 +682,16 @@ struct TripEditSheet: View {
         return value
     }
 
+    /// Сдвинули начало за конец — конец едет следом: поездка не бывает отрицательной.
+    private var startBinding: Binding<Date> {
+        Binding(
+            get: { trip.start },
+            set: { value in
+                trip.start = value
+                if trip.end < value { trip.end = value }
+            })
+    }
+
     private var placeBinding: Binding<UUID?> {
         Binding(
             get: { trip.placeID },
@@ -667,5 +699,12 @@ struct TripEditSheet: View {
                 trip.placeID = id
                 trip.placeName = id.flatMap { id in places.first { $0.id == id }?.name }
             })
+    }
+}
+
+extension Trip {
+    /// Заготовка для пропущенной поездки: последний час, км и место человек впишет сам.
+    static func missed(now: Date) -> Trip {
+        Trip(start: now.addingTimeInterval(-3600), end: now, meters: 0)
     }
 }
