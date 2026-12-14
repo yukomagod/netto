@@ -273,6 +273,7 @@ extension L10n {
         "Адрес (куда ехали)": "Address (where to)",
         "Ищу…": "Searching…",
         "Найдёт место из списка или посчитает км от дома по дороге. Км можно поправить руками.": "Finds a place from the list or works out the km from home by road. You can correct the km by hand.",
+        "Средняя смена %@": "Average shift %@",
         "Новая поездка": "New trip",
         "Начало": "Start",
         "Конец": "End",

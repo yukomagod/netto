@@ -253,6 +253,11 @@ struct TodayView: View {
                             .animation(.snappy(duration: 0.3), value: result.net)
                         Text(L("на руки")).font(.footnote).foregroundStyle(.secondary)
                     }
+                    if let average = ShiftAverage.of(model.data.shifts, in: currentMonth, calendar: model.calendar).averageSeconds {
+                        Text(L("Средняя смена %@", Fmt.hm(seconds: average)))
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
                     GrossStripe(lines: result.lines, height: 8)
                 }
             }

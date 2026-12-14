@@ -278,6 +278,12 @@ struct PayView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("monthNetPerHour")
             }
+            if let average = ShiftAverage.of(model.data.shifts, in: month, calendar: model.calendar).averageSeconds {
+                Text(L("Средняя смена %@", Fmt.hm(seconds: average)))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("monthAverageShift")
+            }
             // Из чего брутто — теми же цветами, что строки «Начислено» ниже и полоска месяца на «Сегодня».
             GrossStripe(lines: result.lines)
         }
