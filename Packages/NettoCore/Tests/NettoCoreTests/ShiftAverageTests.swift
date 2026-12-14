@@ -16,5 +16,8 @@ final class ShiftAverageTests: XCTestCase {
         XCTAssertEqual(march.count, 2)
         XCTAssertEqual(march.averageSeconds, 345 * 60, "(480 + 210) / 2 минут")
         XCTAssertNil(ShiftAverage.of(shifts, in: YearMonth(year: 2026, month: 5), calendar: c).averageSeconds)
+        // Год 2026: те же две смены марта и одна апрельская на час: (480 + 210 + 60) / 3 = 250 минут.
+        XCTAssertEqual(ShiftAverage.of(shifts, inYear: 2026, calendar: c).averageSeconds, 250 * 60)
+        XCTAssertNil(ShiftAverage.of(shifts, inYear: 2025, calendar: c).averageSeconds)
     }
 }

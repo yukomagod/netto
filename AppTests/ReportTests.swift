@@ -45,6 +45,16 @@ final class ReportTests: XCTestCase {
         XCTAssertTrue(text.contains("На руки;"))
     }
 
+    /// Средняя смена месяца — отдельной строкой: 9 часов с получасовым перерывом = 8:30.
+    func testCSVHasAverageShift() {
+        var data = AppData(job: JobRules(hourlyRate: 45))
+        data.shifts = [Shift.manual(start: c.date(2026, 11, 12, 8, 0), end: c.date(2026, 11, 12, 17, 0), breakMinutes: 30)]
+        let month = YearMonth(year: 2026, month: 11)
+        let result = MonthCalculator.calculate(month: month, data: data, now: c.date(2026, 12, 1), calendar: c)
+        XCTAssertTrue(MonthReportCSV.text(result: result, shifts: data.shifts, calendar: c).contains("Средняя смена;8:30"))
+        XCTAssertFalse(MonthReportCSV.text(result: result, calendar: c).contains("Средняя смена"))
+    }
+
     /// В таблице CSV — строка «Поездки» и список поездок месяца с местом, км и формулой.
     func testCSVListsTrips() {
         let c = IsraelCalendar.shared

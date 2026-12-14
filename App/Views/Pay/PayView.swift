@@ -251,7 +251,7 @@ struct PayView: View {
                 preview = ReportPreviewItem(kind: .pdf, url: url, title: L("Отчёт Netto · %@", Fmt.month(month)))
             case .csv:
                 let url = try MonthReportCSV.write(month: month, result: result, trips: model.data.trips,
-                                                   settings: model.data.tripSettings)
+                                                   settings: model.data.tripSettings, shifts: model.data.shifts)
                 preview = ReportPreviewItem(kind: .csv, url: url, title: L("Таблица Netto · %@", Fmt.month(month)))
             }
             reportError = nil

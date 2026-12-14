@@ -73,7 +73,7 @@ enum MonthReportPDF {
 enum MonthReportCSV {
     /// `trips` — все поездки; в таблицу идут поездки месяца отчёта.
     static func text(result: MonthResult, trips: [Trip] = [], settings: TripSettings = TripSettings(),
-                     calendar: IsraelCalendar = .shared) -> String {
+                     shifts: [Shift] = [], calendar: IsraelCalendar = .shared) -> String {
         var lines = [L("Строка;Часы;Ставка;Процент;Сумма")]
         for line in result.lines {
             let hours = line.minutes.map { Fmt.plainNumber(Decimal($0) / 60) } ?? ""
@@ -86,6 +86,9 @@ enum MonthReportCSV {
             lines.append("\(field(tax.localizedTitle));;;;\(Fmt.plainNumber(tax.amount))")
         }
         lines.append(L("На руки;;;;%@", Fmt.plainNumber(result.net)))
+        if let average = ShiftAverage.of(shifts, in: result.month, calendar: calendar).averageSeconds {
+            lines.append(L("Средняя смена") + ";" + Fmt.hm(seconds: average))
+        }
         let range = calendar.monthRange(result.month)
         let monthTrips = trips.filter { range.contains($0.start) }.sorted { $0.start < $1.start }
         if !monthTrips.isEmpty, result.lines.contains(where: { $0.id == "trips" }) {
@@ -103,10 +106,10 @@ enum MonthReportCSV {
     }
 
     static func write(month: YearMonth, result: MonthResult, trips: [Trip] = [],
-                      settings: TripSettings = TripSettings()) throws -> URL {
+                      settings: TripSettings = TripSettings(), shifts: [Shift] = []) throws -> URL {
         let name = String(format: "Netto-%04d-%02d.csv", month.year, month.month)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        try ("\u{FEFF}" + text(result: result, trips: trips, settings: settings)).write(to: url, atomically: true, encoding: .utf8)
+        try ("\u{FEFF}" + text(result: result, trips: trips, settings: settings, shifts: shifts)).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
 
@@ -140,11 +143,12 @@ struct MonthCSVFile: Transferable {
     let result: MonthResult
     var trips: [Trip] = []
     var tripSettings = TripSettings()
+    var shifts: [Shift] = []
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .commaSeparatedText) { file in
             SentTransferredFile(try MonthReportCSV.write(month: file.month, result: file.result,
-                                                         trips: file.trips, settings: file.tripSettings))
+                                                         trips: file.trips, settings: file.tripSettings, shifts: file.shifts))
         }
     }
 }
@@ -178,6 +182,9 @@ private struct ReportPage: View {
                     summary(L("Брутто"), Fmt.money(result.gross))
                     summary(L("Удержано"), Fmt.money(result.gross - result.net))
                     summary(L("На руки"), Fmt.money(result.net))
+                    if let average = ShiftAverage.of(data.shifts, in: month, calendar: calendar).averageSeconds {
+                        summary(L("Средняя смена"), Fmt.hm(seconds: average))
+                    }
                 }
                 table(title: L("Начислено"), rows: result.lines.map { line in
                     (line.localizedTitle, line.minutes.map { Fmt.hours($0) } ?? "", Fmt.money(line.amount))

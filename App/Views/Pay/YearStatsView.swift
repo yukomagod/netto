@@ -137,6 +137,9 @@ struct YearStatsView: View {
     @ViewBuilder
     private func totals(_ stats: YearStats) -> some View {
         total(L("Часы"), Fmt.hours(stats.paidMinutes))
+        if let average = ShiftAverage.of(model.data.shifts, inYear: stats.year, calendar: model.calendar).averageSeconds {
+            total(L("Средняя смена"), Fmt.hm(seconds: average))
+        }
         total(L("Брутто"), Fmt.money(stats.gross), id: "yearGross")
         total(L("На руки"), Fmt.money(stats.net))
         if let perHour = stats.netPerHour {
