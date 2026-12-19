@@ -283,7 +283,7 @@ struct PayView: View {
                     .accessibilityIdentifier("monthNetPerHour")
             }
             if let average = ShiftAverage.of(model.data.shifts, in: month, calendar: model.calendar).averageSeconds {
-                Text(L("Средняя смена %@", Fmt.hm(seconds: average)))
+                Text(L("Смен отработано %@ · средняя %@", ShiftAverage.of(model.data.shifts, in: month, calendar: model.calendar).count, Fmt.hm(seconds: average)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("monthAverageShift")

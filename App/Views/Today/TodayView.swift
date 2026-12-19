@@ -262,7 +262,7 @@ struct TodayView: View {
                         Text(L("на руки")).font(.footnote).foregroundStyle(.secondary)
                     }
                     if let average = ShiftAverage.of(model.data.shifts, in: currentMonth, calendar: model.calendar).averageSeconds {
-                        Text(L("Средняя смена %@", Fmt.hm(seconds: average)))
+                        Text(L("Смен отработано %@ · средняя %@", ShiftAverage.of(model.data.shifts, in: currentMonth, calendar: model.calendar).count, Fmt.hm(seconds: average)))
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }

@@ -298,6 +298,7 @@ extension L10n {
         "Прогноз месяца не будет ждать смен в эти дни.": "The month forecast won't expect shifts on these days.",
         "Пока нет": "None yet",
         "Мои выходные": "My days off",
+        "Смен отработано %@ · средняя %@": "Shifts worked %@ · average %@",
         "Новая поездка": "New trip",
         "Начало": "Start",
         "Конец": "End",
