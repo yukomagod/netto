@@ -11,14 +11,26 @@ final class SigningMonitor {
     let expiresAt: Date?
     /// Когда сверялись с часами: обновляется при каждом открытии приложения, от него считаются дни плашки.
     private(set) var checkedAt: Date
+    /// Срок подписи, про который нажали «Обновил в AltStore»: для него плашки и напоминаний больше нет.
+    /// Настоящее обновление меняет срок — тогда отметка перестаёт действовать сама.
+    private(set) var acknowledgedExpiry: Date?
     @ObservationIgnored private let clock: Clock
     @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let acknowledgedKey = "signingAcknowledgedExpiry"
 
-    init(profileData: Data?, clock: Clock, calendar: Calendar = .current) {
+    init(profileData: Data?, clock: Clock, calendar: Calendar = .current, defaults: UserDefaults = .standard) {
         expiresAt = profileData.flatMap { ProvisioningProfile.expirationDate(fromMobileProvision: $0) }
         self.clock = clock
         self.calendar = calendar
+        self.defaults = defaults
         checkedAt = clock.now
+        acknowledgedExpiry = defaults.object(forKey: Self.acknowledgedKey) as? Date
+    }
+
+    var isAcknowledged: Bool {
+        guard let expiresAt, let acknowledgedExpiry else { return false }
+        return abs(acknowledgedExpiry.timeIntervalSince(expiresAt)) < 1
     }
 
     /// Сколько календарных дней до конца подписи: 0 — сегодня, 1 — завтра (даже если до конца меньше суток).
@@ -30,14 +42,28 @@ final class SigningMonitor {
     }
 
     var showBanner: Bool {
-        guard let daysLeft else { return false }
+        guard let daysLeft, !isAcknowledged else { return false }
         return daysLeft <= 2
+    }
+
+    /// «Обновил в AltStore»: плашка уходит, пока срок подписи прежний.
+    func acknowledge() {
+        guard let expiresAt else { return }
+        acknowledgedExpiry = expiresAt
+        defaults.set(expiresAt, forKey: Self.acknowledgedKey)
+    }
+
+    /// То же и с напоминанием: старые отменяются, новое — накануне конца новой подписи (7 дней от нажатия).
+    /// Как только приложение откроют с настоящим новым сроком, напоминания встанут по нему.
+    func markUpdated(using scheduler: NotificationScheduler) {
+        acknowledge()
+        scheduler.scheduleSigningReminder(expiry: clock.now.addingTimeInterval(7 * 24 * 3600))
     }
 
     /// При каждом открытии: свериться с часами (плашка) и переставить напоминания на срок этой подписи.
     func scheduleReminder(using scheduler: NotificationScheduler) {
         checkedAt = clock.now
-        guard let expiresAt else { return }
+        guard let expiresAt, !isAcknowledged else { return }
         Task {
             // Напоминание нужно и тем, кто ещё не запускал смену с таймером (там спрашивается разрешение).
             await scheduler.requestPermission()

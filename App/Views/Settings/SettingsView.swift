@@ -499,6 +499,10 @@ struct SettingsView: View {
                 Button(L("Открыть AltStore")) {
                     if let url = URL(string: "altstore://") { openURL(url) }
                 }
+                Button(signing.isAcknowledged ? L("Отмечено: обновил в AltStore") : L("Обновил в AltStore")) {
+                    signing.markUpdated(using: NotificationScheduler.shared)
+                }
+                .disabled(signing.isAcknowledged)
             } else {
                 Text(L("Сборка без подписи AltStore (симулятор)")).foregroundStyle(.secondary)
             }

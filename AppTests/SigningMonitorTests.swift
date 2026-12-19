@@ -64,4 +64,23 @@ final class SigningMonitorTests: XCTestCase {
         XCTAssertEqual(early.daysLeft, 3)
         XCTAssertFalse(early.showBanner, "за 3 календарных дня — ещё без плашки")
     }
+
+    /// «Обновил в AltStore» прячет плашку для этого срока подписи; новый срок (настоящее обновление) — снова чисто.
+    @MainActor
+    func testAcknowledgeHidesBannerUntilExpiryChanges() throws {
+        let suite = "signing-test-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let clock = FixedClock(iso("2026-12-07T10:00:00Z"))
+        let old = profile(expiring: "2026-12-09T10:00:00Z")
+        let monitor = SigningMonitor(profileData: old, clock: clock, defaults: defaults)
+        XCTAssertTrue(monitor.showBanner)
+        monitor.acknowledge()
+        XCTAssertFalse(monitor.showBanner)
+        let reopened = SigningMonitor(profileData: old, clock: clock, defaults: defaults)
+        XCTAssertTrue(reopened.isAcknowledged, "отметка переживает перезапуск")
+        XCTAssertFalse(reopened.showBanner)
+        let renewed = SigningMonitor(profileData: profile(expiring: "2026-12-16T10:00:00Z"), clock: clock, defaults: defaults)
+        XCTAssertFalse(renewed.isAcknowledged, "срок другой — отметка не действует")
+    }
 }

@@ -302,8 +302,12 @@ struct TodayView: View {
                     Text(L("Открой AltStore и нажми Refresh All")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("AltStore") {
-                    if let url = URL(string: "altstore://") { openURL(url) }
+                VStack(alignment: .trailing, spacing: 6) {
+                    Button("AltStore") {
+                        if let url = URL(string: "altstore://") { openURL(url) }
+                    }
+                    Button(L("Обновил")) { signing.markUpdated(using: NotificationScheduler.shared) }
+                        .accessibilityIdentifier("signingUpdatedButton")
                 }
                 .font(.subheadline.weight(.semibold))
             }
