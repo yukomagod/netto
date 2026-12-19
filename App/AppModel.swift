@@ -7,6 +7,8 @@ enum ShiftError: Error, Equatable {
     case endBeforeStart
     /// Записанная смена начинается совсем скоро: скорее всего, это та же смена — часы посчитались бы дважды.
     case startsSoon(UUID)
+    /// Перерывы идущей смены: вне смены, в будущем, пересекаются или открыт не последний.
+    case badBreaks
 }
 
 /// Состояние приложения: смены, правила, налоги, настройки. Любое изменение сохраняется (с задержкой 0,5 с).
@@ -184,6 +186,23 @@ final class AppModel {
         } else {
             data.shifts[index].breaks.append(BreakPeriod(start: now))
         }
+        data.shifts[index].updatedAt = clock.now
+        scheduleSave()
+    }
+
+    /// Правка перерывов идущей смены прямо на ней: время и удаление. Перерыв — внутри смены и до «сейчас», без
+    /// пересечений; открытым (без конца) может быть только последний.
+    func setActiveBreaks(_ breaks: [BreakPeriod]) throws {
+        guard let index = activeIndex else { return }
+        let now = clock.now
+        let sorted = breaks.sorted { $0.start < $1.start }
+        var previousEnd = data.shifts[index].start
+        for (position, period) in sorted.enumerated() {
+            let closedOK = period.end.map { $0 >= period.start && $0 <= now } ?? (position == sorted.count - 1)
+            guard period.start >= previousEnd, period.start <= now, closedOK else { throw ShiftError.badBreaks }
+            previousEnd = period.end ?? period.start
+        }
+        data.shifts[index].breaks = sorted
         data.shifts[index].updatedAt = clock.now
         scheduleSave()
     }

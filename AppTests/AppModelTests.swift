@@ -320,6 +320,34 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(m.activeShift?.breaks.isEmpty ?? false, "без перерыва — ничего не делает")
     }
 
+    /// Перерывы идущей смены правятся прямо на ней: сдвиг, удаление; вне смены или внахлёст — ошибка, данные целы.
+    @MainActor
+    func testActiveBreaksCanBeEditedAndRejectedWhenInvalid() throws {
+        let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
+        let m = model(clock)
+        try m.startShift()
+        clock.now = c.date(2026, 11, 12, 9, 0)
+        m.toggleBreak()
+        clock.now = c.date(2026, 11, 12, 9, 30)
+        m.toggleBreak()
+        clock.now = c.date(2026, 11, 12, 12, 0)
+        let moved = BreakPeriod(start: c.date(2026, 11, 12, 10, 0), end: c.date(2026, 11, 12, 10, 20))
+        try m.setActiveBreaks([moved])
+        XCTAssertEqual(m.activeShift?.breaks, [moved])
+        try m.setActiveBreaks([])
+        XCTAssertTrue(m.activeShift?.breaks.isEmpty ?? false)
+        try m.setActiveBreaks([moved])
+        XCTAssertThrowsError(try m.setActiveBreaks([BreakPeriod(start: c.date(2026, 11, 12, 7, 0), end: c.date(2026, 11, 12, 7, 30))]),
+                             "до начала смены")
+        XCTAssertThrowsError(try m.setActiveBreaks([BreakPeriod(start: c.date(2026, 11, 12, 11, 0), end: c.date(2026, 11, 12, 13, 0))]),
+                             "после «сейчас»")
+        XCTAssertThrowsError(try m.setActiveBreaks([moved, BreakPeriod(start: c.date(2026, 11, 12, 10, 10), end: c.date(2026, 11, 12, 10, 30))]),
+                             "внахлёст")
+        XCTAssertThrowsError(try m.setActiveBreaks([BreakPeriod(start: c.date(2026, 11, 12, 9, 0), end: nil), moved]),
+                             "открытым может быть только последний")
+        XCTAssertEqual(m.activeShift?.breaks, [moved], "после ошибок перерывы прежние")
+    }
+
     @MainActor
     func testLaterActiveStartDropsEarlierBreaks() throws {
         let clock = FixedClock(c.date(2026, 11, 12, 8, 0))

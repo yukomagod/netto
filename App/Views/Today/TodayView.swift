@@ -357,13 +357,55 @@ struct StartTimeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var start = Date()
     @State private var error: String?
+    @State private var rows: [BreakRow] = []
+    @State private var opened: [BreakPeriod] = []
+
+    /// Перерыв в окне правки: время, с каким открыли, и то, что меняют (секунды сохраняются, пока время не трогали).
+    private struct BreakRow: Identifiable {
+        let id = UUID()
+        let original: BreakPeriod
+        var start: Date
+        var end: Date?
+
+        init(_ period: BreakPeriod) {
+            original = period
+            start = period.start
+            end = period.end
+        }
+
+        var period: BreakPeriod {
+            BreakPeriod(start: ShiftEditSheet.picked(start, opened: original.start),
+                        end: end.map { ShiftEditSheet.picked($0, opened: original.end ?? $0) })
+        }
+    }
 
     init() {}
+
+    private func endBinding(_ row: Binding<BreakRow>) -> Binding<Date> {
+        Binding(get: { row.wrappedValue.end ?? Date() }, set: { row.wrappedValue.end = $0 })
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 DatePicker(L("Начало смены"), selection: $start, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
+                if !rows.isEmpty {
+                    Section(L("Перерывы")) {
+                        ForEach($rows) { $row in
+                            DatePicker(L("Начало перерыва"), selection: $row.start, in: start...Date(),
+                                       displayedComponents: [.date, .hourAndMinute])
+                            if row.end != nil {
+                                DatePicker(L("Конец перерыва"), selection: endBinding($row), in: row.start...Date(),
+                                           displayedComponents: [.date, .hourAndMinute])
+                            } else {
+                                Text(L("Перерыв идёт сейчас")).foregroundStyle(.secondary)
+                            }
+                            Button(L("Убрать перерыв"), role: .destructive) {
+                                rows.removeAll { $0.id == row.id }
+                            }
+                        }
+                    }
+                }
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
@@ -376,15 +418,30 @@ struct StartTimeSheet: View {
                     Button(L("Готово")) {
                         do {
                             try model.setActiveStart(start)
-                            LiveActivityController.shared.syncSoon(model: model)
-                            dismiss()
                         } catch {
                             self.error = L("В это время уже есть другая смена — часы посчитались бы дважды.")
+                            return
                         }
+                        // Перерывы пишутся, только если их правили: перерыв, поставленный с экрана блокировки, пока лист открыт, не теряется.
+                        let edited = rows.map(\.period)
+                        if edited != opened {
+                            do {
+                                try model.setActiveBreaks(edited)
+                            } catch {
+                                self.error = L("Перерывы должны быть внутри смены, до «сейчас» и не пересекаться.")
+                                return
+                            }
+                        }
+                        LiveActivityController.shared.syncSoon(model: model)
+                        dismiss()
                     }
                 }
             }
-            .onAppear { start = model.activeShift?.start ?? Date() }
+            .onAppear {
+                start = model.activeShift?.start ?? Date()
+                opened = model.activeShift?.breaks ?? []
+                rows = opened.map(BreakRow.init)
+            }
         }
     }
 }
