@@ -284,7 +284,7 @@ struct PayView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("monthAverageShift")
             }
-            if let forecast = MonthForecast.total(soFar: result.net, month: month, now: model.clock.now, calendar: model.calendar) {
+            if let forecast = MonthForecast.total(soFar: result.net, month: month, now: model.clock.now, shifts: model.data.shifts, calendar: model.calendar) {
                 Text(L("Прогноз на месяц: на руки ≈ %@ (если и дальше в том же темпе)", Fmt.money(forecast)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

@@ -266,7 +266,7 @@ struct TodayView: View {
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
-                    if let forecast = MonthForecast.total(soFar: result.net, month: currentMonth, now: now, calendar: model.calendar) {
+                    if let forecast = MonthForecast.total(soFar: result.net, month: currentMonth, now: now, shifts: model.data.shifts, calendar: model.calendar) {
                         Text(L("Прогноз на месяц ≈ %@", Fmt.money(forecast)))
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.secondary)
