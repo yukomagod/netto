@@ -177,12 +177,22 @@ final class AppModel {
 
     func toggleBreak() {
         guard let index = activeIndex else { return }
-        let now = clock.now.flooredToMinute
+        // Перерыв — с той секунды, когда нажали (как начало и конец смены): таймер на плашке не прыгает на минуту.
+        let now = clock.now.floored(toMinutes: data.settings.shiftRoundingMinutes)
         if let open = data.shifts[index].breaks.lastIndex(where: { $0.end == nil }) {
             data.shifts[index].breaks[open].end = now
         } else {
             data.shifts[index].breaks.append(BreakPeriod(start: now))
         }
+        data.shifts[index].updatedAt = clock.now
+        scheduleSave()
+    }
+
+    /// Перерыв нажали случайно: идущий перерыв убирается совсем, это время считается рабочим.
+    func cancelBreak() {
+        guard let index = activeIndex,
+              let open = data.shifts[index].breaks.lastIndex(where: { $0.end == nil }) else { return }
+        data.shifts[index].breaks.remove(at: open)
         data.shifts[index].updatedAt = clock.now
         scheduleSave()
     }

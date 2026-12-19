@@ -155,6 +155,14 @@ struct TodayView: View {
                         .buttonStyle(FilledButtonStyle(background: confirm.isArmed("end") ? Palette.ot1 : .accentColor))
                         .accessibilityIdentifier("endShiftButton")
                     }
+                    if model.isOnBreak {
+                        Button(L("Отменить перерыв: нажал случайно")) {
+                            model.cancelBreak()
+                            LiveActivityController.shared.syncSoon(model: model)
+                        }
+                        .font(.footnote)
+                        .accessibilityIdentifier("cancelBreakButton")
+                    }
                 }
             }
         } else {
@@ -255,6 +263,11 @@ struct TodayView: View {
                     }
                     if let average = ShiftAverage.of(model.data.shifts, in: currentMonth, calendar: model.calendar).averageSeconds {
                         Text(L("Средняя смена %@", Fmt.hm(seconds: average)))
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    if let forecast = MonthForecast.total(soFar: result.net, month: currentMonth, now: now, calendar: model.calendar) {
+                        Text(L("Прогноз на месяц ≈ %@", Fmt.money(forecast)))
                             .font(.footnote.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }

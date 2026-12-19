@@ -302,6 +302,24 @@ final class AppModelTests: XCTestCase {
 
     /// Начало идущей смены поправили на позже: перерыв до нового начала пропадает, а шедший через него
     /// начинается с нового начала — иначе он вычитался бы из чужого времени.
+    /// Перерыв — с секунды нажатия, а не с начала минуты; «Отменить перерыв» убирает идущий перерыв совсем.
+    @MainActor
+    func testBreakStartsAtTheSecondAndCanBeCancelled() throws {
+        let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
+        let m = model(clock)
+        try m.startShift()
+        let pressed = c.date(2026, 11, 12, 9, 0).addingTimeInterval(37)
+        clock.now = pressed
+        m.toggleBreak()
+        XCTAssertEqual(m.activeShift?.breaks.first?.start, pressed)
+        XCTAssertTrue(m.isOnBreak)
+        m.cancelBreak()
+        XCTAssertFalse(m.isOnBreak)
+        XCTAssertTrue(m.activeShift?.breaks.isEmpty ?? false)
+        m.cancelBreak()
+        XCTAssertTrue(m.activeShift?.breaks.isEmpty ?? false, "без перерыва — ничего не делает")
+    }
+
     @MainActor
     func testLaterActiveStartDropsEarlierBreaks() throws {
         let clock = FixedClock(c.date(2026, 11, 12, 8, 0))
