@@ -80,6 +80,10 @@ final class SigningMonitorTests: XCTestCase {
         let reopened = SigningMonitor(profileData: old, clock: clock, defaults: defaults)
         XCTAssertTrue(reopened.isAcknowledged, "отметка переживает перезапуск")
         XCTAssertFalse(reopened.showBanner)
+        clock.now = iso("2026-12-08T11:00:00Z")
+        XCTAssertFalse(monitor.isAcknowledged, "через сутки отметка гаснет: подпись на деле могли не обновить")
+        XCTAssertTrue(monitor.showBanner)
+        clock.now = iso("2026-12-07T10:00:00Z")
         let renewed = SigningMonitor(profileData: profile(expiring: "2026-12-16T10:00:00Z"), clock: clock, defaults: defaults)
         XCTAssertFalse(renewed.isAcknowledged, "срок другой — отметка не действует")
     }

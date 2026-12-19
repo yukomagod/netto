@@ -207,6 +207,18 @@ final class AppModel {
         scheduleSave()
     }
 
+    /// Начало и перерывы идущей смены разом: либо применились оба, либо ничего (ошибка второго откатывает первое).
+    func updateActive(start: Date?, breaks: [BreakPeriod]?) throws {
+        let snapshot = data.shifts
+        do {
+            if let start { try setActiveStart(start) }
+            if let breaks { try setActiveBreaks(breaks) }
+        } catch {
+            data.shifts = snapshot
+            throw error
+        }
+    }
+
     /// Перерыв нажали случайно: идущий перерыв убирается совсем, это время считается рабочим.
     func cancelBreak() {
         guard let index = activeIndex,

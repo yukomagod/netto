@@ -499,7 +499,9 @@ struct SettingsView: View {
                 Button(L("Открыть AltStore")) {
                     if let url = URL(string: "altstore://") { openURL(url) }
                 }
-                Button(signing.isAcknowledged ? L("Отмечено: обновил в AltStore") : L("Обновил в AltStore")) {
+                Button(signing.isAcknowledged ? L("Отмечено: обновил в AltStore")
+                       : confirm.isArmed("signing") ? L("Точно обновил в AltStore?") : L("Обновил в AltStore")) {
+                    guard confirm.confirm("signing") else { return }
                     signing.markUpdated(using: NotificationScheduler.shared)
                 }
                 .disabled(signing.isAcknowledged)

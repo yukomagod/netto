@@ -346,6 +346,12 @@ final class AppModelTests: XCTestCase {
         XCTAssertThrowsError(try m.setActiveBreaks([BreakPeriod(start: c.date(2026, 11, 12, 9, 0), end: nil), moved]),
                              "открытым может быть только последний")
         XCTAssertEqual(m.activeShift?.breaks, [moved], "после ошибок перерывы прежние")
+        // Начало и перерывы — разом: ошибка в перерывах откатывает и начало.
+        let startBefore = try XCTUnwrap(m.activeShift?.start)
+        XCTAssertThrowsError(try m.updateActive(start: startBefore.addingTimeInterval(600),
+                                                breaks: [BreakPeriod(start: c.date(2026, 11, 12, 7, 0), end: nil)]))
+        XCTAssertEqual(m.activeShift?.start, startBefore, "начало не сдвинулось")
+        XCTAssertEqual(m.activeShift?.breaks, [moved])
     }
 
     @MainActor

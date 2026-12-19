@@ -17,7 +17,11 @@ final class SigningMonitor {
     @ObservationIgnored private let clock: Clock
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let defaults: UserDefaults
+    private(set) var acknowledgedAt: Date?
     private static let acknowledgedKey = "signingAcknowledgedExpiry"
+    private static let acknowledgedAtKey = "signingAcknowledgedAt"
+    /// Отметка живёт сутки: если подпись на деле не обновили (срок прежний), плашка и напоминания вернутся сами.
+    static let acknowledgementLifetime: TimeInterval = 24 * 3600
 
     init(profileData: Data?, clock: Clock, calendar: Calendar = .current, defaults: UserDefaults = .standard) {
         expiresAt = profileData.flatMap { ProvisioningProfile.expirationDate(fromMobileProvision: $0) }
@@ -26,11 +30,13 @@ final class SigningMonitor {
         self.defaults = defaults
         checkedAt = clock.now
         acknowledgedExpiry = defaults.object(forKey: Self.acknowledgedKey) as? Date
+        acknowledgedAt = defaults.object(forKey: Self.acknowledgedAtKey) as? Date
     }
 
     var isAcknowledged: Bool {
-        guard let expiresAt, let acknowledgedExpiry else { return false }
+        guard let expiresAt, let acknowledgedExpiry, let acknowledgedAt else { return false }
         return abs(acknowledgedExpiry.timeIntervalSince(expiresAt)) < 1
+            && clock.now.timeIntervalSince(acknowledgedAt) < Self.acknowledgementLifetime
     }
 
     /// Сколько календарных дней до конца подписи: 0 — сегодня, 1 — завтра (даже если до конца меньше суток).
@@ -50,7 +56,9 @@ final class SigningMonitor {
     func acknowledge() {
         guard let expiresAt else { return }
         acknowledgedExpiry = expiresAt
+        acknowledgedAt = clock.now
         defaults.set(expiresAt, forKey: Self.acknowledgedKey)
+        defaults.set(clock.now, forKey: Self.acknowledgedAtKey)
     }
 
     /// То же и с напоминанием: старые отменяются, новое — накануне конца новой подписи (7 дней от нажатия).

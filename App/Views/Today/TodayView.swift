@@ -319,7 +319,10 @@ struct TodayView: View {
                     Button("AltStore") {
                         if let url = URL(string: "altstore://") { openURL(url) }
                     }
-                    Button(L("Обновил")) { signing.markUpdated(using: NotificationScheduler.shared) }
+                    Button(confirm.isArmed("signing") ? L("Точно обновил?") : L("Обновил")) {
+                        guard confirm.confirm("signing") else { return }
+                        signing.markUpdated(using: NotificationScheduler.shared)
+                    }
                         .accessibilityIdentifier("signingUpdatedButton")
                 }
                 .font(.subheadline.weight(.semibold))
@@ -359,6 +362,7 @@ struct StartTimeSheet: View {
     @State private var error: String?
     @State private var rows: [BreakRow] = []
     @State private var opened: [BreakPeriod] = []
+    @State private var openedStart = Date()
 
     /// Перерыв в окне правки: время, с каким открыли, и то, что меняют (секунды сохраняются, пока время не трогали).
     private struct BreakRow: Identifiable {
@@ -416,21 +420,23 @@ struct StartTimeSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Отмена")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Готово")) {
+                        // Начало пишется, только если его меняли (иначе пропали бы секунды); перерывы — только если их
+                        // правили и с экрана блокировки их не трогали, пока лист открыт: иначе их время потерялось бы.
+                        let edited = rows.map(\.period)
+                        let breaksEdited = edited != opened
+                        if breaksEdited, model.activeShift?.breaks != opened {
+                            error = L("Перерывы изменились, пока окно было открыто. Закрой и открой его снова.")
+                            return
+                        }
                         do {
-                            try model.setActiveStart(start)
+                            try model.updateActive(start: start == openedStart ? nil : start,
+                                                   breaks: breaksEdited ? edited : nil)
+                        } catch ShiftError.badBreaks {
+                            self.error = L("Перерывы должны быть внутри смены, до «сейчас» и не пересекаться.")
+                            return
                         } catch {
                             self.error = L("В это время уже есть другая смена — часы посчитались бы дважды.")
                             return
-                        }
-                        // Перерывы пишутся, только если их правили: перерыв, поставленный с экрана блокировки, пока лист открыт, не теряется.
-                        let edited = rows.map(\.period)
-                        if edited != opened {
-                            do {
-                                try model.setActiveBreaks(edited)
-                            } catch {
-                                self.error = L("Перерывы должны быть внутри смены, до «сейчас» и не пересекаться.")
-                                return
-                            }
                         }
                         LiveActivityController.shared.syncSoon(model: model)
                         dismiss()
@@ -439,6 +445,7 @@ struct StartTimeSheet: View {
             }
             .onAppear {
                 start = model.activeShift?.start ?? Date()
+                openedStart = start
                 opened = model.activeShift?.breaks ?? []
                 rows = opened.map(BreakRow.init)
             }
