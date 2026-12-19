@@ -34,9 +34,16 @@ struct ShiftEditSheet: View {
     /// или поставить на перерыв с экрана блокировки, и это не должно потеряться.
     private var draft: Shift {
         let latest = isNew ? original : (model.data.shifts.first { $0.id == original.id } ?? original)
-        return latest.edited(from: baseline, start: start.flooredToMinute, end: end?.flooredToMinute,
+        return latest.edited(from: baseline, start: Self.picked(start, opened: baseline.start),
+                             end: end.map { Self.picked($0, opened: baseline.end ?? $0) },
                              breakMinutes: breakMinutes, note: note,
                              rebuildBreaks: isNew || original.source == .manual)
+    }
+
+    /// Время из пикера: не трогали — остаётся с секундами смены, поменяли — до минуты (пикер минут не знает).
+    /// Иначе «Готово» без правок обрезало бы начало и конец до минуты.
+    static func picked(_ value: Date, opened: Date) -> Date {
+        value == opened ? opened : value.flooredToMinute
     }
 
     var body: some View {

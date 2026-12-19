@@ -47,4 +47,12 @@ extension ShiftStartTests {
         try m.startShift()
         XCTAssertEqual(m.data.shifts.last?.start, c.date(2026, 12, 2, 8, 5))
     }
+
+    /// «Готово» без правок времени не обрезает секунды; поменяли время — до минуты.
+    func testEditSheetKeepsSecondsUntilTheTimeIsChanged() {
+        let opened = c.date(2026, 12, 2, 8, 0).addingTimeInterval(37)
+        XCTAssertEqual(ShiftEditSheet.picked(opened, opened: opened), opened)
+        let changed = c.date(2026, 12, 2, 9, 0).addingTimeInterval(41)
+        XCTAssertEqual(ShiftEditSheet.picked(changed, opened: opened), c.date(2026, 12, 2, 9, 0))
+    }
 }
