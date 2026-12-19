@@ -76,10 +76,15 @@ function runClaude({ prompt, system, schema }, dir) {
     child.on('error', reject)
     child.on('close', (code) => {
       clearTimeout(timer)
-      if (code !== 0) reject(new Error(`claude exit ${code}: ${err.slice(0, 300)}`))
+      if (code !== 0) reject(new Error(`claude exit ${code}: ${(err || explain(out)).slice(0, 300)}`))
       else resolve(out)
     })
   })
+}
+
+/// Текст ошибки из JSON-ответа claude (например, истёк вход: нужен `claude auth login`).
+function explain(raw) {
+  try { return String(JSON.parse(raw).result ?? raw) } catch { return String(raw) }
 }
 
 /// Ответ `claude -p --output-format json` → текст JSON-ответа.
