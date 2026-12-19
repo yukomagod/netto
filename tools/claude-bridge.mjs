@@ -96,7 +96,11 @@ export function answerText(raw) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
+  const send = (status, obj) => {
+    console.log(new Date().toISOString(), req.method, req.url, status, req.socket.remoteAddress)
+    res.writeHead(status, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(obj))
+  }
   if (req.method !== 'POST' || req.url !== '/v1/messages') return send(404, {})
   if (!authorized(req.headers.authorization)) return send(401, {})
   const dir = mkdtempSync(join(tmpdir(), 'netto-bridge-'))

@@ -210,7 +210,8 @@ struct SettingsView: View {
     private var keySection: some View {
         Section {
             if hasKey {
-                LabeledContent(L("Ключ"), value: L("сохранён"))
+                LabeledContent(L("Ключ"), value: KeychainStore.load().flatMap(ClaudeClient.bridge(from:)) != nil
+                               ? L("мост на ПК") : L("сохранён"))
                 Button(confirm.isArmed("deleteKey") ? L("Точно удалить ключ?") : L("Удалить ключ")) {
                     guard confirm.confirm("deleteKey") else { return }
                     KeychainStore.delete()

@@ -290,6 +290,7 @@ extension L10n {
         "Точно обновил?": "Sure, updated?",
         "Точно обновил в AltStore?": "Sure, updated in AltStore?",
         "Перерывы изменились, пока окно было открыто. Закрой и открой его снова.": "Breaks changed while this window was open. Close it and open again.",
+        "мост на ПК": "PC bridge",
         "Новая поездка": "New trip",
         "Начало": "Start",
         "Конец": "End",
