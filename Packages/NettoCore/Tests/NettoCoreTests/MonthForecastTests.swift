@@ -34,4 +34,16 @@ final class MonthForecastTests: XCTestCase {
         let now = c.date(2026, 11, 16, 0, 0)
         XCTAssertEqual(MonthForecast.total(soFar: 1000, month: november, now: now, shifts: shifts, calendar: c), 2000)
     }
+
+    /// Те же воскресенья, но 22-е — выходной: впереди остаётся одно воскресенье, итого четыре смены.
+    func testPlannedDayOffIsNotExpected() {
+        var shifts: [Shift] = []
+        for (m, d) in [(10, 4), (10, 11), (10, 18), (10, 25), (11, 1), (11, 8), (11, 15)] {
+            shifts.append(.manual(start: c.date(2026, m, d, 8, 0), end: c.date(2026, m, d, 16, 0), breakMinutes: 0))
+        }
+        let now = c.date(2026, 11, 16, 0, 0)
+        let forecast = MonthForecast.total(soFar: 3000, month: november, now: now, shifts: shifts,
+                                           daysOff: [c.date(2026, 11, 22)], calendar: c)
+        XCTAssertEqual(forecast, 4000)
+    }
 }

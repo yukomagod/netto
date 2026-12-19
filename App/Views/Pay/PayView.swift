@@ -16,6 +16,7 @@ struct PayView: View {
     /// Отчёт, открытый в просмотре внутри Netto.
     @State private var preview: ReportPreviewItem?
     @State private var reportError: String?
+    @State private var showDaysOff = false
     /// Месяц «вживую», как на «Сегодня»: полный расчёт — раз в минуту, во время смены каждую секунду — доля минуты.
     @State private var cache = MonthCardCache()
     /// «Зарплата» на экране: только тогда цифры тикают каждую секунду.
@@ -174,6 +175,9 @@ struct PayView: View {
             .sheet(item: $editingExtra) { item in
                 ExtraEditSheet(extra: item.extra, isNew: item.isNew)
             }
+            .sheet(isPresented: $showDaysOff) {
+                PlannedOffSheet()
+            }
             .sheet(isPresented: $showYear) {
                 YearStatsView(year: month.year)
             }
@@ -284,11 +288,18 @@ struct PayView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("monthAverageShift")
             }
-            if let forecast = MonthForecast.total(soFar: result.net, month: month, now: model.clock.now, shifts: model.data.shifts, calendar: model.calendar) {
+            if let forecast = MonthForecast.total(soFar: result.net, month: month, now: model.clock.now, shifts: model.data.shifts, daysOff: model.data.plannedOff, calendar: model.calendar) {
                 Text(L("Прогноз на месяц: на руки ≈ %@ (если и дальше в том же темпе)", Fmt.money(forecast)))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("monthForecast")
+                Button {
+                    showDaysOff = true
+                } label: {
+                    Text(model.data.plannedOff.isEmpty ? L("Вписать свои выходные") : L("Мои выходные: %@", model.data.plannedOff.count))
+                        .font(.footnote)
+                }
+                .accessibilityIdentifier("plannedOffButton")
             }
             // Из чего брутто — теми же цветами, что строки «Начислено» ниже и полоска месяца на «Сегодня».
             GrossStripe(lines: result.lines)

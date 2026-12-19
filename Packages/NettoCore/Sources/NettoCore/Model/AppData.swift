@@ -252,10 +252,12 @@ public struct AppData: Codable, Equatable, Sendable {
     public var trips: [Trip]
     /// Отмеченные дни отпуска и болезни.
     public var absences: [Absence]
+    /// Дни, в которые я заранее знаю, что не работаю (начало дня). Нужны прогнозу месяца.
+    public var plannedOff: [Date]
 
     public init(schemaVersion: Int = 1, job: JobRules, tax: TaxProfile = TaxProfile(), shifts: [Shift] = [],
                 extras: [MonthExtra] = [], settings: AppSettings = AppSettings(),
-                tripSettings: TripSettings = TripSettings(), trips: [Trip] = [], absences: [Absence] = []) {
+                tripSettings: TripSettings = TripSettings(), trips: [Trip] = [], absences: [Absence] = [], plannedOff: [Date] = []) {
         self.schemaVersion = schemaVersion
         self.job = job
         self.tax = tax
@@ -265,10 +267,11 @@ public struct AppData: Codable, Equatable, Sendable {
         self.tripSettings = tripSettings
         self.trips = trips
         self.absences = absences
+        self.plannedOff = plannedOff
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, job, tax, shifts, extras, settings, tripSettings, trips, absences
+        case schemaVersion, job, tax, shifts, extras, settings, tripSettings, trips, absences, plannedOff
     }
 
     /// Файлы до поездок читаются без них: поездок нет, настройки поездок пустые.
@@ -283,5 +286,6 @@ public struct AppData: Codable, Equatable, Sendable {
         tripSettings = (try? c.decodeIfPresent(TripSettings.self, forKey: .tripSettings)) ?? TripSettings()
         trips = c.lossyArray(Trip.self, forKey: .trips)
         absences = c.lossyArray(Absence.self, forKey: .absences)
+        plannedOff = (try? c.decodeIfPresent([Date].self, forKey: .plannedOff)) ?? []
     }
 }

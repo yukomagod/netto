@@ -19,7 +19,7 @@ public enum MonthForecast {
     /// Выходные и отгулы не считаются «нулём», а ночь/день недели учитываются. Без истории (меньше двух недель)
     /// или без законченной смены в месяце — прежний прогноз по темпу.
     public static func total(soFar: Decimal, month: YearMonth, now: Date, shifts: [Shift],
-                             calendar: IsraelCalendar = .shared) -> Decimal? {
+                             daysOff: [Date] = [], calendar: IsraelCalendar = .shared) -> Decimal? {
         let range = calendar.monthRange(month)
         guard soFar > 0, range.contains(now) else { return nil }
         let day = 86400.0
@@ -35,8 +35,10 @@ public enum MonthForecast {
             let d = calendar.workDay(of: shift.start)
             workedDays[calendar.weekday(d), default: []].insert(d)
         }
+        let off = Set(daysOff.map { calendar.workDay(of: $0) })
         func chance(_ date: Date) -> Double {
-            min(1, Double(workedDays[calendar.weekday(date)]?.count ?? 0) / max(weeks, 1))
+            if off.contains(date) { return 0 }
+            return min(1, Double(workedDays[calendar.weekday(date)]?.count ?? 0) / max(weeks, 1))
         }
 
         let inMonth = shifts.filter { $0.start <= now && range.contains($0.start) }
@@ -53,7 +55,7 @@ public enum MonthForecast {
         while cursor < range.upperBound {
             if cursor == today {
                 let worked = shifts.contains { calendar.workDay(of: $0.start) == today }
-                if !worked { remaining += chance(cursor) * (1 - Double(calendar.minuteOfDay(now)) / 1440) }
+                if !worked && !off.contains(today) { remaining += chance(cursor) * (1 - Double(calendar.minuteOfDay(now)) / 1440) }
             } else {
                 remaining += chance(cursor)
             }

@@ -297,6 +297,18 @@ final class AppModel {
         return days.count
     }
 
+    /// Отметить или снять выходной (день, когда я точно не работаю). Только сегодня и дальше.
+    func togglePlannedOff(_ day: Date) {
+        let start = calendar.workDay(of: day)
+        if let index = data.plannedOff.firstIndex(where: { calendar.workDay(of: $0) == start }) {
+            data.plannedOff.remove(at: index)
+        } else {
+            data.plannedOff.append(start)
+            data.plannedOff.sort()
+        }
+        scheduleSave()
+    }
+
     func deleteAbsence(_ id: UUID) {
         data.absences.removeAll { $0.id == id }
         scheduleSave()
@@ -338,6 +350,7 @@ final class AppModel {
         fresh.shifts = []
         fresh.extras = []
         fresh.absences = []
+        fresh.plannedOff = []
         fresh.trips = []
         fresh.job.name = trimmed
         fresh.job.hourlyRate = max(0, hourlyRate)
