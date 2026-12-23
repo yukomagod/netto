@@ -114,4 +114,22 @@ final class TaxTests: XCTestCase {
         XCTAssertEqual(ded.bituachLeumi, 0)
         XCTAssertEqual(ded.health, 0)
     }
+
+    /// Возраст: мужчинам пенсия с 21 года, женщинам с 20 — с месяца дня рождения, и не раньше, чем по стажу.
+    func testPensionStartsAtTheAgeForTheSex() {
+        var job = JobRules()
+        var profile = TaxProfile()
+        profile.birthDate = c.date(2006, 3, 15)
+        profile.sex = .male
+        let february = YearMonth(year: 2027, month: 2)
+        let march = YearMonth(year: 2027, month: 3)
+        XCTAssertFalse(PensionEligibility.isActive(in: february, rules: job, profile: profile, calendar: c))
+        XCTAssertTrue(PensionEligibility.isActive(in: march, rules: job, profile: profile, calendar: c))
+        profile.sex = .female
+        XCTAssertTrue(PensionEligibility.isActive(in: march.adding(months: -12), rules: job, profile: profile, calendar: c))
+        XCTAssertFalse(PensionEligibility.isActive(in: march.adding(months: -13), rules: job, profile: profile, calendar: c))
+        job.employmentStart = c.date(2027, 1, 10)
+        XCTAssertEqual(PensionEligibility.firstMonth(rules: job, profile: profile, calendar: c),
+                       YearMonth(year: 2027, month: 7))
+    }
 }

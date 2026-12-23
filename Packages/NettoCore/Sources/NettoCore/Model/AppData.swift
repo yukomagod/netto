@@ -36,6 +36,14 @@ public enum UKStudentLoan: String, Codable, CaseIterable, Sendable {
     case postgraduate
 }
 
+/// Пол — от него зависит, с какого возраста положены пенсионные отчисления.
+public enum Sex: String, Codable, CaseIterable, Sendable {
+    case male
+    case female
+
+    public var pensionAge: Int { self == .male ? 21 : 20 }
+}
+
 /// Налоговые параметры работника. Поля для других стран необязательные — файлы v0.1 читаются без них.
 public struct TaxProfile: Codable, Equatable, Sendable {
     public var creditPoints: Decimal
@@ -54,6 +62,9 @@ public struct TaxProfile: Codable, Equatable, Sendable {
     public var usRetirementPercent: Decimal?
     /// США: живу в Нью-Йорке (городской налог NYC).
     public var usNewYorkCity: Bool?
+    /// Дата рождения и пол: до пенсионного возраста пенсия не удерживается. Без даты возраст не проверяется.
+    public var birthDate: Date?
+    public var sex: Sex?
 
     public init(creditPoints: Decimal = Decimal(string: "2.25")!, pensionEmployeePercent: Decimal = 6,
                 kerenEmployeePercent: Decimal = 0, applyIsraeliTax: Bool = true) {

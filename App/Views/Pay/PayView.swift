@@ -110,8 +110,10 @@ struct PayView: View {
                                        Fmt.number(left / model.data.job.hourlyRate, fraction: 0)))
                             }
                         }
-                        if result.country == .israel && !result.pensionActive {
-                            Text(L("Пенсия в этом месяце ещё не удерживается: без прежнего фонда она начинается с 7-го месяца работы."))
+                        if result.country == .israel && !result.pensionActive,
+                           let first = PensionEligibility.firstMonth(rules: model.data.job, profile: model.data.tax,
+                                                                     calendar: model.calendar) {
+                            Text(L("Пенсия в этом месяце ещё не удерживается: она начинается с %@.", Fmt.month(first)))
                         }
                     }
                 }

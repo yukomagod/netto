@@ -132,7 +132,7 @@ public enum MonthCalculator {
             + extras.filter(\.pensionable).reduce(Decimal(0)) { $0 + Money.round2($1.amount) }
             + leave.reduce(Decimal(0)) { $0 + $1.amount }
         let country = rules.jurisdiction
-        let pensionActive = PensionEligibility.isActive(in: month, rules: rules, calendar: calendar)
+        let pensionActive = PensionEligibility.isActive(in: month, rules: rules, profile: data.tax, calendar: calendar)
 
         let (params, fallback) = LawParams.params(for: month.year)
         let deductions: Deductions

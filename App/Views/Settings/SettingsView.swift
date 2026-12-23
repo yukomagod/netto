@@ -427,7 +427,7 @@ struct SettingsView: View {
                 // «пенсия уже удерживается» — как в расчёте идущего месяца: в «Зарплате» тот же порог.
                 let thisMonth = model.calendar.yearMonth(model.clock.now)
                 if let free = TaxFree.gross(year: thisMonth.year,
-                                            pensionActive: PensionEligibility.isActive(in: thisMonth, rules: job,
+                                            pensionActive: PensionEligibility.isActive(in: thisMonth, rules: job, profile: tax,
                                                                                        calendar: model.calendar),
                                             profile: tax) {
                     LabeledContent(L("Без подоходного до"), value: L("≈ %@ брутто в месяц", Fmt.wholeMoney(free)))
@@ -439,6 +439,16 @@ struct SettingsView: View {
                     DatePicker(L("Начал работать"), selection: startDate, displayedComponents: .date)
                 }
                 Toggle(L("Раньше был пенсионный фонд"), isOn: $job.hadPensionFundBefore)
+                Toggle(L("Дата рождения"), isOn: hasBirthDate)
+                    .accessibilityIdentifier("birthDateToggle")
+                if tax.birthDate != nil {
+                    DatePicker(L("Родился"), selection: birthDate, in: ...model.clock.now, displayedComponents: .date)
+                    Picker(L("Пол"), selection: sex) {
+                        Text(L("Мужчина")).tag(Sex.male)
+                        Text(L("Женщина")).tag(Sex.female)
+                    }
+                }
+                pensionStatus(thisMonth)
             }
         case .ukraine:
             Section {
@@ -664,6 +674,43 @@ struct SettingsView: View {
         Binding(
             get: { job.employmentStart ?? Date() },
             set: { job.employmentStart = $0 })
+    }
+
+    /// Удерживается ли пенсия сейчас, а если нет — с какого месяца начнётся.
+    private func pensionStatus(_ month: YearMonth) -> some View {
+        let first = PensionEligibility.firstMonth(rules: job, profile: tax, calendar: model.calendar)
+        let text: String
+        if tax.pensionEmployeePercent == 0 {
+            text = L("Пенсия не удерживается: стоит 0%")
+        } else if let first, month < first {
+            text = L("Пенсия начнёт удерживаться: %@", Fmt.month(first))
+        } else {
+            text = L("Пенсия сейчас удерживается")
+        }
+        return Text(text + ". " + L("По возрасту: мужчинам с 21 года, женщинам с 20 лет."))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("pensionStatus")
+    }
+
+    private var hasBirthDate: Binding<Bool> {
+        Binding(
+            get: { tax.birthDate != nil },
+            set: { tax.birthDate = $0 ? (tax.birthDate ?? defaultBirthDate) : nil })
+    }
+
+    /// Пока дату не выбрали — 25 лет назад, чтобы не крутить колесо от сегодняшнего дня.
+    private var defaultBirthDate: Date {
+        let now = model.calendar.yearMonth(model.clock.now)
+        return model.calendar.date(now.year - 25, 1, 1)
+    }
+
+    private var birthDate: Binding<Date> {
+        Binding(get: { tax.birthDate ?? defaultBirthDate }, set: { tax.birthDate = $0 })
+    }
+
+    private var sex: Binding<Sex> {
+        Binding(get: { tax.sex ?? .male }, set: { tax.sex = $0 })
     }
 
     private var uaBenefit: Binding<Bool> {

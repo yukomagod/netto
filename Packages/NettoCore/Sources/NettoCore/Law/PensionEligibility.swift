@@ -8,12 +8,24 @@ public enum PensionEligibility {
         return hadFundBefore ? start : start.adding(months: 6)
     }
 
-    /// Удерживается ли пенсия в месяце `month` по правилам работы: только Израиль; дата начала работы не задана —
-    /// да; задана — с первого пенсионного месяца. Один ответ для расчёта месяца и для порога «без налога».
-    public static func isActive(in month: YearMonth, rules: JobRules, calendar: IsraelCalendar) -> Bool {
+    /// Первый месяц пенсии с учётом и стажа, и возраста (мужчины с 21 года, женщины с 20 — с месяца дня
+    /// рождения; пол не указан — как мужчина). nil — ограничений нет: не заданы ни начало работы, ни дата рождения.
+    public static func firstMonth(rules: JobRules, profile: TaxProfile, calendar: IsraelCalendar) -> YearMonth? {
+        let byService = rules.employmentStart.map {
+            firstPensionMonth(employmentStart: $0, hadFundBefore: rules.hadPensionFundBefore, calendar: calendar)
+        }
+        let byAge = profile.birthDate.map {
+            calendar.yearMonth($0).adding(months: 12 * (profile.sex ?? .male).pensionAge)
+        }
+        return [byService, byAge].compactMap { $0 }.max()
+    }
+
+    /// Удерживается ли пенсия в месяце `month`: только Израиль и не раньше `firstMonth`.
+    /// Один ответ для расчёта месяца и для порога «без налога».
+    public static func isActive(in month: YearMonth, rules: JobRules, profile: TaxProfile = TaxProfile(),
+                                calendar: IsraelCalendar) -> Bool {
         guard rules.jurisdiction == .israel else { return false }
-        guard let start = rules.employmentStart else { return true }
-        return month >= firstPensionMonth(employmentStart: start, hadFundBefore: rules.hadPensionFundBefore,
-                                          calendar: calendar)
+        guard let first = firstMonth(rules: rules, profile: profile, calendar: calendar) else { return true }
+        return month >= first
     }
 }
