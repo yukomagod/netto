@@ -117,7 +117,7 @@ final class TaxTests: XCTestCase {
 
     /// Возраст: мужчинам пенсия с 21 года, женщинам с 20 — с месяца дня рождения, и не раньше, чем по стажу.
     func testPensionStartsAtTheAgeForTheSex() {
-        var job = JobRules()
+        var job = JobRules(hourlyRate: 45)
         var profile = TaxProfile()
         profile.birthDate = c.date(2006, 3, 15)
         profile.sex = .male
